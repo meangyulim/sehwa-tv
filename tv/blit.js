@@ -62,7 +62,7 @@ function paintSnow(W, H) {
 }
 /* behind the emblem and the name the wood is taken away, letter by letter: only the night is left */
 function clearGround(W, H) {
-  if (veil < .02) return;
+  eachUnder(i => instead(i, 0, 0)); if (veil < .02) return;
   const R = Math.max(ER, NAME[2] * 1.2), r1 = Math.min(rows, Math.ceil((NAME[1] + NAME[3] * 1.2) / ch)), c1 = Math.min(cols, Math.ceil((EX + R) / cw));
   for (let r = Math.max(0, (EY - ER) / ch | 0); r < r1; r++) for (let c = Math.max(0, (EX - R) / cw | 0); c < c1; c++) if (hush((c + .5) * cw, (r + .5) * ch)) instead(r * cols + c, 0, 0);
 }
@@ -132,7 +132,7 @@ const drift = part => canvas.height * .0095 * smooth((nowT - 6) / 5) * Math.sin(
 const afloat = n => smooth((nowT - 7) / 5) * (canvas.height * .0055 * Math.sin((nowT - 6) * BEAT - 1.1) + nameSize * .09 * Math.sin(nowT * 1.5 - n * .55));      // and a slow swell runs from S to A
 function paintEmblem() {
   if (glOn) {
-    for (let k = 0; k < flying.length; k += 5) { const s = flying[k], x = flying[k + 3]; let y = flying[k + 4]; if (s === 2 && y > nameTop) { let n = 0; while (n < 4 && x > nameCuts[n]) n++; y += afloat(n); } const q = grids[s]; letter(2 + s, flying[k + 1], inkEmblem[flying[k + 2]], Math.round(x - q.fw / 2) + q.fw / 2, y, 0); emblemChars++; }
+    for (let k = 0; k < flying.length; k += 5) { const s = flying[k], x = flying[k + 3]; let y = flying[k + 4]; if (s === 2 && y > nameTop && y < NAME[1] + NAME[3]) { let n = 0; while (n < 4 && x > nameCuts[n]) n++; y += afloat(n); } const q = grids[s]; letter(2 + s, flying[k + 1], inkEmblem[flying[k + 2]], Math.round(x - q.fw / 2) + q.fw / 2, y, 0); emblemChars++; }
     return;
   }
   const w = emblemSheet.width, h = emblemSheet.height; emblemPx.fill(0);

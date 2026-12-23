@@ -3,7 +3,7 @@
 import os,re
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 s=open('../wallpaper/index.html').read(); han=open('hanja.txt').read()
-em=(open('emblem.js').read()+'\n'+open('wake.js').read()+open('blit.js').read()+open('gl.js').read()).replace('/*HANJA*/',han)
+em=(open('emblem.js').read()+'\n'+open('wake.js').read()+open('clock.js').read()+open('blit.js').read()+open('gl.js').read()).replace('/*HANJA*/',han)
 def r(a,b,n=1):
     global s
     assert s.count(a)==n,(a[:90],s.count(a)); s=s.replace(a,b)
@@ -13,6 +13,15 @@ r('</style>','''  /* TV: the listing floats in the sky on the right */
   .tv #panel { top:6%; right:1.4%; bottom:auto; background:none; border:0; }
   .tv #bar { background:none; border-bottom-color:rgba(60,78,108,.45); }
   .tv #tab { background:none; border-right:0; }
+  #day, #month { position:absolute; display:none; font-family:var(--mono); white-space:pre; pointer-events:none; color:#aebbd6; }
+  .tv #day, .tv #month { display:block; }
+  #day { text-align:center; color:#d9e2f4; }
+  #month i { font-style:normal; color:#6f7f9f; }
+  #month b { font-weight:400; }
+  #month .gone { opacity:.6; }
+  #month .red { color:#ff8f86; }
+  #month i.red { color:#b8706e; }
+  #month .today { font-weight:700; color:#ffd766; text-shadow:0 0 .7em rgba(255,200,90,.7); }
   .tv #view { -webkit-mask-image:linear-gradient(transparent,#000 13%,#000 86%,transparent); mask-image:linear-gradient(transparent,#000 13%,#000 86%,transparent); }
 </style>''')
 # listing: the emblem comes first

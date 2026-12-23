@@ -60,10 +60,11 @@ function drawPass(t) {
 }
 /* what must stay readable: the emblem and the name get a dark, quiet ground */
 let NAME = [0, 0, 0, 0];
-const hush = (x, y) => inside(x, y, .97) || face && Math.pow(Math.abs(x - NAME[0]) / NAME[2] / 1.08, 4) + Math.pow(Math.abs(y - NAME[1]) / NAME[3], 2) < .75 + .5 * hsh(Math.floor(x / cw) * 3.1 + Math.floor(y / ch) * 57.7) && veiled(x, y);
+const hush = (x, y) => underClock(x, y) || inside(x, y, .97) || face && Math.pow(Math.abs(x - NAME[0]) / NAME[2] / 1.08, 4) + Math.pow(Math.abs(y - NAME[1]) / NAME[3], 2) < .75 + .5 * hsh(Math.floor(x / cw) * 3.1 + Math.floor(y / ch) * 57.7) && veiled(x, y);
 function quietGround() {
   if (!P.two || draft === 6) return;
   for (let r = Math.max(0, (EY - ER) / ch | 0); r < Math.min(rows, (NAME[1] + NAME[3]) / ch); r++) for (let c = (EX - Math.max(ER, NAME[2])) / cw | 0; c < (EX + Math.max(ER, NAME[2])) / cw; c++) if (hush((c + .5) * cw, (r + .5) * ch)) { const i = r * cols + c; Z[i] = 1e9; A[i] = 0; G[i] = 0; }
+  eachUnder(i => { Z[i] = 1e9; A[i] = 0; G[i] = 0; });
   for (let i = 0; i < glows.length; i += 4) if (hush(glows[i], glows[i + 1])) glows[i + 2] = 0;
   for (let i = 0; i < flares.length; i += 5) if (hush(flares[i], flares[i + 1])) flares[i + 3] = 0;
 }

@@ -194,7 +194,7 @@ function buildEmblem(fam) {
   }
   useGrid(0); points.mids = mids;
   { let at = 0; nameCuts = WIDE.map((w, i) => { const x = tx + (at + w + gap[i] / 2) * th; at += w + gap[i]; return x; }); nameTop = Math.floor(ty - th * .35); nameSize = th; }
-  sizeSheet(); if (P.star) setStar();
+  sizeSheet(); if (P.star) setStar(); if (P.two) setClock(); else CLOCK = null;
   rim = []; for (let i = 0, n = TAU * ER / fw * 1.6; i < n; i++) for (let s = -1; s <= 1; s += fw / (ER * .075) * .55) rim.push([i / n * TAU, s, rnd()]);
   seed = keep;
 }
@@ -330,6 +330,7 @@ function drawEmblem(t) {
     if (FZ[i] > 1e8 && (FZ[i - 1] < 1e8 && FZ[i + 1] < 1e8 || FZ[i - fcols] < 1e8 && FZ[i + fcols] < 1e8)) { const j = FZ[i - 1] < 1e8 && FZ[i + 1] < 1e8 ? i - 1 : i - fcols; if (look > 1 && draft !== 5 || !((FM[j] / LV | 0) & 1)) { FM[i] = FM[j]; FG[i] = FG[j]; FZ[i] = 2e8; } }
 
   if (P.star && P.two) drawStars(t, out, by);
+  if (P.two) drawClock(t);
   paintEmblem();
 
   // glints on the white parts and on SEHWA
