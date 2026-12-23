@@ -23,7 +23,7 @@ const BASE = { r: .214, ey: .232, s: .64, cy: .61, tx: .5, name: .915, size: .03
 const PLANS = [{},
   { r: .165, ey: .207, s: .73, cy: .573 },
   { r: .18, ey: .59, s: .97, cy: .472, star: true },
-  { r: .3, ey: .4, s: .82, cy: .588, tx: .178, two: true, star: true, name: .748, size: .036, moon: [.066, .15, .078], top: .02, tall: .216 },
+  { r: .3, ey: .4, s: .82, cy: .588, tx: .178, two: true, star: true, name: .748, size: .036, moon: [.629, .104, .062], top: .02, tall: .216 },
   { r: .265, ey: .375, s: .8, cy: .543, tx: .185, name: .715, moon: [.055, .16, .07] }].map(q => ({ ...BASE, ...q }));
 let P = PLANS[plan - 1];
 /* SEHWA: outlines of Cinzel, Bodoni Moda and Cormorant (SIL Open Font License 1.1) */
@@ -100,7 +100,7 @@ function setStar() {
 }
 function drawStars(t, out, by) {
   const born = t - 7 - STAR_BORN; if (born < 0 || out >= 1) return; project(0, STAR_Y, 0); const X = vx * cw, Y = vy * ch, W = canvas.width, H = canvas.height;
-  for (const s of [-1, 1]) { const X0 = s < 0 ? X : W - X, q = by && disturb(X0, Y, 0, 0, by), dx = q ? q[0] : 0, dy = q ? q[1] : 0, tilt = q ? dx / H * 2.4 : 0, C = Math.cos(tilt), S = Math.sin(tilt);
+  for (const s of [-1, 1]) { const X0 = s < 0 ? X : W - X, q = by && disturb(X0, Y, 0, 0, by), dx = q ? q[0] : 0, dy = q ? -.045 * H * Math.tanh(-q[1] / (.045 * H)) : 0, tilt = q ? dx / H * 2.4 : 0, C = Math.cos(tilt), S = Math.sin(tilt);
   for (const p of starAt) {
     const show = smooth((born - p.r * 1.1) / .8) * smooth((1 - out) * 1.7 - .7 * p.h); if (!show) continue;
     const x = X0 + dx + p.u * C - p.v * S, y = Y + dy + p.u * S + p.v * C;

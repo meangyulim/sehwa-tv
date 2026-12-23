@@ -1,6 +1,6 @@
-/* the time of day and the month, small and quiet: the figures are drawn with a pen made of characters like SEHWA, the month is plain text */
+/* the time of day and the month in the sky, facing the listing: the figures are made of characters like the emblem, the month is plain text */
 let now = () => new Date();                                                 // the clock of the computer; the checks put their own time here
-const SITE = { x: .5, y: .905, size: .05, text: .0148 };                    // middle of the clock and month, height of the figures and of the text, all in parts of the screen
+const SITE = { x: .0145, y: .104, size: .08, text: .0174 };                  // left edge and middle of the clock and month, height of the figures and of the text, all in parts of the screen
 const oval = (x0, y0, x1, y1, a = 1) => { const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, k = .55, rx = (x1 - x0) / 2, ry = (y1 - y0) / 2; return [
   [0, "S", [[cx, y0], [cx - rx * k, y0], [x0, cy - ry * k], [x0, cy]]], [a, "S", [[x0, cy], [x0, cy + ry * k], [cx - rx * k, y1], [cx, y1]]],
   [a, "S", [[cx, y1], [cx + rx * k, y1], [x1, cy + ry * k], [x1, cy]]], [0, "S", [[x1, cy], [x1, cy - ry * k], [cx + rx * k, y0], [cx, y0]]]]; };
@@ -15,7 +15,6 @@ const FIGURES = [
   [[0, "L", [[.06, 0], [.92, 0]]], [1, "L", [[.92, 0], [.38, 1]]]],
   [...oval(.16, 0, .84, .46), ...oval(.08, .46, .92, 1)],
   [[0, "S", [[.16, .9], [.24, .97], [.34, 1], [.46, 1]]], [1, "S", [[.46, 1], [.76, 1], [.9, .78], [.9, .36]]], ...oval(.08, 0, .9, .6)]];
-FIGURES.forEach((f, n) => PEN[20 + n] = f);
 const month = document.createElement("pre"), day = document.createElement("pre"); month.id = "month"; day.id = "day"; $("hud").after(day, month);
 const WEEK = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"], MONTHS = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(" "), FEAST = { "11-25": 1, "0-1": 1 };
 let figures = [], slots = [], written = "", dated = "", CLOCK = null;
@@ -26,13 +25,14 @@ function eachUnder(put) {
   for (let r = Math.max(0, (y - h - my) / ch | 0); r < Math.min(rows, (y + h + my) / ch); r++) for (let c = Math.max(0, (x - w - mx) / cw | 0); c < Math.min(cols, (x + w + mx) / cw); c++) if (underClock((c + .5) * cw, (r + .5) * ch)) put(r * cols + c);
 }
 function setClock() {
-  const W = canvas.width, H = canvas.height, px = H / parseFloat($("stage").style.height), keep = gridNow; useGrid(2);
-  const tall = H * SITE.size, wide = tall * .6, step = tall * .84, colon = tall * .42, letters = H * SITE.text, em = letters * .602, line = letters * 1.36;
-  const whole = step * 4 + colon - (step - wide), monthW = em * 28, gap = letters * 2.6, all = whole + gap + monthW, left = W * SITE.x - all / 2, mid = H * SITE.y;
-  figures = []; for (let n = 0; n < 10; n++) { const f = figures[n] = []; penStrokes(20 + n, 0, 0, wide, tall, (x, y, part, thin) => f.push({ x, y, thin, h: rnd(), k: rnd() })); }
-  figures[10] = [.3, .74].flatMap(v => [-.5, .5].map(s => ({ x: colon * .36 + s * fw * .95, y: tall * v, thin: 0, h: rnd(), k: rnd() })));
-  const top = mid - line * 1.75; slots = [0, 1, 2, 3, 4].map(n => ({ x: left + n * step - (n > 2 ? step - colon : 0), y: top, n: -1, was: -1, at: -9e9 })); written = dated = "";
-  for (const [e, x, y] of [[day, left, top + tall + line * .75], [month, left + whole + gap, mid - line * 3.5]]) { e.style.left = x / px + "px"; e.style.top = y / px + "px"; e.style.fontSize = letters / px + "px"; e.style.lineHeight = line / px + "px"; }
+  const W = canvas.width, H = canvas.height, px = H / parseFloat($("stage").style.height), keep = gridNow; useGrid(1);
+  const tall = H * SITE.size, wide = tall * .6, step = tall * .84, colon = tall * .42, letters = H * SITE.text, em = letters * .602, line = letters * 1.32;
+  const whole = step * 4 + colon - (step - wide), monthW = em * 28, gap = letters * 1.7, all = whole + gap + monthW, left = W * SITE.x, mid = H * SITE.y;
+  const pen = tall * .128, m = pen, put = f => (x, y) => f.push({ x: x - m, y: y - m, h: rnd(), k: rnd() });      // whole characters in even rows, like the two characters in the emblem
+  figures = FIGURES.map(q => { const f = []; strokes(g => { g.lineWidth = pen; g.lineCap = g.lineJoin = "round"; g.translate(m, m); for (const [, kind, v] of q) { const at = v.map(([a, b]) => [pen / 2 + a * (wide - pen), pen / 2 + b * (tall - pen)]); g.beginPath(); g.moveTo(...at[0]); if (kind === "L") g.lineTo(...at[1]); else g.bezierCurveTo(...at[1], ...at[2], ...at[3]); g.stroke(); } }, 0, 0, wide + m * 2, tall + m * 2, .42, 0, put(f)); return f; });
+  figures[10] = []; for (const v of [.3, .72]) for (const a of [-.5, .5]) for (const b of [-1, 0, 1]) figures[10].push({ x: colon * .3 + b * fw, y: tall * v + a * fh, h: rnd(), k: rnd() });
+  const top = mid - line * 2.75; slots = [0, 1, 2, 3, 4].map(n => ({ x: left + n * step - (n > 2 ? step - colon : 0), y: top, n: -1, was: -1, at: -9e9 })); written = dated = "";
+  for (const [e, x, y] of [[day, left, top + tall + line * .62], [month, left + whole + gap, mid - line * 3.5]]) { e.style.left = x / px + "px"; e.style.top = y / px + "px"; e.style.fontSize = letters * (e === day ? 1.22 : 1) / px + "px"; e.style.lineHeight = line * (e === day ? 1.22 : 1) / px + "px"; }
   day.style.width = whole / px + "px";
   CLOCK = [left + all / 2, mid, all / 2 + letters * .6, line * 3.5, letters * 5, line * .8]; useGrid(keep);
 }
@@ -54,7 +54,7 @@ function drawClock(t) {
     const show = k >= 1 ? 1 : coming ? smooth((k - .3 - .4 * p.h) / .3) : 1 - smooth((k - .4 * p.h) / .3); if (show < .04) continue;
     const x = s.x + p.x, y = s.y + p.y, turn = t * (1.1 + .5 * p.k) + p.h * 211 + s.x, flash = Math.pow(Math.max(0, Math.cos(turn)), 190), wave = .5 + .5 * Math.sin(x / H * 9 - t * .9);
     let level = .8 + .16 * wave + .08 * (p.h - .5), ink = E_CHAMP; if (n === 10) level *= .62 + .38 * Math.cos(d.getSeconds() * Math.PI); if (flash > .3) { ink = E_WHITE; level = 1; }
-    flying.push(2, (p.thin ? 7 : 10) + Math.round(clamp(.35 + .4 * wave + .5 * (p.h - .5)) * 3), (ink * 2 + 1) * LV + Math.round(clamp(level * show) * (LV - 1)), x, y);
-    if (flash > .06 && p.h * 7 % 1 < .4) flare(x, y, H * (.016 + .012 * p.k), flash * show, p.k < .6 ? 2 : 3);
+    flying.push(1, 10 + Math.round(clamp(.35 + .4 * wave + .5 * (p.h - .5)) * 3), (ink * 2 + 1) * LV + Math.round(clamp(level * show) * (LV - 1)), x, y);
+    if (flash > .06 && p.h * 7 % 1 < .4) flare(x, y, H * (.024 + .018 * p.k), flash * show, p.k < .6 ? 2 : 3);
   } }
 }
