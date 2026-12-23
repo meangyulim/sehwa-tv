@@ -1,0 +1,126 @@
+{
+  "file": "index.html",
+  "preview": "preview.jpg",
+  "title": "ASCII Christmas Tree",
+  "type": "web",
+  "general": {
+    "properties": {
+      "showcode": {
+        "order": 1,
+        "text": "코드 패널 표시",
+        "type": "bool",
+        "value": true
+      },
+      "showhud": {
+        "order": 2,
+        "text": "하단 정보 표시",
+        "type": "bool",
+        "value": true
+      },
+      "cycle": {
+        "order": 3,
+        "text": "반복 주기",
+        "type": "combo",
+        "value": "60",
+        "options": [
+          {
+            "label": "15초",
+            "value": "15"
+          },
+          {
+            "label": "30초",
+            "value": "30"
+          },
+          {
+            "label": "1분",
+            "value": "60"
+          },
+          {
+            "label": "5분",
+            "value": "300"
+          },
+          {
+            "label": "30분",
+            "value": "1800"
+          }
+        ]
+      },
+      "view": {
+        "order": 0,
+        "text": "화면 구성",
+        "type": "combo",
+        "value": "auto",
+        "options": [
+          {
+            "label": "자동 (두 모니터가 이어지는 숲)",
+            "value": "auto"
+          },
+          {
+            "label": "숲과 산타",
+            "value": "forest"
+          },
+          {
+            "label": "트리와 코드",
+            "value": "code"
+          }
+        ]
+      },
+      "sync": {
+        "order": 4,
+        "text": "모니터끼리 시간 맞추기",
+        "type": "bool",
+        "value": true
+      },
+      "sparkle": {
+        "order": 5,
+        "text": "반짝임",
+        "type": "combo",
+        "value": "1",
+        "options": [
+          {
+            "label": "은은하게",
+            "value": "0.4"
+          },
+          {
+            "label": "가득",
+            "value": "1"
+          },
+          {
+            "label": "아주 가득",
+            "value": "1.7"
+          }
+        ]
+      },
+      "matchshift": {
+        "order": 7,
+        "text": "세로 모니터: 풍경 높이 (+는 아래로)",
+        "type": "slider",
+        "min": -480,
+        "max": 480,
+        "step": 10,
+        "fraction": false,
+        "value": 0
+      },
+      "matchscale": {
+        "order": 8,
+        "text": "세로 모니터: 풍경 크기 (%)",
+        "type": "slider",
+        "min": 60,
+        "max": 130,
+        "step": 1,
+        "fraction": false,
+        "value": 100
+      },
+      "snowspeed": {
+        "order": 6,
+        "text": "눈 속도 (%)",
+        "type": "slider",
+        "min": 10,
+        "max": 300,
+        "step": 10,
+        "fraction": false,
+        "value": 100
+      }
+    }
+  }
+}

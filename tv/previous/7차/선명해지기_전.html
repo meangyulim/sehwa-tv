@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SEHWA</title>
+<style>
+  :root { --bg:#0b0f17; --mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; background:var(--bg); overflow:hidden; }
+  body { font-family:var(--mono); -webkit-text-size-adjust:100%; user-select:none; -webkit-user-select:none; }
+  #stage { position:absolute; overflow:hidden; background:var(--bg); }
+  #scene { position:absolute; left:0; top:0; display:block; }
+  #hud { position:absolute; left:calc(3% - .5em); padding:.1em .5em; background:rgba(11,15,23,.78); color:#8792a4; white-space:pre; font-variant-numeric:tabular-nums; }
+  #panel { position:absolute; right:0; bottom:0; background:#0d121c; border-top:1px solid #1d2635;
+           display:flex; flex-direction:column; }
+  .wide #panel { border-top:0; border-left:1px solid #1d2635; }
+  #bar { display:flex; align-items:stretch; justify-content:space-between; background:#090d14;
+         border-bottom:1px solid #1d2635; flex:none; }
+  #tab { padding:.65em 1.1em; color:#d5dbe6; background:#0d121c; border-top:2px solid #f0913a; border-right:1px solid #1d2635; }
+  #status { padding:.65em 1.1em; color:#f0913a; align-self:center; }
+  #view { position:relative; flex:1; overflow:hidden; }
+  #code { position:absolute; left:0; top:0; display:block; }
+  /* code floating in the night sky, above the same forest */
+  .duet #panel { top:0; bottom:auto; background:none; border:0; }
+  .duet #bar { background:none; border-bottom-color:rgba(60,78,108,.45); }
+  .duet #tab { background:none; border-right:0; }
+  .duet #view { -webkit-mask-image:linear-gradient(#000 82%,transparent); mask-image:linear-gradient(#000 82%,transparent); }
+  /* TV: the listing floats in the sky on the right */
+  body.idle { cursor:none; }
+  #full { position:absolute; right:1.6%; bottom:2.4%; padding:.1em .55em; font-size:clamp(15px,2.3vh,46px); font-weight:700; line-height:1.42; white-space:pre; color:#dfe8fb;
+          background:rgba(9,14,26,.62); text-shadow:0 0 .5em rgba(120,170,255,.75); cursor:pointer; opacity:.8; transition:opacity .35s, color .2s; }
+  #full:hover { opacity:1; color:#ffd766; text-shadow:0 0 .6em rgba(255,200,90,.9); }
+  body.idle #full { opacity:0; pointer-events:none; }
+  .tv #panel { top:6%; right:1.4%; bottom:auto; background:none; border:0; }
+  .tv #bar { background:none; border-bottom-color:rgba(60,78,108,.45); }
+  .tv #tab { background:none; border-right:0; }
+  .tv #view { -webkit-mask-image:linear-gradient(transparent,#000 13%,#000 86%,transparent); mask-image:linear-gradient(transparent,#000 13%,#000 86%,transparent); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="scene"></canvas>
+  <div id="hud"></div>
+  <div id="panel">
+    <div id="bar"><div id="tab">christmas_tree.py</div><div id="status">● running · 30 fps</div></div>
+    <div id="view"><canvas id="code"></canvas></div>
+  </div>
+  <div id="full" role="button" aria-label="Full screen"></div>
+</div>
+
+<script id="py" type="text/plain">
+import numpy as np
+from math import tau
+
+RAMP = " .,:-=+*x%#&@W"
+FPS, WHORLS = 30, 24
+rng = np.random.default_rng(2412)
+
+def grow_time(y):
+    return 2.0 + 3.8 * (y - 0.8) / 3.15
+
+def emblem():
+    e = Cloud()
+    e.add(disc(r=1.00), BLUE)
+    e.add(ring(0.83, 0.89), WHITE)
+    e.add(book(w=1.22, h=0.46), WHITE)
+    e.add(disc(r=0.17, y=0.53), WHITE)
+    e.add(strokes("se", "hwa"), WHITE)
+    e.add(text("SEHWA"), SILVER)
+    return e
+
+def motion(p, t):
+    #MOTION
+
+def build():
+    cloud = Cloud()
+
+    # trunk: ridged bark, from the ground up
+    a, y = rng.random((2, 2600)) * [[tau], [1.35]]
+    bark = 0.74 + 0.34 * np.sin(a * 9 + y)
+    cloud.add(polar(0.15, a, y), BROWN * bark)
+
+    # needles: whorls of drooping branches
+    for k in np.linspace(1, 0, WHORLS):
+        reach = 0.16 + 1.30 * k ** 0.9
+        for a in np.linspace(0, tau, 6 + int(13 * k)):
+            s = rng.random(170) ** 0.7
+            y = 3.80 - 2.62 * k - 0.34 * reach * s ** 2
+            cloud.add(polar(reach * s, a, y), GREEN,
+                      born=grow_time(y), frost=0.5)
+
+    # ornaments: small shaded spheres
+    for tip in rng.permutation(cloud.tips)[:40]:
+        ball = tip + 0.09 * fib_sphere(150)
+        cloud.add(ball, rng.choice([RED, GOLD, SILVER]))
+
+    # garland: one thin gold thread
+    u = np.linspace(0, 1, 2600) ** 0.5
+    cloud.add(spiral(u, turns=5), GOLD, born=7 + 1.8 * u)
+
+    # fairy lights: 170 bulbs, top to bottom
+    for j, tip in enumerate(cloud.tips[:170]):
+        cloud.light(tip, WARM, phase=rng.random() * tau,
+                    born=9 + 1.5 * j / 170)
+
+    # presents underneath
+    for j in range(6):
+        cloud.add(gift_box(j), born=11 + 0.12 * j)
+    return cloud
+
+logo, tree = emblem(), build()
+while True:
+    show(tree.rotate(tau * clock() / 20), RAMP)
+    show(logo.move(motion, clock()), RAMP)
+    sleep(1 / FPS)
+</script>
+
+<script>
+"use strict";
+/* ───────────── constants ───────────── */
+const RAMP = " .,:-=+*x%#&@W", FPS = 30, TAU = Math.PI * 2;
+const SNOW_LOOP = 15;                     // snow repeats every 15 s; LOOP must be a multiple of it
+// 12 s sequence, hold, dissolve, loop. Holds longer by default inside Wallpaper Engine.
+let LOOP = 90, FADE = LOOP - .6;
+const LEAD = 7;                            // the tree starts once the emblem has been typed
+let showCode = true, fpsCap = FPS;
+let view = "tv", tv = true, forest = false, duet = false, quality = 1;   // view: auto | forest | code | duet
+let sync = !!window.wallpaperRegisterAudioListener;   // follow the PC clock so several monitors agree
+const WHORLS = 24, TOP = 3.95;
+const $ = id => document.getElementById(id);
+
+/* seeded RNG (mulberry32): identical scene on every run */
+let seed = 2412;
+const rnd = () => {
+  let a = seed = seed + 0x6D2B79F5 | 0;
+  a = Math.imul(a ^ a >>> 15, a | 1);
+  a ^= a + Math.imul(a ^ a >>> 7, a | 61);
+  return ((a ^ a >>> 14) >>> 0) / 4294967296;
+};
+const uni = (a, b) => a + (b - a) * rnd();
+const gauss = () => (rnd() + rnd() + rnd() + rnd() - 2) * 0.87 * 1.99;
+const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const popEase = p => { p = clamp(p) - 1; return 1 + 2.7 * p * p * p + 1.7 * p * p; };   // ease-out-back
+
+/* ───────────── materials ───────────── */
+const PALETTE = [
+  [70, 88, 118],    // 0 haze
+  [226, 236, 250],  // 1 falling snow
+  [38, 158, 74],    // 2 needles
+  [66, 190, 88],    // 3 needles, light
+  [24, 128, 76],    // 4 needles, blue-green
+  [244, 249, 255],  // 5 snow caps, white paper
+  [178, 112, 62],   // 6 bark
+  [255, 56, 56],    // 7 red
+  [255, 190, 52],   // 8 gold
+  [255, 234, 140],  // 9 warm light
+  [255, 255, 255],  // 10 white light
+  [40, 186, 84],    // 11 green paper
+  [74, 116, 142],   // 12 distant trees
+  [44, 128, 100],   // 13 middle-distance trees
+  [160, 186, 226],  // 14 snow in moonlight
+  [255, 241, 200],  // 15 moon
+  [206, 142, 84],   // 16 reindeer
+  [255, 204, 170],  // 17 skin
+  [70, 226, 160],   // 18 aurora, foot
+  [70, 170, 235],   // 19 aurora
+  [150, 116, 250],  // 20 aurora, top
+];
+const HAZE = 0, FLAKE = 1, SNOW = 5, BARK = 6, RED = 7, GOLD = 8, WARM = 9, WHITE = 10, PAPER_G = 11,
+  FAR = 12, MIDWAY = 13, DRIFT = 14, MOON = 15, DEER = 16, SKIN = 17;
+const LEVELS = 12;
+
+/* ───────────── point cloud ───────────── */
+const raw = [];   // x, y, z, material, brightness, weight, birth, glyph, dissolve
+const add = (x, y, z, mat, bri, w, born, glyph = 0) => raw.push(x, y, z, mat, bri, w, born, glyph, rnd());
+const HASH = RAMP.indexOf("#");
+const tips = [];
+const growTime = y => 2 + 3.8 * clamp((y - .8) / (TOP - .8));     // from the bottom up
+
+/* outline radius of the tree at height y: where the drooping branch tips end */
+function girth(y) {
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 12; i++) {
+    const k = (lo + hi) / 2, reach = .16 + 1.3 * Math.pow(k, .9);
+    if (3.80 - 2.62 * k - .34 * reach > y) lo = k; else hi = k;
+  }
+  return Math.min(.16 + 1.3 * Math.pow(lo, .9), Math.max(.02, (3.92 - y) * .75));
+}
+
+(function buildTree() {
+  for (let i = 0; i < WHORLS; i++) {
+    const k = i / (WHORLS - 1), y0 = 3.80 - 2.62 * k;
+    // alternate reach slightly so the silhouette reads as tiers
+    const reach = (0.16 + 1.30 * Math.pow(k, 0.9)) * [0.96, 1, 1.04][i % 3];
+    const n = 6 + Math.floor(13 * k), off = i * 2.39996;
+    for (let j = 0; j < n; j++) {
+      const a = off + (j + uni(-.25, .25)) / n * TAU, L = reach * uni(.94, 1.04);
+      const ca = Math.cos(a), sa = Math.sin(a), wide = 0.05 + 0.10 * k;
+      const branch = (s, side, up) => {
+        const r = L * s;
+        return [ca * r - sa * side, y0 - 0.34 * L * Math.pow(s, 2.2) + up, sa * r + ca * side];
+      };
+      const m = 60 + Math.floor(110 * k), tone = uni(.82, 1.08);
+      for (let q = 0; q < m; q++) {
+        const s = Math.pow(rnd(), .7), up = gauss() * .03 - rnd() * .05;
+        const p = branch(s, gauss() * wide * (1.15 - s), up);
+        const mat = rnd() < .22 ? 3 : rnd() < .3 ? 4 : 2;
+        const bri = tone * (.26 + .74 * s * s) * (1 + up * 4) * uni(.85, 1.1);
+        add(...p, mat, bri, 1, growTime(p[1]) + s * .2 + rnd() * .15);
+      }
+      const end = branch(1, 0, 0);
+      tips.push({ x: end[0], y: end[1], z: end[2], a, i });
+      if (i < 15 && rnd() < .1) {
+        const c = 10 + Math.floor(20 * k), from = uni(.35, .6);
+        for (let q = 0; q < c; q++) {
+          const p = branch(uni(from, .98), gauss() * wide * .55, .045 + rnd() * .025);
+          add(...p, SNOW, uni(.82, 1), 1, growTime(p[1]) + .3 + rnd() * .2, HASH);
+        }
+      }
+    }
+  }
+  // tip leader
+  for (let q = 0; q < 50; q++) add(gauss() * .02, uni(3.7, 3.9), gauss() * .02, 3, .8, 1, growTime(3.8));
+
+  // a dense outer coat of needles, so the tree reads as one clean solid shape
+  for (let q = 0; q < 17000; q++) {
+    const v = Math.sqrt(rnd()), y = 3.86 - v * 2.98, a = rnd() * TAU;
+    const tuft = Math.sin(a * 11 + y * 5) * Math.sin(y * 15 - a * 3);
+    const rad = girth(y) * (.95 + .035 * tuft);
+    add(Math.cos(a) * rad, y, Math.sin(a) * rad, rnd() < .25 ? 3 : rnd() < .22 ? 4 : 2, (.74 + .15 * tuft) * uni(.8, 1.12), 2.4, growTime(y) + rnd() * .15);
+  }
+
+  // trunk with ridged bark
+  for (let q = 0; q < 2600; q++) {
+    const a = rnd() * TAU, y = rnd() * 1.35, r = .15 + .05 * Math.pow(1 - y / 1.35, 3);
+    const ridge = Math.sin(a * 9 + 2.2 * Math.sin(y * 9 + a * 2));
+    add(Math.cos(a) * r, y, Math.sin(a) * r, BARK, .74 + .34 * ridge, 5, 1 + .9 * y / 1.35);
+  }
+  // thin gold garland, draped just outside the needles
+  for (let q = 0; q < 2600; q++) {
+    const u = Math.sqrt(q / 2600), a = u * 5 * TAU, y = 3.45 - 2.4 * u - .05 * Math.abs(Math.sin(a * 2.5));
+    const rad = girth(y) * 1.05 + .02;
+    add(Math.cos(a) * rad, y, Math.sin(a) * rad, GOLD, .8 + .15 * Math.sin(a * 14), 3, 7 + 1.8 * u, q % 9 < 5 ? 5 : 6);
+  }
+  // snowy ground: faint, but it makes the rotation easy to read
+  for (let q = 0; q < 1100; q++) {
+    const r = 1.85 * Math.sqrt(rnd()), a = rnd() * TAU;
+    add(Math.cos(a) * r, 0, Math.sin(a) * r, FLAKE, .34 * (1.15 - r / 1.85), .35, 1 + r * .5);
+  }
+})();
+const STRIDE = 9, cloud = new Float32Array(raw), POINTS = cloud.length / STRIDE;
+
+function shuffled(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+/* unit sphere, reused by every ornament; shading is fixed relative to the viewer */
+const BALL = Array.from({ length: 150 }, (_, q) => {
+  const i = q + .5, ph = Math.acos(1 - 2 * i / 150), a = TAU * i * .618034;
+  const x = Math.cos(a) * Math.sin(ph), y = Math.cos(ph), z = Math.sin(a) * Math.sin(ph);
+  const l = Math.max(0, -.5 * x + .6 * y - .62 * z);
+  return [x, y, z, .42 + .5 * l + .4 * Math.pow(l, 10)];
+});
+/* ornaments: keep them apart from one another */
+const ornaments = [];
+for (const p of shuffled(tips)) {
+  if (ornaments.length >= 40) break;
+  if (p.i < 3 || p.i > 19 || ornaments.some(o => Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) < .36)) continue;
+  ornaments.push({ x: p.x * 1.03, y: p.y - .06, z: p.z * 1.03, r: .07 + .035 * p.i / 23, mat: [RED, GOLD, RED, SNOW][ornaments.length % 4] });
+}
+ornaments.sort((a, b) => b.y - a.y).forEach((o, i) => { o.born = 7 + 1.6 * i / ornaments.length; o.h = rnd(); });
+
+/* fairy lights, switched on from the top down */
+const lights = shuffled(tips).slice(0, 170).sort((a, b) => b.y - a.y).map((p, i) => ({
+  x: p.x * 1.02, y: p.y + .02, z: p.z * 1.02, born: 9 + 1.5 * i / 170,
+  mat: rnd() < .17 ? WHITE : WARM, phase: rnd() * TAU, w: uni(2.6, 5.5), h: rnd(),
+}));
+
+/* presents: local points with normals so faces shade as they turn */
+const WRAPS = [[RED, GOLD], [SNOW, RED], [PAPER_G, RED]];
+const presents = Array.from({ length: 6 }, (_, j) => {
+  const a = j / 6 * TAU + uni(-.12, .12) + .35, r = uni(1.0, 1.2), s = uni(.38, .5), h = s * uni(.72, 1.05);
+  const [paper, ribbon] = WRAPS[j % 3], pts = [], N = 24, turn = rnd() * TAU;
+  const ct = Math.cos(turn), st = Math.sin(turn);
+  const put = (x, y, z, nx, ny, nz, mat, b) =>
+    pts.push([x * ct - z * st, y, x * st + z * ct, nx * ct - nz * st, ny, nx * st + nz * ct, mat, b, rnd()]);
+  for (let u = 0; u < N; u++) for (let v = 0; v < N; v++) {
+    const p = (u + rnd()) / N - .5, q = (v + rnd()) / N - .5, band = Math.abs(p) < .1, H = s / 2;
+    const edge = Math.max(Math.abs(p), Math.abs(q)) > .455 ? .72 : 1;
+    const side = band ? ribbon : paper, sb = (band ? 1.1 : .9) * edge;
+    put(p * s, h, q * s, 0, 1, 0, band || Math.abs(q) < .1 ? ribbon : paper, edge);
+    put(p * s, (q + .5) * h,  H, 0, 0,  1, side, sb);
+    put(p * s, (q + .5) * h, -H, 0, 0, -1, side, sb);
+    put( H, (q + .5) * h, p * s,  1, 0, 0, side, sb);
+    put(-H, (q + .5) * h, p * s, -1, 0, 0, side, sb);
+  }
+  for (let q = 0; q < 260; q++) {          // bow: two loops, seen from any side
+    const w = rnd() * TAU, d = q % 2 ? 1 : -1, l = (1 - Math.cos(w)) * .5 * s * .42;
+    put(d * l, h + .02 + Math.max(0, .07 + Math.sin(w) * .075), d * l * .6 + gauss() * .025, 0, 1, 0, ribbon, uni(.85, 1.15));
+  }
+  return { x: Math.cos(a) * r, z: Math.sin(a) * r, born: 11 + .12 * j, pts };
+});
+
+/* snow: whole number of wraps and sways per loop, so the loop is seamless */
+const flakes = Array.from({ length: 1150 }, () => ({
+  x: rnd(), y: rnd(), wraps: 1 + Math.floor(rnd() * 3), sway: uni(.008, .03), cyc: 2 + Math.floor(rnd() * 3),
+  ph: rnd() * TAU, z: uni(-2.2, 2.2),
+}));
+
+/* ───────────── character grid ───────────── */
+const canvas = $("scene"), ctx = canvas.getContext("2d");
+const atlas = document.createElement("canvas"), bloom = document.createElement("canvas");
+const glow = document.createElement("canvas"), glows = [];
+glow.width = glow.height = 64;
+{
+  const g = glow.getContext("2d"), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, "rgba(255,226,160,.9)"); grad.addColorStop(.35, "rgba(255,190,95,.27)"); grad.addColorStop(1, "rgba(255,165,60,0)");
+  g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+}
+/* four-pointed sparkle, in white and in gold */
+const FLARES = ["255,255,255", "255,214,120"].map(rgb => {
+  const c = document.createElement("canvas"), g = c.getContext("2d");
+  c.width = c.height = 96; g.translate(48, 48);
+  for (const [w, h] of [[48, 2.6], [2.6, 48], [11, 11]]) {
+    g.save(); g.scale(w, h);
+    const grad = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    grad.addColorStop(0, `rgba(${rgb},1)`); grad.addColorStop(.4, `rgba(${rgb},.35)`); grad.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = grad; g.fillRect(-1, -1, 2, 2); g.restore();
+  }
+  return c;
+});
+const flares = [];                         // x, y, size, alpha, tint
+const flare = (x, y, size, alpha, tint = 0) => { if (alpha > .03) flares.push(x, y, size, alpha, tint); };
+/* a brief glint, n times per 15 s, dark in between */
+const pulse = (t, n, ph) => Math.pow(Math.max(0, Math.sin(TAU * n * t / SNOW_LOOP + ph)), 14);
+let sparkle = 1;                           // overall amount, set from Wallpaper Engine
+const bctx = bloom.getContext("2d");
+let reel = false, flakeCount = 230;
+let stageW, stageH, codeOn = true, panelCols = 0, panelRows = 0;
+let cols, rows, cw, ch, scale, densityK, Z, M, B, A, G;
+
+function layout() {
+  const vw = innerWidth, vh = innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 3, 2160 / Math.max(1, Math.min(vh, vw * 9 / 16))) * quality;
+  // reel mode (V): a centred 9:16 frame. Otherwise fill the window:
+  // landscape puts the code beside the scene, portrait puts it underneath.
+  tv = view === "tv" && !reel; P = PLANS[plan - 1]; if (P.two && !face) P = { ...P, r: .33, ey: .43 };      // without the name the emblem takes its place
+  const fullW = reel ? Math.floor(Math.min(vw, vh * 9 / 16)) : tv ? Math.round(Math.min(vw, vh * 2.4)) : vw, H = reel ? Math.min(vh, Math.round(fullW * 16 / 9)) : tv ? Math.round(Math.min(vh, fullW * 9 / 15)) : vh;
+  // ultrawide windows get the forest scene instead of the code panel
+  duet = !reel && fullW < H && (view === "duet" || view === "auto" && !!window.wallpaperRegisterAudioListener);           // portrait partner of the forest: code in its sky
+  forest = duet || tv || !reel && (view === "forest" || view === "auto" && fullW / H > 2);
+  const wide = !forest && fullW / H > 1.05, code = showCode && (!forest || duet || tv);
+  const panelW = tv ? Math.round(H * .54) : wide ? Math.round(clamp(fullW * .36, 300, 640)) : fullW;
+  const W = wide && code ? fullW - panelW : fullW, sceneH = wide || !code || duet || tv ? H : Math.round(H * .605);
+  codeOn = code; stageW = fullW * dpr; stageH = H * dpr;
+  const st = $("stage").style;
+  st.width = fullW + "px"; st.height = H + "px";
+  st.left = Math.floor((vw - fullW) / 2) + "px"; st.top = Math.floor((vh - H) / 2) + "px";
+  $("stage").classList.toggle("wide", wide); $("stage").classList.toggle("duet", duet); $("stage").classList.toggle("tv", tv);
+
+  const font = Math.max(8, duet ? sceneH * .75 * matchScale / 90 : tv ? sceneH / 108 : Math.min(W / 80, sceneH / 90)), fam = getComputedStyle(document.body).fontFamily;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(sceneH * dpr);
+  canvas.style.width = W + "px"; canvas.style.height = sceneH + "px";
+  ctx.font = `600 ${font * dpr}px ${fam}`;
+  cw = Math.max(2, Math.round(ctx.measureText("W").width)); ch = Math.max(3, Math.round(font * dpr));
+  cols = Math.ceil(canvas.width / cw); rows = Math.ceil(canvas.height / ch);
+  scale = Math.min(canvas.height * .79 / 4.3, canvas.width * .95 / 3.75) * (tv ? P.s : 1);
+  densityK = .11 * (cw * ch) / (scale * scale) / .0038;
+
+  const n = cols * rows;
+  Z = new Float32Array(n); M = new Uint8Array(n); B = new Float32Array(n); A = new Float32Array(n); G = new Uint8Array(n);
+
+  // glyph atlas: column = character, row = material × brightness level
+  atlas.width = cw * SIGNS.length; atlas.height = ch * PALETTE.length * LEVELS;
+  const a = atlas.getContext("2d");
+  a.font = ctx.font; a.textAlign = "center"; a.textBaseline = "middle";
+  PALETTE.forEach((c, m) => {
+    for (let l = 0; l < LEVELS; l++) {
+      const v = .2 + .8 * l / (LEVELS - 1), hot = Math.max(0, v - .86) * 1.6;
+      a.fillStyle = `rgb(${c.map(k => Math.round(k * v + (255 - k * v) * hot)).join()})`;
+      for (let g = 1; g < SIGNS.length; g++) {
+        const x = g * cw, y = (m * LEVELS + l) * ch;
+        a.save(); a.beginPath(); a.rect(x, y, cw, ch); a.clip();
+        a.fillText(SIGNS[g], x + cw / 2, y + ch * .54); a.restore();
+      }
+    }
+  });
+  haze = !forest;
+  alignWorld();
+  if (forest) buildForest(); else placeSparkles();
+  if (tv) buildEmblem(fam);
+  bloom.width = Math.ceil(canvas.width / (5 * dpr)); bloom.height = Math.ceil(canvas.height / (5 * dpr));
+
+  const hud = $("hud").style;
+  const hudSize = tv ? H / 80 : clamp(W / 44, 9, 14), codeSize = tv ? panelW / 38 : Math.min(panelW / 39, duet ? 23 : 17);
+  hud.display = duet ? "none" : "";
+  hud.fontSize = hudSize + "px"; hud.top = sceneH - hudSize * 2 + "px";
+  const panel = $("panel").style;
+  panel.display = code ? "" : "none";
+  panel.width = panelW + "px"; panel.top = tv ? P.top * 100 + "%" : ""; panel.height = (tv ? Math.round(H * P.tall) : wide ? H : duet ? Math.round(H * .53) : H - sceneH) + "px"; panel.fontSize = codeSize + "px";
+  flakeCount = Math.round(230 * clamp(cols * rows / 10000, 1, 3) * (stageW * stageH) / (canvas.width * canvas.height));
+  if (code) layoutCode(codeSize, dpr, fam);
+}
+
+/* one z-buffered splat: the nearest point owns the cell, every point adds density */
+function plot(c, r, z, mat, bri, w, glyph) {
+  if (c < 0 || r < 0 || c >= cols || r >= rows || gate && !gate(c, r)) return;
+  const i = r * cols + c;
+  A[i] += w;
+  if (z < Z[i]) { Z[i] = z; M[i] = mat; B[i] = bri; G[i] = glyph; }
+}
+
+/* camera: slow spin about y, slight downward pitch, mild perspective */
+const PITCH = .17, CP = Math.cos(PITCH), SP = Math.sin(PITCH), CAM = 9.5, MID = 1.93;
+let cosR, sinR, vx, vy, vz, vd;            // outputs of project()
+function project(x, y, z) {
+  const X = x * cosR + z * sinR, Zr = z * cosR - x * sinR, Y = y - MID;
+  vz = Zr * CP - Y * SP;
+  const p = scale * CAM / (CAM + vz);
+  vx = (canvas.width * (tv ? P.tx : .5) + X * p) / cw;
+  vy = (canvas.height * (tv ? P.cy : .49) - (Y * CP + Zr * SP) * p) / ch;
+  vd = clamp(.66 - .36 * Zr / 1.2, .24, 1.04);   // back side is dimmer
+}
+
+/* turn the cell buffers into glyphs; returns how many cells hold a character */
+function paintCells(out, overBackdrop) {
+  let chars = 0;
+  for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
+    let m, l, g;
+    if (Z[i] < 1e8) {
+      const b = B[i], solid = 1 - Math.exp(-A[i] * densityK);
+      m = M[i];
+      l = clamp(Math.round(b * (LEVELS - 1)), 0, LEVELS - 1);
+      g = G[i] || 1 + Math.round(clamp(Math.pow(b, .75) * (.12 + .88 * solid) * 1.08) * (RAMP.length - 2));
+      if (overBackdrop && covered[i]) out.clearRect(c * cw, r * ch, cw, ch); else chars++;
+    } else {                                 // terminal haze: dots and dashes
+      if (!haze) continue;
+      if (r % 4 !== 2) { if (c % 12 !== 6) continue; g = 1; }
+      else if (c % 2) continue;
+      else g = c % 12 === 6 ? 6 : c % 4 ? 1 : 4;
+      m = HAZE; l = g === 6 ? 3 : 1;
+    }
+    out.drawImage(atlas, g * cw, (tv && overBackdrop && Z[i] > -2.6 ? twinkle(i, m, l) : m * LEVELS + l) * ch, cw, ch, c * cw, r * ch, cw, ch);
+  }
+  return chars;
+}
+
+/* ───────────── the school emblem and SEHWA, made of letters ─────────────
+   Every letter has a home in the emblem. Where it is right now, which character it shows and how bright it is
+   come from functions of its position and the time. Six different motions: keys 1 to 6. */
+const EMB = { x: 109.8, y: 110, r: 99.6 };
+const BOOK = "M48.8 87.1H91.5C98 87.1 105 90 109.7 94.6C114.4 90 121.4 87.1 127.9 87.1H170.4V133.2H127.9C121 133.2 114.5 136.5 109.7 141.7C104.9 136.5 98.4 133.2 91.5 133.2H48.8Z";
+const HANJA = "M82.6 151.9h3.8v23.6h-3.8zM78.9 156.3h27.2v3.8h-27.2zM82.6 172h21.4l.8 2.6l-.5.9h-21.7zM90 151.9h3.3v16.2h-3.3zM97.4 151.9h3.7v16.2h-3.7zM90 164.8h11.1v3.3h-11.1zM115.2 151.9h10v3.5h-10.3zM114.4 158.1h11.9l.3 3.5h-12.5zM118.7 151.9h3.4v23.6h-3.6zM118.3 161.6L122 164.5L120.5 165.8L114.5 172.9L112.5 170.6L117 165zM122.2 161.6L124.5 165.4L127.5 169.5L125.4 172L120.4 166.1L119.6 163zM128.8 151.9h11.3v3.5h-11.3zM128.8 172h11.3v3.6h-11.3zM128.8 151.9h4v23.7h-4zM136.9 151.9h3.2v23.7h-3.2z";
+const EXTRA = "'\"^_/\\|()[]{}<>!;~LJ7TYVoO";
+const SIGNS = RAMP + EXTRA, LV = 16, E_BLUE = 0, E_WHITE = 1, E_GOLD = 2, E_RIM = 3, E_ICE = 4, E_OPEN = 5, E_CYAN = 6, E_CHAMP = 7;
+const INKS_E = [[[18, 84, 205], [150, 212, 255]], [[190, 214, 255], [255, 255, 255]], [[222, 150, 34], [255, 244, 180]], [[24, 84, 170], [170, 215, 255]], [[170, 200, 235], [255, 255, 255]], [[34, 116, 255], [176, 218, 255]], [[60, 190, 255], [200, 248, 255]], [[104, 126, 166], [226, 234, 248]]];
+const P_DISC = 0, P_RING = 1, P_BOOK = 2, P_BALL = 3, P_HANJA = 4, P_TEXT = 5;
+const BORN = [.6, 1.5, 2.3, 3.2, 3.9, 4.9];    // when each line of the listing has been typed
+const wave = (r, a, t) => .5 * Math.sin(9 * r - 2.2 * t) + .3 * Math.sin(4 * r + 3 * a + 1.3 * t);
+const smooth = p => { p = clamp(p); return p * p * (3 - 2 * p); };
+let sheet, grids = [];
+const blue = document.createElement("canvas");
+blue.width = blue.height = 64;
+{ const g = blue.getContext("2d"), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, "rgba(60,130,255,.8)"); q.addColorStop(.45, "rgba(50,110,240,.3)"); q.addColorStop(1, "rgba(40,90,220,0)"); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }
+
+/* A: white on a full blue disc. B: colours turned round, blue shapes on the open sky. C: the same in lines only, with letters running through the book */
+let grain = 120, fine = 216, finest = 300, nameShape = null, look = 2, plan = 4;
+/* arrangements: r, ey = emblem radius and height · s, cy, tx = tree size and place · name = height of SEHWA · moon = x, y, r · top, tall = code panel */
+const BASE = { r: .214, ey: .232, s: .64, cy: .61, tx: .5, name: .915, size: .036, moon: [.165, .2, .098], top: .06, tall: .6, star: false, two: false };
+const PLANS = [{},
+  { r: .165, ey: .207, s: .73, cy: .573 },
+  { r: .18, ey: .59, s: .97, cy: .472, star: true },
+  { r: .3, ey: .4, s: .82, cy: .588, tx: .178, two: true, name: .75, size: .032, moon: [.178, .165, .078], top: .03, tall: .27 },
+  { r: .265, ey: .375, s: .8, cy: .543, tx: .185, name: .715, moon: [.055, .16, .07] }].map(q => ({ ...BASE, ...q }));
+let P = PLANS[plan - 1];
+/* SEHWA: outlines of Cinzel, Bodoni Moda and Cormorant (SIL Open Font License 1.1) */
+let face = 1;
+const CAPITALS = [[["M0.307 -0.02Q0.334 -0.02 0.372 -0.017Q0.409 -0.014 0.447 -0.009Q0.484 -0.004 0.514 0.001Q0.544 0.006 0.556 0.011L0.544 0.193H0.53Q0.53 0.12 0.478 0.077Q0.426 0.034 0.343 0.034Q0.26 0.034 0.211 0.077Q0.162 0.12 0.16 0.181Q0.157 0.217 0.181 0.251Q0.204 0.284 0.244 0.313L0.52 0.517Q0.579 0.556 0.606 0.611Q0.633 0.666 0.63 0.734Q0.626 0.866 0.535 0.943Q0.444 1.02 0.289 1.02Q0.236 1.02 0.181 1.011Q0.126 1.001 0.08 0.982Q0.034 0.963 0.007 0.936Q-0.001 0.907 0 0.866Q0.002 0.826 0.012 0.782Q0.022 0.739 0.036 0.709H0.049Q0.043 0.781 0.073 0.841Q0.103 0.9 0.161 0.934Q0.219 0.967 0.297 0.966Q0.386 0.963 0.439 0.916Q0.493 0.869 0.493 0.794Q0.493 0.751 0.47 0.716Q0.447 0.681 0.399 0.653L0.14 0.457Q0.074 0.414 0.047 0.354Q0.019 0.293 0.023 0.227Q0.027 0.159 0.062 0.102Q0.096 0.046 0.158 0.013Q0.22 -0.02 0.307 -0.02ZM0.557 -0.006 0.556 0.024H0.407V-0.006Z",0.63],["M0.284 0V1H0.11V0ZM0.663 0.944 0.687 1H0.28V0.944ZM0.609 0.48V0.534H0.28V0.48ZM0.676 0V0.056H0.28V0ZM0.763 0.729 0.691 1H0.424L0.476 0.944Q0.549 0.944 0.601 0.918Q0.654 0.891 0.69 0.842Q0.726 0.793 0.749 0.729ZM0.609 0.531V0.654H0.594V0.639Q0.594 0.594 0.564 0.564Q0.534 0.534 0.49 0.534V0.531ZM0.609 0.36V0.483H0.49V0.48Q0.534 0.479 0.564 0.449Q0.594 0.419 0.594 0.374V0.36ZM0.676 0.051V0.2H0.661V0.18Q0.661 0.126 0.627 0.091Q0.593 0.056 0.536 0.054V0.051ZM0.676 -0.026V0.016L0.501 0Q0.533 0 0.568 -0.004Q0.603 -0.009 0.633 -0.014Q0.663 -0.02 0.676 -0.026ZM0.114 0.896V1H0V0.986Q0 0.986 0.009 0.986Q0.019 0.986 0.019 0.986Q0.056 0.986 0.082 0.959Q0.109 0.933 0.11 0.896ZM0.114 0.104H0.11Q0.109 0.067 0.082 0.041Q0.056 0.014 0.019 0.014Q0.019 0.014 0.009 0.014Q0 0.014 0 0.014V0H0.114Z",0.763],["M0.961 0V1H0.787V0ZM0.284 0V1H0.11V0ZM0.8 0.476V0.53H0.27V0.476ZM0.114 0.896V1H0V0.986Q0 0.986 0.009 0.986Q0.019 0.986 0.019 0.986Q0.056 0.986 0.082 0.959Q0.109 0.933 0.11 0.896ZM0.114 0.104H0.11Q0.109 0.067 0.082 0.041Q0.056 0.014 0.019 0.014Q0.019 0.014 0.009 0.014Q0 0.014 0 0.014V0H0.114ZM0.28 0.896H0.284Q0.286 0.933 0.312 0.959Q0.339 0.986 0.376 0.986Q0.376 0.986 0.384 0.986Q0.393 0.986 0.394 0.986V1H0.28ZM0.28 0.104V0H0.394V0.014Q0.393 0.014 0.384 0.014Q0.376 0.014 0.376 0.014Q0.339 0.014 0.312 0.041Q0.286 0.067 0.284 0.104ZM0.791 0.896V1H0.677V0.986Q0.679 0.986 0.687 0.986Q0.696 0.986 0.696 0.986Q0.733 0.986 0.76 0.959Q0.787 0.933 0.787 0.896ZM0.791 0.104H0.787Q0.787 0.067 0.76 0.041Q0.733 0.014 0.696 0.014Q0.696 0.014 0.687 0.014Q0.679 0.014 0.677 0.014V0H0.791ZM0.957 0.896H0.961Q0.963 0.933 0.989 0.959Q1.016 0.986 1.053 0.986Q1.053 0.986 1.062 0.986Q1.071 0.986 1.071 0.986V1H0.957ZM0.957 0.104V0H1.071V0.014Q1.071 0.014 1.062 0.014Q1.053 0.014 1.053 0.014Q1.016 0.014 0.989 0.041Q0.963 0.067 0.961 0.104Z",1.071],["M0.103 0.009H0.296L0.537 0.723L0.471 1.023ZM0.791 -0.023 0.813 0.11 0.519 0.864Q0.519 0.864 0.51 0.889Q0.501 0.913 0.494 0.949Q0.486 0.986 0.484 1.023H0.471L0.437 0.867L0.779 -0.023ZM0.791 -0.021 1.101 0.721 1.046 1.023 0.71 0.22ZM1.354 0.009 1.086 0.864Q1.086 0.864 1.079 0.89Q1.071 0.916 1.065 0.952Q1.059 0.989 1.059 1.023H1.046L1.013 0.881L1.261 0.009ZM1.234 0.103Q1.246 0.06 1.227 0.037Q1.209 0.014 1.18 0.014H1.167V0H1.461V0.014Q1.461 0.014 1.456 0.014Q1.45 0.014 1.45 0.014Q1.417 0.014 1.379 0.035Q1.34 0.056 1.324 0.103ZM0.33 0.103H0.137Q0.119 0.056 0.081 0.035Q0.044 0.014 0.011 0.014Q0.011 0.014 0.006 0.014Q0 0.014 0 0.014V0H0.396V0.014H0.383Q0.356 0.014 0.335 0.037Q0.314 0.06 0.33 0.103Z",1.461],["M0.54 -0.026 0.991 0.991H0.78L0.473 0.203ZM0.233 0.896Q0.221 0.924 0.229 0.944Q0.236 0.964 0.253 0.975Q0.27 0.986 0.287 0.986H0.3V1H0V0.986Q0 0.986 0.006 0.986Q0.013 0.986 0.013 0.986Q0.046 0.986 0.081 0.965Q0.116 0.944 0.139 0.896ZM0.54 -0.026 0.547 0.124 0.191 0.996H0.094L0.463 0.149Q0.466 0.143 0.475 0.121Q0.484 0.099 0.496 0.07Q0.509 0.041 0.517 0.015Q0.526 -0.011 0.527 -0.026ZM0.707 0.643V0.697H0.277V0.643ZM0.743 0.896H0.949Q0.971 0.944 1.006 0.965Q1.041 0.986 1.074 0.986Q1.074 0.986 1.08 0.986Q1.086 0.986 1.086 0.986V1H0.676V0.986H0.689Q0.716 0.986 0.737 0.962Q0.759 0.939 0.743 0.896Z",1.086]],[["M0.351 1.019Q0.272 1.019 0.213 0.994Q0.154 0.969 0.113 0.927L0.023 1.013H0V0.715H0.026Q0.041 0.77 0.067 0.82Q0.093 0.869 0.131 0.908Q0.169 0.947 0.221 0.97Q0.273 0.993 0.34 0.993Q0.407 0.993 0.455 0.969Q0.503 0.946 0.529 0.903Q0.555 0.86 0.555 0.801Q0.555 0.745 0.526 0.707Q0.497 0.669 0.45 0.641Q0.402 0.613 0.345 0.589Q0.288 0.565 0.231 0.537Q0.174 0.51 0.126 0.472Q0.079 0.434 0.05 0.379Q0.021 0.325 0.021 0.245Q0.021 0.165 0.061 0.107Q0.101 0.049 0.166 0.018Q0.232 -0.013 0.309 -0.013Q0.371 -0.013 0.424 0.006Q0.477 0.026 0.517 0.065L0.605 -0.013H0.627V0.277H0.601Q0.58 0.193 0.541 0.134Q0.501 0.075 0.446 0.045Q0.391 0.015 0.32 0.015Q0.235 0.015 0.189 0.057Q0.144 0.099 0.144 0.168Q0.144 0.218 0.173 0.253Q0.201 0.288 0.248 0.315Q0.295 0.341 0.352 0.366Q0.409 0.39 0.465 0.419Q0.521 0.448 0.568 0.488Q0.615 0.527 0.644 0.584Q0.673 0.641 0.673 0.721Q0.673 0.812 0.631 0.879Q0.59 0.946 0.517 0.983Q0.445 1.019 0.351 1.019Z",0.673],["M0 1V0.974H0.12V0.026H0V0H0.744V0.273H0.718Q0.712 0.202 0.684 0.146Q0.657 0.09 0.605 0.058Q0.553 0.026 0.475 0.026H0.295V0.974H0.461Q0.553 0.974 0.61 0.941Q0.667 0.907 0.696 0.846Q0.725 0.785 0.731 0.7H0.757V1ZM0.503 0.641Q0.497 0.596 0.476 0.564Q0.454 0.531 0.422 0.514Q0.389 0.496 0.351 0.496H0.262V0.47H0.351Q0.389 0.47 0.422 0.454Q0.454 0.437 0.476 0.406Q0.497 0.375 0.503 0.331H0.529V0.641Z",0.757],["M0.981 0V0.026H0.861V0.974H0.981V1H0.561V0.974H0.687V0.52H0.295V0.974H0.42V1H0V0.974H0.12V0.026H0V0H0.42V0.026H0.295V0.493H0.687V0.026H0.561V0Z",0.981],["M0.457 1.013 0.119 0.026H0V0H1.053V0.026H0.708L0.965 0.787L1.24 0.026H1.115V0H1.38V0.026H1.269L0.913 1.013H0.865L0.526 0.026H0.313L0.571 0.787L0.698 0.439L0.713 0.482L0.518 1.013ZM0.811 0.38 0.787 0.361 0.913 0.009 0.941 0.015Z",1.38],["M0.244 0.689V0.663H0.663V0.689ZM0.535 -0.019 0.879 0.974H0.983V1H0.553V0.974H0.677L0.425 0.194L0.153 0.974H0.294V1H0V0.974H0.122L0.473 -0.019Z",0.983]],[["M0.147 0.171Q0.147 0.234 0.179 0.279Q0.211 0.325 0.262 0.362Q0.312 0.398 0.368 0.434Q0.429 0.47 0.484 0.512Q0.539 0.554 0.575 0.607Q0.611 0.661 0.611 0.738Q0.611 0.821 0.568 0.884Q0.525 0.947 0.449 0.983Q0.373 1.019 0.271 1.019Q0.227 1.019 0.18 1.011Q0.133 1.003 0.092 0.989Q0.051 0.974 0.026 0.958Q0.019 0.954 0.015 0.947Q0.011 0.941 0.01 0.928L0 0.686Q-0.001 0.678 0.007 0.678Q0.016 0.677 0.018 0.683Q0.037 0.731 0.063 0.785Q0.09 0.838 0.125 0.883Q0.16 0.928 0.206 0.956Q0.251 0.984 0.311 0.984Q0.352 0.984 0.389 0.97Q0.426 0.955 0.45 0.919Q0.474 0.883 0.474 0.821Q0.474 0.746 0.439 0.692Q0.405 0.638 0.352 0.598Q0.299 0.558 0.242 0.523Q0.186 0.486 0.135 0.448Q0.083 0.41 0.051 0.359Q0.018 0.309 0.018 0.237Q0.018 0.149 0.066 0.093Q0.114 0.037 0.188 0.01Q0.263 -0.018 0.341 -0.018Q0.394 -0.018 0.448 -0.008Q0.503 0.002 0.541 0.019Q0.555 0.024 0.56 0.032Q0.565 0.04 0.565 0.05L0.568 0.266Q0.568 0.272 0.561 0.274Q0.554 0.275 0.551 0.27Q0.543 0.246 0.527 0.204Q0.511 0.162 0.482 0.118Q0.453 0.075 0.41 0.045Q0.367 0.014 0.304 0.014Q0.256 0.014 0.221 0.034Q0.186 0.053 0.167 0.087Q0.147 0.122 0.147 0.171Z",0.611],["M0.699 1H0.005Q0 1 0 0.99Q0 0.981 0.005 0.981Q0.058 0.981 0.083 0.973Q0.109 0.965 0.118 0.941Q0.126 0.917 0.126 0.87V0.13Q0.126 0.083 0.118 0.06Q0.109 0.037 0.083 0.028Q0.058 0.019 0.005 0.019Q0 0.019 0 0.01Q0 0 0.005 0H0.67Q0.686 0 0.686 0.014L0.69 0.222Q0.69 0.226 0.682 0.226Q0.674 0.227 0.67 0.222Q0.653 0.131 0.597 0.086Q0.541 0.042 0.45 0.042H0.384Q0.344 0.042 0.321 0.05Q0.298 0.059 0.288 0.079Q0.278 0.099 0.278 0.133V0.864Q0.278 0.898 0.287 0.919Q0.296 0.941 0.315 0.95Q0.334 0.958 0.37 0.958H0.448Q0.557 0.958 0.624 0.906Q0.691 0.854 0.72 0.752Q0.722 0.747 0.73 0.749Q0.739 0.75 0.739 0.754Q0.733 0.798 0.728 0.861Q0.723 0.923 0.723 0.976Q0.723 1 0.699 1ZM0.61 0.638Q0.61 0.571 0.565 0.536Q0.52 0.501 0.43 0.501H0.206V0.459H0.432Q0.522 0.459 0.565 0.429Q0.608 0.398 0.608 0.341Q0.608 0.336 0.617 0.336Q0.626 0.336 0.626 0.341Q0.626 0.392 0.625 0.421Q0.624 0.45 0.624 0.48Q0.624 0.518 0.626 0.556Q0.629 0.594 0.629 0.638Q0.629 0.642 0.619 0.642Q0.61 0.642 0.61 0.638Z",0.739],["M0.837 0.133Q0.837 0.086 0.827 0.062Q0.818 0.038 0.789 0.029Q0.76 0.019 0.701 0.019Q0.696 0.019 0.696 0.01Q0.696 0 0.701 0Q0.741 0 0.793 0.002Q0.845 0.005 0.914 0.005Q0.97 0.005 1.024 0.002Q1.078 0 1.118 0Q1.123 0 1.123 0.01Q1.123 0.019 1.118 0.019Q1.062 0.019 1.034 0.028Q1.006 0.037 0.997 0.06Q0.987 0.083 0.987 0.13V0.87Q0.987 0.917 0.997 0.941Q1.006 0.965 1.034 0.973Q1.062 0.981 1.118 0.981Q1.123 0.981 1.123 0.99Q1.123 1 1.118 1Q1.078 1 1.024 0.998Q0.97 0.997 0.914 0.997Q0.845 0.997 0.793 0.998Q0.741 1 0.701 1Q0.696 1 0.696 0.99Q0.696 0.981 0.701 0.981Q0.76 0.981 0.789 0.973Q0.818 0.965 0.827 0.941Q0.837 0.917 0.837 0.87ZM0.205 0.501V0.459H0.906V0.501ZM0.134 0.87V0.13Q0.134 0.083 0.125 0.06Q0.115 0.037 0.088 0.028Q0.061 0.019 0.005 0.019Q0.002 0.019 0.002 0.01Q0.002 0 0.005 0Q0.046 0 0.098 0.002Q0.149 0.005 0.205 0.005Q0.274 0.005 0.326 0.002Q0.379 0 0.421 0Q0.424 0 0.424 0.01Q0.424 0.019 0.421 0.019Q0.363 0.019 0.334 0.029Q0.306 0.038 0.296 0.062Q0.286 0.086 0.286 0.133V0.87Q0.286 0.917 0.296 0.941Q0.306 0.965 0.335 0.973Q0.365 0.981 0.421 0.981Q0.424 0.981 0.424 0.99Q0.424 1 0.421 1Q0.378 1 0.326 0.998Q0.274 0.997 0.205 0.997Q0.149 0.997 0.096 0.998Q0.043 1 0.003 1Q0 1 0 0.99Q0 0.981 0.003 0.981Q0.059 0.981 0.086 0.973Q0.114 0.965 0.124 0.941Q0.134 0.917 0.134 0.87Z",1.123],["M0.771 0.474 0.571 0.998Q0.57 1.005 0.554 1.005Q0.539 1.005 0.536 0.998L0.131 0.133Q0.11 0.086 0.094 0.062Q0.077 0.038 0.057 0.029Q0.037 0.019 0.005 0.019Q0 0.019 0 0.01Q0 0 0.005 0Q0.026 0 0.039 0.002Q0.053 0.003 0.073 0.004Q0.093 0.005 0.126 0.005Q0.19 0.005 0.23 0.004Q0.269 0.003 0.296 0.002Q0.323 0 0.344 0Q0.349 0 0.349 0.01Q0.349 0.019 0.344 0.019Q0.28 0.019 0.268 0.044Q0.256 0.069 0.293 0.149L0.614 0.832L0.55 0.931L0.742 0.432ZM1.477 0Q1.48 0 1.48 0.01Q1.48 0.019 1.477 0.019Q1.421 0.019 1.373 0.062Q1.325 0.104 1.291 0.187L0.981 0.998Q0.979 1.005 0.964 1.005Q0.949 1.005 0.946 0.998L0.541 0.133Q0.515 0.077 0.49 0.048Q0.464 0.019 0.429 0.019Q0.424 0.019 0.424 0.01Q0.424 0 0.429 0Q0.446 0 0.46 0.002Q0.474 0.003 0.49 0.004Q0.507 0.005 0.538 0.005Q0.614 0.005 0.65 0.002Q0.686 0 0.712 0Q0.717 0 0.717 0.01Q0.717 0.019 0.712 0.019Q0.667 0.019 0.666 0.042Q0.664 0.066 0.702 0.149L1.026 0.832L0.962 0.931L1.245 0.192Q1.274 0.114 1.251 0.066Q1.229 0.019 1.16 0.019Q1.155 0.019 1.155 0.01Q1.155 0 1.16 0Q1.202 0 1.239 0.002Q1.277 0.005 1.334 0.005Q1.379 0.005 1.408 0.002Q1.437 0 1.477 0ZM0.752 0.432 0.848 0.181Q0.882 0.096 0.878 0.058Q0.874 0.019 0.829 0.019Q0.824 0.019 0.824 0.01Q0.824 0 0.829 0Q0.845 0 0.852 0.002Q0.859 0.003 0.875 0.004Q0.891 0.005 0.933 0.005Q0.974 0.005 1 0.002Q1.026 0 1.062 0Q1.066 0 1.066 0.01Q1.066 0.019 1.062 0.019Q1.01 0.019 0.967 0.058Q0.925 0.098 0.891 0.187L0.781 0.474Z",1.48],["M0.355 0.504 0.379 0.462H0.709L0.72 0.504ZM1.147 0.981Q1.154 0.981 1.154 0.99Q1.154 1 1.147 1Q1.099 1 1.049 0.997Q0.998 0.994 0.952 0.994Q0.899 0.994 0.86 0.997Q0.821 1 0.773 1Q0.766 1 0.766 0.99Q0.766 0.981 0.773 0.981Q0.845 0.981 0.859 0.955Q0.874 0.93 0.835 0.854L0.501 0.174L0.566 0.067L0.25 0.781Q0.208 0.878 0.247 0.93Q0.286 0.981 0.381 0.981Q0.389 0.981 0.389 0.99Q0.389 1 0.381 1Q0.333 1 0.293 0.997Q0.253 0.994 0.192 0.994Q0.131 0.994 0.095 0.997Q0.059 1 0.006 1Q0 1 0 0.99Q0 0.981 0.006 0.981Q0.05 0.981 0.081 0.963Q0.112 0.946 0.142 0.898Q0.173 0.851 0.21 0.766L0.554 -0.01Q0.557 -0.014 0.568 -0.014Q0.579 -0.014 0.581 -0.01L0.973 0.781Q1.01 0.858 1.038 0.902Q1.067 0.946 1.093 0.963Q1.118 0.981 1.147 0.981Z",1.154]]];
+let draft = 7, caretAt = [0, 0], fw, fh, fcols, frows, FZ, FM, FG, ER, EX, EY, points = [], rim = [], emblemChars = 0;
+
+/* coverage of the 2 × 3 parts of every cell */
+function coverage(paint) {
+  const c = document.createElement("canvas"); c.width = fcols * 2; c.height = frows * 3;
+  const g = c.getContext("2d", { willReadFrequently: true }); g.scale(2 / fw, 3 / fh); g.fillStyle = g.strokeStyle = "#fff"; paint(g);
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  return (x, y) => [0, 1, 2, 3, 4, 5].map(k => d[(((y * 3 + (k >> 1)) * c.width) + x * 2 + (k & 1)) * 4 + 3] / 255);
+}
+const useGrid = n => { ({ fw, fh, fcols, frows, FZ, FM, FG, sheet } = grids[n]); };
+function buildEmblem(fam) {
+  const W = canvas.width, H = canvas.height, keep = seed; seed = 1978;
+  // two sizes of letters: large ones for the shapes, so that every one can be read, small ones for the writing
+  grids = (P.two ? [grain, fine, finest] : [216]).map(n => {
+    const q = {}; q.fh = Math.max(n > 250 ? 4 : 5, Math.round(H / (n * Math.sqrt(quality)))); q.fw = Math.max(n > 250 ? 2 : 3, Math.round(q.fh * .6)); q.fcols = Math.ceil(W / q.fw); q.frows = Math.ceil(H / q.fh);
+    const l = q.fcols * q.frows; q.FZ = new Float32Array(l); q.FM = new Uint8Array(l); q.FG = new Uint8Array(l); q.sheet = document.createElement("canvas"); return q;
+  });
+  useGrid(0);
+  ER = H * P.r * (look > 1 ? 1 : .935); EX = Math.round(W * .5 / fw) * fw; EY = Math.round(H * P.ey / fh) * fh;
+
+  // sheet of characters: column = character, row = ink × level, first with a dark cell behind, then without
+  for (let n = 0; n < grids.length; n++) { useGrid(n);
+  sheet.width = SIGNS.length * fw; sheet.height = INKS_E.length * 2 * LV * fh;
+  const a = sheet.getContext("2d"); const roomy = P.two && !n; a.font = `700 ${fh * (roomy ? .98 : 1.12)}px ${fam}`; a.textAlign = "center"; a.textBaseline = "middle";
+  INKS_E.forEach(([lo, hi], m) => { for (let v = 0; v < 2; v++) for (let l = 0; l < LV; l++) {
+    const y = ((m * 2 + v) * LV + l) * fh, ink = lo.map((q, i) => Math.round(q + (hi[i] - q) * l / (LV - 1)));
+    if (!v) { a.fillStyle = n === 2 && m === E_CHAMP ? `rgb(${ink.map(q => q * .5 | 0).join()})` : m >= E_OPEN ? "#060c1c" : m === E_BLUE || m === E_RIM ? "#03102e" : m === E_WHITE ? "#0a2350" : "#0a0e18"; a.fillRect(0, y, sheet.width, fh); }
+    a.fillStyle = `rgb(${ink.join()})`;
+    for (let i = 1; i < SIGNS.length; i++) { a.save(); a.beginPath(); a.rect(i * fw, y, fw, fh); a.clip(); a.fillText(SIGNS[i], (i + .5) * fw, y + fh * .54); if (m !== E_BLUE && m !== E_RIM) { a.strokeStyle = a.fillStyle; a.lineWidth = fh * (roomy ? .035 : .07); a.strokeText(SIGNS[i], (i + .5) * fw, y + fh * .54); } a.restore(); }
+  } }); }
+  useGrid(0);
+
+  // how each character fills its cell, so that outlines can be drawn with the character that fits best
+  const S = 8, m = document.createElement("canvas"); m.width = 2 * S; m.height = 3 * S;
+  const mg = m.getContext("2d", { willReadFrequently: true }); mg.font = `700 ${3 * S * 1.12}px ${fam}`; mg.textAlign = "center"; mg.textBaseline = "middle"; mg.fillStyle = "#fff";
+  const fill = [...SIGNS].map(s => {
+    mg.clearRect(0, 0, m.width, m.height); mg.save(); mg.scale(2 * S / (3 * S * .62), 1); mg.fillText(s, 3 * S * .31, 3 * S * .54); mg.restore();
+    const d = mg.getImageData(0, 0, m.width, m.height).data, v = [0, 0, 0, 0, 0, 0];
+    for (let y = 0; y < 3 * S; y++) for (let x = 0; x < 2 * S; x++) v[(y / S | 0) * 2 + (x / S | 0)] += d[(y * 2 * S + x) * 4 + 3] / 255 / S / S;
+    return v.map(q => Math.min(1, q / .5));
+  });
+  const fit = t => { let best = 1, far = 1e9; for (let i = 1; i < SIGNS.length; i++) { let q = 0; for (let k = 0; k < 6; k++) q += (fill[i][k] - t[k]) * (fill[i][k] - t[k]); if (q < far) { far = q; best = i; } } return best; };
+
+  const place = g => { g.translate(EX, EY); g.scale(ER / EMB.r, ER / EMB.r); g.translate(-EMB.x, -EMB.y); };
+  points = [];
+  let mids = [], total, th, tx, ty, WIDE, gap;
+  const mean = v => (v[0] + v[1] + v[2] + v[3] + v[4] + v[5]) / 6;
+  for (let n = 0; n < grids.length; n++) { useGrid(n); const mine = part => grids.length < 2 || n === (part === P_TEXT ? 2 : part === P_HANJA ? 1 : 0);
+  const disc = coverage(g => { g.beginPath(); g.arc(EX, EY, ER, 0, TAU); g.fill(); });
+  const white = coverage(g => {
+    if (look === 3) {                                  // outlines about one letter thick
+      place(g); g.lineWidth = 1.45 * fh * EMB.r / ER; g.lineJoin = "miter";
+      g.beginPath(); g.arc(EMB.x, EMB.y, 86.5, 0, TAU); g.stroke(); g.beginPath(); g.arc(109.7, 57.6, 16, 0, TAU); g.stroke(); g.stroke(new Path2D(BOOK)); g.fill(new Path2D(HANJA)); return;
+    }
+    place(g); g.beginPath(); g.arc(EMB.x, EMB.y, 89.1, 0, TAU); g.arc(EMB.x, EMB.y, 83.1, 0, TAU, true); g.fill();
+    g.fill(new Path2D(BOOK)); g.beginPath(); g.arc(109.7, 57.6, 17.4, 0, TAU); g.fill(); g.fill(new Path2D(HANJA));
+  });
+  // SEHWA in classic capitals, one unit high, widely spaced
+  const kind = Math.max(0, face - 1), set = CAPITALS[kind]; th = Math.round(H * P.size / fh) * fh; gap = P.two ? .8 : .95; WIDE = set.map(q => q[1]); total = WIDE.reduce((q, w) => q + w, 0) + gap * 4; tx = EX - total * th / 2; ty = Math.round(H * P.name / fh) * fh;
+  NAME = [EX, ty + th / 2, total * th / 2 + th * .5, th * .85];
+  mids = []; let at = 0; WIDE.forEach(w => { mids.push(tx + (at + w / 2) * th); at += w + gap; });
+  nameShape = null; if (n === 2) { nameShape = new Path2D(); let at = 0; set.forEach(([d], i) => { nameShape.addPath(new Path2D(d), new DOMMatrix([th, 0, 0, th, tx + at * th, ty])); at += WIDE[i] + gap; }); }
+  const text = coverage(g => { g.translate(tx, ty); g.scale(th, th); g.lineWidth = [.03, .05, .05][kind]; g.lineJoin = "miter"; set.forEach(([d], i) => { const q = new Path2D(d); g.fill(q); g.stroke(q); g.translate(WIDE[i] + gap, 0); }); });
+
+  const push = (x, y, part, sign) => {
+    if (!mine(part)) return;
+    const word = part === P_TEXT, px = (x + .5) * fw, py = (y + .5) * fh, u = (px - EX) / (word ? total * th / 2 : ER), v = word ? 1.5 + .3 * (py - ty) / th : (py - EY) / ER, dv = v + .526;
+    points.push({ px, py, u, v, rr: Math.hypot(u, v), r: Math.hypot(u, dv), a: Math.atan2(dv, u), th: Math.atan2(v, u), part, sign, g: n, h: rnd(), k: rnd(), n: part === P_TEXT ? mids.reduce((b, q, i) => Math.abs(q - px) < Math.abs(mids[b] - px) ? i : b, 0) : 0 });
+  };
+  for (let y = 0; y < frows; y++) for (let x = Math.max(0, (EX - total * th) / fw | 0); x < Math.min(fcols, (EX + total * th) / fw); x++) {
+    const v = ((y + .5) * fh - EY) / ER, u = ((x + .5) * fw - EX) / ER;
+    if (Math.abs(v) < 1.05) {
+      const w = white(x, y), q = mean(w), d = disc(x, y), e = mean(d);
+      if (q > .2) push(x, y, Math.hypot(u, v) > .78 ? P_RING : v < -.3 ? P_BALL : v < .37 ? P_BOOK : P_HANJA, q > .84 ? 0 : fit(w));
+      else if (look > 1) {
+        if (look === 3 && y % 3 === 0 && Math.abs(u) < .55 && Math.abs(u) > .05 && v > -.13 + .07 * (1 - clamp((Math.abs(u) - .05) / .2)) && v < .19 && Math.abs(u) < .32 + .22 * Math.abs(Math.sin(y * 7.3 + (u < 0 ? 2 : 0)))) { push(x, y, P_BOOK, 0); if (mine(P_BOOK)) points[points.length - 1].line = true; }
+      } else if (e > .25) push(x, y, P_DISC, e > .9 ? 0 : fit(d));
+    } else if (face && (y + 1) * fh > ty - th * .2 && y * fh < ty + th * 1.2) { const w = text(x, y), q = mean(w); if (q > (n === 2 ? .03 : .2)) push(x, y, P_TEXT, n === 2 || q > .84 ? 0 : fit(w)); }
+  }
+  }
+  useGrid(0); points.mids = mids;
+  rim = []; for (let i = 0, n = TAU * ER / fw * 1.6; i < n; i++) for (let s = -1; s <= 1; s += fw / (ER * .075) * .55) rim.push([i / n * TAU, s, rnd()]);
+  seed = keep;
+}
+
+const splat = (x, y, z, ink, level, sign, loose) => {
+  const c = Math.floor(x / fw), r = Math.floor(y / fh); if (c < 0 || r < 0 || c >= fcols || r >= frows) return;
+  const i = r * fcols + c; if (z >= FZ[i]) return;
+  FZ[i] = z; FM[i] = (ink * 2 + (loose ? 1 : 0)) * LV + Math.round(clamp(level) * (LV - 1)); FG[i] = sign;
+};
+const FLY = [...":-=+*x%#&@"].map(c => SIGNS.indexOf(c)), BAR = SIGNS.indexOf("|"), STAR_S = SIGNS.indexOf("*"), PLUS = SIGNS.indexOf("+");
+/* seconds after its line was typed at which a letter of each part is written */
+const order = p => p.part === P_DISC ? p.rr * .8 + p.h * .3 : p.part === P_RING ? ((p.th / TAU + 1.25) % 1) * .9 : p.part === P_BOOK ? Math.abs(p.u) * 1.1 + p.h * .2 : p.part === P_BALL ? p.h * .4 : p.part === P_HANJA ? (p.u + .36) * 1.1 + p.h * .15 : (p.u + 1) * .45 + p.h * .1;
+const floor = p => 1 - (p.v + 1) / 2.8;             // 0 at the foot of SEHWA, about 1 at the top of the emblem
+
+function drawEmblem(t) {
+  const out = clamp((t - LOOP + 2.2) / 1.9), H = canvas.height, W = canvas.width; emblemChars = 0;
+  for (const q of grids) q.FZ.fill(1e9);
+  const by = flightAt(t); let grid = 0; useGrid(0);
+  const glowing = smooth((t - 1.5) / 3) * (1 - out);
+  ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = (look > 1 ? .55 : .8) * glowing * (.92 + .08 * Math.sin(t * 1.7)); ctx.drawImage(blue, EX - ER * 2.1, EY - ER * 2.1, ER * 4.2, ER * 4.2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+
+  const glare = ((t * .13) % 1) * 5.4 - 2.7, th3 = t * TAU / 26, turn = th3 - .46 * Math.sin(2 * th3), c3 = Math.cos(turn), s3 = Math.sin(turn), side = c3 < 0 ? -1 : 1;
+  const u = U * .076, pass = santaPass(t), speed = (W + (TEAM + 10) * u) / 13, nose = leadX(pass, W, u), passing = (TEAM + .6) * u / speed;
+  const gust = t < 26 ? -1 : (t - 26) % 24, drop = t < 7 ? -1 : (t - 7) % 7.5, twist = t < 16 ? 0 : 2.6 * Math.pow(Math.sin(Math.PI * clamp((t - 16) % 18 / 6)), 2), wind = smooth(t / 4.8);
+
+  for (const p of points) {
+    if (p.h < out * 1.05) continue;
+    let x = p.px, y = p.py, z = 0, lift = 0, gold = 0, ice = 0, loose = false, any = false, fade = 1, flow = p.a, rad = p.r;
+    if (p.g !== grid) useGrid(grid = p.g);
+    const word = p.part === P_TEXT, white = p.part !== P_DISC, big = P.two && !grid;
+
+    if (draft === 1 || draft === 7) {                                 // typed: letters fly out of the listing and take their places
+      const s = t - BORN[p.part] - order(p) + .75, k = s / 1.15;
+      if (k < 0) continue;
+      if (k < 1) {
+        if (p.k > .34) continue; const q = 1 - k, b = smooth(k), bend = Math.sin(Math.PI * k);
+        x = caretAt[0] + (x - caretAt[0]) * b + bend * (p.h - .5) * W * .05; y = caretAt[1] + (y - caretAt[1]) * b - bend * H * (.1 + .16 * p.h); gold = 1; loose = any = true; lift = .3 * q;
+      } else gold = clamp(1 - (s - 1.15) / .55);
+      const q = (t - 12) % 12 * 1.5 - p.part; if (t > 12 && q > 0 && q < 1.3) lift += .7 * Math.sin(q / 1.3 * Math.PI);      // the lines run again, one after another
+    } else if (draft === 2) {                          // snow: it settles from the bottom up, and the wind carries it off again
+      let k = (t - .3 - floor(p) * 3.6 - p.h * .5) / (1.2 + p.k * .5) + 1;
+      if (gust >= 0 && p.k < .7) {
+        const f = gust - .2 - (p.u + 1) * .8 - p.h * .9;
+        if (f > 0) {
+          if (f < 1.9) { x += ER * (.25 * f + 1.15 * f * f) * (.6 + p.h); y += ER * f * (.3 * Math.sin(f * 4 + p.h * 7) - .2); loose = any = true; ice = 1; fade = 1 - f / 1.9; }
+          else k = (gust - 3.4 - floor(p) * 2.6 - p.h * .5) / (1.2 + p.k * .5) + 1;
+        }
+      }
+      if (k < 0) continue;
+      if (k < 1) { y -= (1 - k) * H * (word ? 1 : .55); x += Math.sin(k * 7 + p.h * 9) * ER * .09 * (1 - k); loose = any = true; ice = 1; if (y < 0) continue; }
+      else if (!ice) ice = clamp(1.6 - (k - 1) * 2.4);
+    } else if (draft === 3) {                          // a solid medal, turning like the tree
+      const age = t - .4 - floor(p) * 4 - p.h * .2; if (age < 0) continue;
+      ice = age < .3 ? 1 : 0;
+      if (word) { const q = smooth(((t - 9 - p.n * .35) % 13) / 2.2), c = Math.cos(q * TAU), m = points.mids[p.n]; x = m + (x - m) * Math.max(.12, Math.abs(c)); lift = .5 * Math.sin(q * Math.PI); }
+      else {
+        const X = p.u * c3 * side + .075 * s3 * side, Zp = -p.u * s3 * side * .9 - .075 * Math.abs(c3), f = 1 / (1 + Zp * .16);
+        x = EX + X * f * ER; y = EY + (p.v - Zp * .1) * f * ER; z = Zp; lift = .28 * Math.pow(Math.abs(s3), 2) - .16 * p.u * s3 * side;
+      }
+    } else if (draft === 4) {                          // water: rings spread from the small circle and the whole surface rolls
+      const front = (t - .3) / 2.5 - p.r * .62; if (front < 0) continue; ice = clamp(1 - front * 3);
+      const A = .034 * ER; x += A * .4 * Math.sin(2.6 * p.v - 2 * t); y += A * (Math.sin(2.8 * p.u - 2.5 * t) + .3 * Math.sin(4 * p.u + 2 * p.v - 1.7 * t));
+      lift = .2 * Math.sin(2.8 * p.u - 2.5 * t + .9);
+      if (drop >= 0) for (const d of [drop, drop - .8]) if (d > 0) { const q = Math.exp(-Math.pow((p.r - d * .5) / .085, 2)) * Math.exp(-d * .38); lift += 1.1 * q; x += Math.cos(p.a) * q * .07 * ER; y += Math.sin(p.a) * q * .07 * ER; }
+    } else if (draft === 5) {                          // whirl: the letters run round in orbits, and now and then the emblem winds itself up
+      if (p.h * 1.6 > t) continue;
+      if (!word) {
+        const k = 1 - wind, R = p.rr * (1 + k * (2.2 * p.k + .3)), a = p.th + k * (6.5 - 2.5 * p.rr) + twist * Math.pow(1.12 - Math.min(1.12, p.rr), .8);
+        x = EX + Math.cos(a) * R * ER; y = EY + Math.sin(a) * R * ER; loose = any = k > .02; gold = k > .02 && p.k < .5 ? 1 : 0; lift = .3 * clamp(twist);
+      } else { const k = 1 - wind; x += k * ER * Math.cos(p.h * 9 + k * 5) * 1.4; y += k * ER * Math.sin(p.h * 9 + k * 5); loose = any = k > .02; gold = 1; }
+      flow = p.th * 2 - t * (1.5 - p.rr); rad = p.rr * 1.4 + p.th * .33;
+    } else {                                           // Santa: his sleigh parts the letters, and they find their way back
+      const k = (t - .3 - (p.u + 1) * 1.5 - p.h * .5) / 1.3; if (k < 0) continue;
+      if (k < 1) { const q = Math.pow(1 - k, 2); x -= q * W * (.16 + .3 * p.k); y += q * ER * (p.h - .5) * 2.4; loose = any = true; gold = 1; if (x < 0) continue; } else gold = clamp(1.5 - k);
+      if (pass > 0) {
+        const since = (nose + u * 1.4 - x) / speed, off = y - down(flight(x / W)), near = Math.exp(-Math.pow(off / (1.9 * u), 4));
+        if (since > 0 && near > .02) {
+          const wk = since - passing, in1 = smooth(since / .4), hold = wk < 0 ? 1 : Math.pow(1 - clamp(wk / 3.2), 3), toss = wk < 0 ? .25 : hold * (1 + 2.4 * Math.min(1, wk * 3)), sd = off < 0 ? -1 : 1;
+          const dy = in1 * near * (sd * Math.max(0, 1.5 * u - Math.abs(off) * .55) * hold + (p.h - .5) * toss * u * .7 * Math.sin(since * 3 + p.k * 6)), dx = in1 * near * toss * u * (.3 + .7 * p.k) * (wk > 0 ? 1.1 : -.25);
+          x += dx; y += dy; if (Math.abs(dx) + Math.abs(dy) > fh) { loose = true; gold = Math.max(gold, hold * near * (p.k < .6 ? 1 : 0)); any = p.k < .3; }
+        }
+      }
+    }
+
+    const still = draft === 7, w = wave(rad, flow, still ? t * .5 : t) / .8 * (still ? .4 : 1), shine = word ? 0 : Math.exp(-Math.pow((p.u + p.v * .5 - glare) * 3, 2));
+    let ink, level, sign;
+    if (by && !word) lift += .5 * Math.exp(-Math.pow((x - by.nose + 3.5 * by.u) / (2.6 * by.u), 2));       // his light passes behind the letters
+    if (word) {
+      const run = Math.exp(-Math.pow((p.u + .25 * (1.5 - p.v) - ((t * .22) % 1) * 3.4 + 1.7) * 3.6, 2)); ink = E_CHAMP; level = (P.two ? .72 : .5) + .34 * run + .06 * w + lift + .5 * (1.5 - p.v); sign = p.sign || 10 + Math.round(clamp(.4 + .5 * run + .5 * (p.h - .5)) * 3);
+    } else if (p.line) { const f = Math.sin(p.u * 40 + p.v * 90 - t * 2.2 * (p.v > 0 ? 1 : .8)) + Math.sin(p.u * 17 - t * 1.3 + p.v * 50); ink = E_OPEN; level = .5 + .25 * clamp(f) + .5 * shine + lift * .6; sign = f < -.75 && !any ? 0 : 3 + ((p.h * 40 + t * 2.5) | 0) % 8; if (!sign) continue; }
+    else if (look > 1) { ink = w + .5 * (p.h - .5) > .32 ? E_CYAN : E_OPEN; level = (p.part === P_HANJA ? .85 : look === 3 ? .75 : still ? .6 : .52) + (big ? .24 : 0) + .2 * w + .4 * shine + lift; sign = p.sign || (big ? 6 + Math.round(clamp(.62 + (still ? 1.1 : .5) * w + .5 * (p.h - .5) + lift * .4) * 7) : 9 + Math.round(clamp(.5 + .5 * w + .22 * (p.h - .5) + lift * .5) * 4)); }
+    else if (white) { ink = E_WHITE; level = (p.part === P_HANJA ? .9 : .78) + .24 * w + .4 * shine + lift; sign = p.sign || 8 + Math.round(clamp(.5 + .5 * w + .22 * (p.h - .5) + lift * .5) * 5); }
+    else { ink = E_BLUE; level = .44 + .27 * w + .5 * shine + lift * .8; sign = p.sign || 3 + Math.round(clamp(.42 + .46 * w + .2 * (p.h - .5) + .3 * shine + lift * .5) * 8); }
+    if (gold > .5 && !word || gold && word && any) { ink = E_GOLD; level = Math.max(level, .55 + .45 * gold); }
+    if (ice > .5) { ink = E_ICE; level = Math.max(.5, .95 * fade); }
+    if (any) sign = ice ? (p.h < .4 ? STAR_S : PLUS) : FLY[(p.h * 60 + t * 9 | 0) % FLY.length];
+    // every letter twinkles on its own beat: it flashes white, cyan or gold and falls back to its own colour
+    if (!any && ice <= .5 && gold <= .5) {
+      const beat = Math.pow(Math.max(0, Math.sin(t * (1.3 + 2.7 * p.k) * (still ? .55 : 1) + p.h * 40)), 8), c = p.h * 977 % 1;
+      if (still && c > .3) level += .25 * beat;
+      else if (beat > .3 && (word ? c < .3 : p.part !== P_DISC || c < .2)) { ink = word ? E_WHITE : look === 1 && white ? (c < .5 ? E_CYAN : E_GOLD) : c < .6 ? E_WHITE : c < .8 ? E_CYAN : E_GOLD; level = .72 + .28 * beat; if (p.part === P_DISC) level -= .4; }
+      else level += (word ? .3 : .7) * beat;
+    }
+    if (p.g === 2 ? Math.abs(x - p.px) + Math.abs(y - p.py) > fh : look > 1) loose = true;                         // no dark cells behind: the sky shows between the letters
+    splat(x, y, z, ink, level, sign, loose);
+    if (draft === 4) { splat(x + fw * .5, y, z + .5, ink, level, sign, loose); splat(x, y + fh * .5, z + .5, ink, level, sign, loose); splat(x - fw * .5, y - fh * .5, z + .5, ink, level, sign, loose); }      // no holes where the surface stretches
+  }
+  useGrid(0);
+  const edge = look > 1 ? .89 : .995;
+  if (draft === 3) for (const [a, s, h] of rim) {       // the edge of the medal
+    const v = Math.sin(a), q = t - .4 - (1 - (v + 1) / 2.8) * 4; if (q < .2 || h < out * 1.05) continue;
+    if (look === 3 && h > .35) continue; const c = Math.cos(a) * edge, X = c * c3 + s * .075 * s3, Zp = -c * s3 * .9 + s * .075 * c3, f = 1 / (1 + Zp * .16);
+    splat(EX + X * f * ER, EY + (v * edge - Zp * .1) * f * ER, Zp + .02, look > 1 ? E_OPEN : E_RIM, (look > 1 ? .3 : .2) + .5 * Math.abs(s3) * (.5 + .5 * Math.sin(a * 10 - t * 2)) + .2 * h, 6 + (h * 5 | 0), look > 1);
+  }
+  if (draft === 5) for (let i = 0; i < 260; i++) {      // sparks on three tilted orbits
+    const n = i % 3, a = i * 2.39996 + t * (.5 + .16 * n), R = 1.2 + .09 * n + .03 * Math.sin(i * 7), k = wind * (1 - out), X = Math.cos(a) * R, Y = Math.sin(a) * R * .3, tilt = [-.42, .5, .06][n] + .05 * Math.sin(t * .4 + n), b = .5 + .5 * Math.sin(t * 2.3 + i * 1.7);
+    if (k > .5) splat(EX + (X * Math.cos(tilt) - Y * Math.sin(tilt)) * ER, EY + (X * Math.sin(tilt) + Y * Math.cos(tilt)) * ER, Y > 0 ? -1 : 1, i % 4 ? E_GOLD : E_ICE, .35 + .65 * b, b > .7 ? STAR_S : b > .4 ? PLUS : 1, true);
+  }
+  // small holes that open where the surface stretches
+  if (draft >= 3 && draft <= 5) for (let r = Math.max(1, (EY - ER * 1.2) / fh | 0); r < Math.min(frows - 1, (EY + ER * 1.12) / fh); r++) for (let c = Math.max(1, (EX - ER * 1.2) / fw | 0), i = r * fcols + c; c < (EX + ER * 1.2) / fw; c++, i++)
+    if (FZ[i] > 1e8 && (FZ[i - 1] < 1e8 && FZ[i + 1] < 1e8 || FZ[i - fcols] < 1e8 && FZ[i + fcols] < 1e8)) { const j = FZ[i - 1] < 1e8 && FZ[i + 1] < 1e8 ? i - 1 : i - fcols; if (look > 1 && draft !== 5 || !((FM[j] / LV | 0) & 1)) { FM[i] = FM[j]; FG[i] = FG[j]; FZ[i] = 2e8; } }
+
+  const trimmed = [];
+  for (let n = 0; n < grids.length; n++) { useGrid(n); for (let r = 0, i = 0; r < frows; r++) for (let c = 0; c < fcols; c++, i++) if (FZ[i] < 5e8) {
+    emblemChars++; if (n === 2 && !((FM[i] / LV | 0) & 1)) { trimmed.push(i); continue; }
+    ctx.drawImage(sheet, FG[i] * fw, FM[i] * fh, fw, fh, c * fw, r * fh, fw, fh);
+  } }
+  if (trimmed.length) {                                // letters of the name that have arrived: cut to its outline, so that it stays crisp when small
+    ctx.save(); ctx.clip(nameShape); for (const i of trimmed) ctx.drawImage(sheet, FG[i] * fw, FM[i] * fh, fw, fh, i % fcols * fw, (i / fcols | 0) * fh, fw, fh); ctx.restore();
+  }
+
+  // glints on the white parts and on SEHWA
+  if (t > 5) for (let n = 0; n < 90; n++) {
+    const p = points[(n * 7919 + 13) % points.length]; if (p.part === P_DISC && n % 3) continue;
+    useGrid(p.g); const i = Math.floor(p.py / fh) * fcols + Math.floor(p.px / fw), on = pulse(t, 2 + n % 4, n * 2.1) * (1 - out);
+    if (on > .05 && FZ[i] < 1e8) flare(p.px, p.py, H * (p.part === P_TEXT ? .06 : .045), on * .8, p.part === P_TEXT ? 1 : 0);
+  }
+}
+
+/* colour twinkle for everything else: each cell has its own beat, and at its peak the letter lights up and changes colour */
+let cellH = null, wood = null, nowT = 0;
+const beatOf = h => Math.pow(Math.max(0, Math.sin(nowT * (1.1 + 2.6 * (h * 31 % 1)) + h * 300)), 8);
+function twinkle(i, m, l) {                             // returns material × LEVELS + level
+  const h = cellH[i], b = beatOf(h), c = h * 977 % 1;
+  if (m === HAZE || m === FLAKE || b < .22) return m * LEVELS + Math.min(LEVELS - 1, l + Math.round(b * 6));
+  if (b > .4) {
+    if (m >= 2 && m <= 4 || m === FAR || m === MIDWAY) m = c < .3 ? WARM : c < .5 ? SNOW : c < .62 ? 19 : 3;
+    else if (m === DRIFT) m = c < .55 ? WHITE : c < .8 ? 19 : MOON;
+    else if (m === MOON || m === GOLD) m = c < .5 ? WHITE : WARM;
+    else if (m === RED) m = c < .3 ? GOLD : RED;
+  }
+  return m * LEVELS + Math.min(LEVELS - 1, l + 2 + Math.round(b * 5));
+}
+function keepWood() {                                  // what the still background shows in every cell, so that it can twinkle too
+  cellH = Float32Array.from({ length: cols * rows }, rnd); wood = [];
+  for (let i = 0; i < cols * rows; i++) if (Z[i] < 85 && cellH[i] * 53 % 1 < .5 && !(face && i / cols > rows * (P.name - .025) && i / cols < rows * (P.name + .06) && Math.abs(i % cols / cols - .5) < .13)) {       // the snow around SEHWA stays calm
+    const b = B[i], solid = 1 - Math.exp(-A[i] * densityK), l = clamp(Math.round(b * (LEVELS - 1)), 0, LEVELS - 1);
+    wood.push(i, M[i], l, G[i] || 1 + Math.round(clamp(Math.pow(b, .75) * (.12 + .88 * solid) * 1.08) * (RAMP.length - 2)));
+  }
+}
+function drawWood(out) {
+  for (let n = 0; n < wood.length; n += 4) {
+    const i = wood[n]; if (Z[i] < 1e8 || beatOf(cellH[i]) < .25) continue;
+    const m = wood[n + 1], peak = beatOf(cellH[i]) > .4 && m === DRIFT, k = twinkle(i, m, wood[n + 2] + 1), x = i % cols * cw, y = (i / cols | 0) * ch;
+    out.clearRect(x, y, cw, ch); out.drawImage(atlas, (peak ? 7 + (cellH[i] * 71 % 1 < .4 ? 1 : 0) : Math.max(4, wood[n + 3])) * cw, k * ch, cw, ch, x, y, cw, ch);
+  }
+}
+
+/* two trees: the right-hand one is the left-hand one in a mirror */
+function mirrorTree() {
+  for (let r = 0; r < rows; r++) for (let c = 0, i = r * cols; c < cols >> 1; c++, i++) if (Z[i] < 1e8) { const k = r * cols + cols - 1 - c; Z[k] = Z[i]; M[k] = M[i]; B[k] = B[i]; A[k] = A[i]; G[k] = G[i]; }
+  for (let i = 0, n = glows.length; i < n; i += 4) glows.push(canvas.width - glows[i], glows[i + 1], glows[i + 2], glows[i + 3]);
+  for (let i = 0, n = flares.length; i < n; i += 5) flares.push(canvas.width - flares[i], flares[i + 1], flares[i + 2], flares[i + 3], flares[i + 4]);
+}
+
+/* an open emblem keeps its circle clear: the tip of the tree, the aurora and most of the snow stay outside */
+const inside = (x, y, k = .84) => look > 1 && tv && Math.hypot(x - EX, y - EY) < ER * k;
+function clearCircle() {
+  if (look < 2) return;
+  for (let r = Math.max(0, (EY - ER) / ch | 0); r < (EY + ER) / ch; r++) for (let c = (EX - ER) / cw | 0; c < (EX + ER) / cw; c++) if (inside((c + .5) * cw, (r + .5) * ch, .87)) { const i = r * cols + c; Z[i] = 1e9; A[i] = 0; G[i] = 0; }
+  for (let i = 0; i < glows.length; i += 4) if (inside(glows[i], glows[i + 1], .95)) glows[i + 2] = 0;
+  for (let i = 0; i < flares.length; i += 5) if (inside(flares[i], flares[i + 1], .95)) flares[i + 3] = 0;
+}
+
+/* aurora: curtains of upright strokes behind the trees */
+let skyCell = null;
+function drawAurora(t) {
+  const last = Math.min(rows, Math.ceil(rows * .6));
+  for (let c = 0; c < cols; c++) {
+    const x = (c + .5) / cols;
+    for (let n = 0; n < 3; n++) {
+      const o = n * 2.1, sp = n % 2 ? -1 : 1, foot = [.33, .43, .25][n] + .07 * Math.sin(x * 4.4 + o + t * .13 * sp) + .03 * Math.sin(x * 11 - o + t * .23), ray = .5 + .5 * Math.sin(x * 58 + 7 * Math.sin(x * 6 + o + t * .1) + t * .8 * sp);
+      const live = Math.pow(.5 + .5 * Math.sin(x * 5 + o * 2 - t * .21 * sp), 1.4) * (.75 + .25 * Math.sin(t * .37 + o)), tall = .07 + .15 * ray * live;
+      for (let r = Math.max(0, Math.floor((foot - tall * 2.2) * rows)); r < Math.min(last, foot * rows); r++) {
+        const i = r * cols + c, k = foot - (r + .5) / rows; if (k < 0 || Z[i] < 80 || !skyCell[i] || inside((c + .5) * cw, (r + .5) * ch, .95)) continue;
+        const b = Math.exp(-k / tall * 1.5) * clamp(k / .02) * (.35 + .65 * ray) * live; if (b < .1) continue;
+        plot(c, r, 84 - b, k < tall * .55 ? 18 : k < tall * 1.15 ? 19 : 20, b * .95, 0, b > .42 ? SIGNS.indexOf("|") : b > .24 ? 3 : 1);
+      }
+    }
+  }
+}
+/* shooting stars: one every few seconds, and a shower twice a minute */
+function drawMeteors(t) {
+  const W = canvas.width, H = canvas.height;
+  for (let n = 0; n < 9; n++) {
+    const every = n < 3 ? 9 + n * 3.5 : 30, at = n < 3 ? n * 3.1 + 2 : 9 + (n - 3) * .42, q = (t - at + every * 9) % every, k = q / 1.15; if (k >= 1 || t < 3) continue;
+    const id = Math.floor((t - at + every * 9) / every) * 7 + n, r1 = Math.abs(Math.sin(id * 12.9898) * 43758.5) % 1, r2 = Math.abs(Math.sin(id * 78.233) * 24634.6) % 1;
+    const x0 = W * (.24 + .8 * r1) - k * W * .24, y0 = H * (.02 + .2 * r2 + .25 * k), b0 = Math.sin(k * Math.PI);
+    for (let j = 0; j < 60; j++) { const x = x0 + j * W * .0024, y = y0 - j * H * .0045, b = b0 * Math.pow(1 - j / 60, 1.3), c = Math.floor(x / cw), r = Math.floor(y / ch), i = r * cols + c; if (r < 0 || c < 0 || c >= cols || r >= rows || !skyCell[i] || Z[i] < 79) continue; plot(c, r, 70, j < 9 ? WHITE : MOON, .25 + b, 0, b > .6 ? 8 : b > .35 ? 7 : b > .15 ? 5 : 4); }
+    const c = Math.floor(x0 / cw), r = Math.floor(y0 / ch); if (c >= 0 && c < cols && r >= 0 && skyCell[r * cols + c]) flare(x0, y0, H * .1, b0, 0);
+  }
+}
+
+/* ───────────── Santa and the letters ─────────────
+   Whatever he flies through is made of letters, so the letters give way: those of the tree, the wood, the moon, the snow and
+   the listing alike.
+   They are pushed aside, tossed in the wake, and settle back in place. Only the emblem and the name hold still. */
+const PASSES = [[23, 0], [45, 1], [67, 0]], hsh = n => { const v = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };
+const passOn = () => tv && P.two && draft !== 6;
+let gate = null;                                       // cells Santa may use
+function flightAt(t) {
+  if (!passOn()) return null;
+  const W = canvas.width, H = canvas.height, u = U * .076, speed = (W + (TEAM + 10) * u) / 13; let q = null;
+  for (const f of PASSES) if (t > f[0] && t < f[0] + 13 + 8) q = f;
+  if (!q) return null;
+  const nose = -u + speed * (t - q[0]), passing = (TEAM + .6) * u / speed;
+  const route = q[1] ? k => .5 + .035 * Math.sin(k * 9.5 + .6) : k => .305 + .018 * Math.sin(k * 9) - .14 * smooth((k - .42) / .3);      // low through both trees · high past the moon and the listing
+  return { t, W, H, u, speed, nose, passing, path: x => H * route(x / W) };
+}
+/* where a letter at x, y has got to: [dx, dy, turn, alight], or null while nothing touches it. a, b are its own two dice, -1 … 1 */
+function disturb(x, y, a, b, s) {
+  const { u, speed, passing } = s, since = (s.nose + u * 1.4 - x) / speed; if (since <= 0 || since > 8) return null;
+  const off = y - s.path(x), near = Math.exp(-Math.pow(off / (2.1 * u), 2)); if (near < .02) return null;
+  const wake = since - passing, ease = smooth(since / .35), side = off < 0 ? -1 : 1;
+  if (wake > 2.4) return null;
+  const hold = wake < 0 ? 1 : Math.pow(1 - clamp(wake / 2.4), 3), tail = smooth((wake + .12) / .42), toss = .25 + (hold * (1 + 2.2 * clamp(wake * 4)) - .25) * tail;      // the runners take hold of it gradually
+  return [ease * near * toss * u * (.45 + .4 * b) * (1.3 * tail - .3), ease * near * (side * (1.35 + .4 * b) * hold * u + a * toss * u * .38 * Math.sin(since * 3 + b * 6)), ease * near * toss * a * 1.6, near * hold * ease > .35 && b > -.2];
+}
+/* lift the touched letters off the grid; they are drawn one by one, turned and out of line */
+let stillM = null, stillL, stillG, loose = [], lifted = [];
+function keepStill() {
+  const n = cols * rows; stillM = new Uint8Array(n); stillL = new Uint8Array(n); stillG = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (Z[i] < 1e8) { stillM[i] = M[i]; stillL[i] = clamp(Math.round(B[i] * (LEVELS - 1)), 0, LEVELS - 1); stillG[i] = letterOf(i); }
+}
+const letterOf = i => G[i] || 1 + Math.round(clamp(Math.pow(B[i], .75) * (.12 + .88 * (1 - Math.exp(-A[i] * densityK))) * 1.08) * (RAMP.length - 2));
+function loosen(s) {
+  loose.length = lifted.length = 0; if (!s) return;
+  const reach = s.passing + 2.4, c0 = Math.max(0, Math.floor((s.nose + s.u * 1.4 - s.speed * reach) / cw)), c1 = Math.min(cols, Math.ceil((s.nose + s.u * 1.4) / cw));
+  for (let c = c0; c < c1; c++) {
+    const x = (c + .5) * cw, mid = s.path(x), r0 = Math.max(0, Math.floor((mid - s.u * 4.2) / ch)), r1 = Math.min(rows, Math.ceil((mid + s.u * 4.2) / ch));
+    for (let r = r0; r < r1; r++) {
+      const i = r * cols + c, here = Z[i] < 1e8; if (!here && !stillG[i]) continue;
+      const y = (r + .5) * ch; if (hush(x, y)) continue;
+      const h = cellH[i], a = h * 2 - 1, b = (h * 57 % 1) * 2 - 1, q = disturb(x, y, a, b, s); if (!q || Math.abs(q[0]) + Math.abs(q[1]) < cw * .4) continue;
+      const X = x + q[0], Y = y + q[1], hot = q[3] && h * 91 % 1 < .4, seen = !hush(X, Y);
+      if (stillG[i]) { lifted.push(i); if (seen && !here) loose.push(stillG[i], stillM[i] * LEVELS + Math.min(LEVELS - 1, stillL[i] + (hot ? 5 : 1)), X, Y, q[2]); }
+      if (here) { if (seen) { const l = clamp(Math.round(B[i] * (LEVELS - 1)), 0, LEVELS - 1); loose.push(letterOf(i), hot ? (h * 13 % 1 < .5 ? WARM : GOLD) * LEVELS + LEVELS - 1 : M[i] * LEVELS + Math.min(LEVELS - 1, l + 2), X, Y, q[2]); } Z[i] = 1e9; A[i] = 0; G[i] = 0; }
+    }
+  }
+  const dim = (x, y) => { const q = hush(x, y) ? null : disturb(x, y, 0, 0, s); return q ? clamp(1 - Math.hypot(q[0], q[1]) / s.u) : 1; };
+  for (let i = 0; i < glows.length; i += 4) glows[i + 2] *= dim(glows[i], glows[i + 1]);
+  for (let i = 0; i < flares.length; i += 5) flares[i + 3] *= dim(flares[i], flares[i + 1]);
+}
+function drawLoose(out) {
+  for (let n = 0; n < loose.length; n += 5) {
+    const c = Math.cos(loose[n + 4]), v = Math.sin(loose[n + 4]); out.setTransform(c, v, -v, c, loose[n + 2], loose[n + 3]);
+    out.drawImage(atlas, loose[n] * cw, loose[n + 1] * ch, cw, ch, -cw / 2, -ch / 2, cw, ch);
+  }
+  out.setTransform(1, 0, 0, 1, 0, 0);
+}
+function drawPass(t) {
+  const s = flightAt(t); loosen(s); if (!s || s.nose > s.W + (TEAM + 9) * s.u) return;
+  gate = (c, r) => !inside((c + .5) * cw, (r + .5) * ch, 1.02);                        // behind the emblem, never across it
+  const g0 = glows.length, f0 = flares.length; drawSanta(t, s.nose, s.W, s.u, s.path, 0, -3); gate = null;
+  for (let i = g0; i < glows.length; i += 4) if (inside(glows[i], glows[i + 1], 1.05)) glows[i + 2] = 0;
+  for (let i = f0; i < flares.length; i += 5) if (inside(flares[i], flares[i + 1], 1.05)) flares[i + 3] = 0;
+}
+/* what must stay readable: the emblem and the name get a dark, quiet ground */
+let NAME = [0, 0, 0, 0];
+const hush = (x, y) => inside(x, y, .97) || face && Math.pow(Math.abs(x - NAME[0]) / NAME[2] / 1.08, 4) + Math.pow(Math.abs(y - NAME[1]) / NAME[3], 2) < 1;
+function quietGround() {
+  if (!P.two || draft === 6) return;
+  for (let r = Math.max(0, (EY - ER) / ch | 0); r < Math.min(rows, (NAME[1] + NAME[3]) / ch); r++) for (let c = (EX - Math.max(ER, NAME[2])) / cw | 0; c < (EX + Math.max(ER, NAME[2])) / cw; c++) if (hush((c + .5) * cw, (r + .5) * ch)) { const i = r * cols + c; Z[i] = 1e9; A[i] = 0; G[i] = 0; }
+  for (let i = 0; i < glows.length; i += 4) if (hush(glows[i], glows[i + 1])) glows[i + 2] = 0;
+  for (let i = 0; i < flares.length; i += 5) if (hush(flares[i], flares[i + 1])) flares[i + 3] = 0;
+}
+function darkGround() {
+  if (!P.two) return;
+  let g = ctx.createRadialGradient(EX, EY, ER * .8, EX, EY, ER * 1.12); g.addColorStop(0, "rgba(5,11,30,.8)"); g.addColorStop(.75, "rgba(5,11,30,.72)"); g.addColorStop(1, "rgba(5,11,30,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(EX, EY, ER * 1.12, 0, TAU); ctx.fill();
+  if (!face) return;
+  ctx.save(); ctx.translate(NAME[0], NAME[1]); ctx.scale(1, NAME[3] * 2.1 / (NAME[2] * 1.25)); g = ctx.createRadialGradient(0, 0, 0, 0, 0, NAME[2] * 1.25); g.addColorStop(0, "rgba(6,11,26,.88)"); g.addColorStop(.7, "rgba(6,11,26,.8)"); g.addColorStop(1, "rgba(6,11,26,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, NAME[2] * 1.25, 0, TAU); ctx.fill(); ctx.restore();
+}
+/* light programmes for the fairy lights, each about eleven seconds: twinkle, double helix, rising rings, falling stars */
+function lightShow(l, t) {                             // returns brightness, and a colour when the programme wants one
+  const a = Math.atan2(l.z, l.x), LP = 11, n = Math.floor(Math.max(0, t - 12) / LP), k = smooth((Math.max(0, t - 12) % LP) / 1.4);
+  const base = .4 + .4 * Math.sin(l.w * t + l.phase), show = q => {
+    q %= 4;
+    if (q === 0) return [base + .7 * Math.pow(.5 + .5 * Math.sin(a * 2 + l.y * 2.6 - t * 2.3), 5), 0];
+    if (q === 1) { const h = a * 2 + l.y * 3 - t * 2.6, b = Math.pow(.5 + .5 * Math.sin(h), 2.2); return [.14 + 1.05 * b, b > .45 ? (Math.sin(h / 2) > 0 ? WHITE : 19) : 0]; }
+    if (q === 2) { const b = Math.pow(.5 + .5 * Math.sin(l.y * 4.4 - t * 3.2), 3); return [.16 + 1.05 * b, b > .7 ? WHITE : b > .3 ? GOLD : 0]; }
+    const lane = Math.floor((a + Math.PI) / TAU * 14), f = (l.y / 4.2 + t * .42 + hsh(lane)) % 1; return [.14 + 1.1 * Math.pow(f, 4), f > .82 ? WHITE : f > .5 ? 19 : 0];
+  }, now = show(n), was = n ? show(n - 1) : now;
+  return [clamp(was[0] + (now[0] - was[0]) * k), k > .5 ? now[1] : was[1]];
+}
+
+/* ───────────── lining up two monitors ─────────────
+   The portrait screen shows the same world as a 3440×1440 screen to its left, continued past its right edge.
+   U = height of that neighbour in our pixels, T = where its top edge falls on this screen, SPAN = its width.
+   World coordinates: x 0..1 across the ultrawide and beyond 1 on this screen; y 0..1 down the ultrawide. */
+let matchScale = 1, matchShift = 0;        // set from Wallpaper Engine
+let U = 1, T = 0, SPAN = 1;
+function alignWorld() {
+  const W = canvas.width, H = canvas.height;
+  U = duet ? H * .75 * matchScale : H;
+  T = duet ? (H - U) / 2 + matchShift * H / 1920 : 0;
+  SPAN = duet ? U * 3440 / 1440 : W;
+}
+const down = f => T + f * U;
+const toPx = xw => (duet ? xw - 1 : xw) * SPAN, toWorld = x => x / SPAN + (duet ? 1 : 0);
+/* Santa's route in world coordinates: past the moon, over the gap, then a dive through the code */
+const flight = k => {
+  if (tv) { const s = clamp((k - .63) / .26); return .262 + (P.ey - .232) * Math.exp(-Math.pow((k - .5) / .16, 2)) - .05 * k + .026 * Math.sin(k * 8 + 2.6) + .3 * s * s * (3 - 2 * s); }      // past the moon, behind the emblem, down through the code
+  const s = clamp((k - 1.02) / .3);
+  return .34 - .20 * k + .035 * Math.sin(k * 7 + 1.2) + .2 * s * s * (3 - 2 * s);
+};
+
+/* ───────────── forest scene (ultrawide) ───────────── */
+/* Hills, trees, stars and moon never move, so they are drawn once per layout. */
+const backdrop = document.createElement("canvas");
+let haze = true, covered, backdropChars = 0, farLights = [];
+const moon = () => tv ? { x: canvas.width * P.moon[0], y: canvas.height * P.moon[1], r: canvas.height * P.moon[2] } : ({ x: canvas.width * .785, y: canvas.height * .2, r: canvas.height * .098 });
+
+function buildForest() {
+  const W = canvas.width, H = canvas.height, keep = seed;
+  seed = 77; farLights = [];
+  Z.fill(1e9); A.fill(0); G.fill(0);
+  const put = (x, y, z, m, b, w, g = 0) => plot(Math.floor(x / cw), Math.floor(y / ch), z, m, b, w, g);
+
+  for (let n = 0; n < cols * rows / 110; n++)
+    put(rnd() * W, Math.pow(rnd(), 1.3) * down(.68), 90, rnd() < .2 ? WARM : FLAKE, uni(.12, duet ? .3 : .5), 0, rnd() < .12 ? 6 : 1);
+
+  // waxing crescent: a disc minus a second disc shifted to the left
+  const mo = moon();
+  if (!duet) for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = ((c + .5) * cw - mo.x) / mo.r, y = ((r + .5) * ch - mo.y) / mo.r, d = Math.hypot(x, y);
+    if (d > 1) continue;
+    const cut = Math.hypot(x + .5, y + .16) - .98;
+    if (cut > 0) put((c + .5) * cw, (r + .5) * ch, 80, MOON, clamp(.8 + cut * .5 + .1 * Math.sin(x * 9 + y * 13)), 9);
+    else put((c + .5) * cw, (r + .5) * ch, 80, HAZE, .2, 0, 1);      // earthshine
+  }
+
+  const hills = [
+    { z: 60, y: x => .685 + .022 * Math.sin(x * 9 + 1) + .012 * Math.sin(x * 21), crest: .42, body: .16 },
+    { z: 50, y: x => .755 + .02 * Math.sin(x * 7 + 4) + .008 * Math.sin(x * 17), crest: .6, body: .2 },
+    { z: 40, y: x => .815 - .03 * Math.pow(Math.min(1, Math.abs(x - .5) * 2), 2) + .008 * Math.sin(x * 13), crest: .78, body: .25 },
+  ];
+  for (const h of hills) for (let c = 0; c < cols; c++) {
+    const top = Math.floor(down(h.y(toWorld((c + .5) * cw))) / ch);
+    for (let r = top; r < rows; r++) {
+      const d = (r - top) * ch / U, drift = .5 + .5 * Math.sin(c * .07 + r * .55 + Math.sin(c * .023) * 3);
+      const b = r === top ? h.crest : h.body + (h.crest - h.body) * .5 * Math.exp(-d * 28) + .1 * drift * drift;
+      put((c + .5) * cw, (r + .5) * ch, h.z, DRIFT, b * uni(.85, 1.1), 9, r === top ? 0 : b < .34 ? (rnd() < .6 ? 1 : 2) : 0);
+    }
+  }
+
+  const fir = (x, hill, tall, mat, bright, lit) => {
+    if (tv) bright *= .8;                   // the wood stays back, so the emblem and the tree come forward
+    const h = tall * U, X = toPx(x), base = down(hill.y(x)) + h * .05, tiers = 6 + Math.round(tall * 8), z = hill.z - 1 - rnd() * .5;
+    const n = Math.ceil(h * h * .3 / (cw * ch) * 7);
+    for (let q = 0; q < h * h * .02 / (cw * ch) * 6; q++) put(X + uni(-.025, .025) * h, base - rnd() * h * .12, z + .1, BARK, bright * .6, 2);
+    for (let q = 0; q < n; q++) {
+      const k = Math.sqrt(rnd()), f = k * tiers % 1, half = h * .31 * k * (.62 + .38 * f) + h * .008, e = uni(-1, 1);
+      const y = base - h * (1.06 - k * .98) + Math.abs(e) * h * .025;
+      const snow = f < .3 && k > .05 && Math.sin(e * 7 + Math.floor(k * tiers) * 2.4 + x * 50) > -.1;
+      put(X + e * half, y, z - (snow ? .3 : 0) - f * .2, snow ? DRIFT : mat, bright * (snow ? 1.25 : .5 + .5 * f) * (.88 + .22 * e), 1.6, snow && tall > .2 ? HASH : 0);
+    }
+    for (let q = 0; q < lit; q++) {
+      const k = uni(.2, .97), e = uni(-.85, .85);
+      farLights.push({ x: X + e * h * .27 * k, y: base - h * (1.06 - k * .98), b: bright, w: uni(1.5, 4), ph: rnd() * TAU, m: [WARM, WARM, WARM, RED, WHITE][q % 5] });
+    }
+  };
+  // the portrait screen carries on with the next trees to the right, starting with the one the bezel cuts in half
+  for (let i = duet ? 34 : 0; i < (duet ? 46 : 34); i++) fir((i + uni(.1, .9)) / 34, hills[0], uni(.10, .19), FAR, uni(.32, .42), 0);
+  for (let i = duet ? 18 : 0; i < (duet ? 24 : 18); i++) {
+    const x = (i + uni(.15, .85)) / 18;
+    if (Math.abs(x - .5) > .11) fir(x, hills[1], duet ? uni(.16, .23) : uni(.21, .32), MIDWAY, uni(.5, .62), i % 3 ? 0 : 7);
+  }
+  const front = duet ? [[.965, .52], [1.075, .3], [1.15, .21], [1.225, .26], [1.305, .4]]
+    : tv ? [[.035, .5], [.135, .4], [.245, .46], [.325, .3], [.66, .27], [.735, .22], [.81, .24], [.885, .21], [.972, .36]]
+    : [[.035, .5], [.135, .4], [.245, .46], [.325, .3], [.685, .31], [.765, .42], [.87, .36], [.965, .52]];
+  for (const [x, tall] of front) fir(x, hills[2], tall, 2, .7, tall > .35 || duet ? 14 : 0);
+
+  placeSparkles();
+  skyCell = Uint8Array.from(Z, z => z > 85 ? 1 : 0);
+  covered = Uint8Array.from(Z, z => z < 1e8 ? 1 : 0);
+  if (tv) { keepWood(); keepStill(); }
+  backdrop.width = W; backdrop.height = H;
+  backdropChars = paintCells(backdrop.getContext("2d"), false);
+  seed = keep;
+}
+
+/* fill every cell whose centre lies within th of the segment (all in pixels) */
+function stroke(x1, y1, x2, y2, th, z, mat, b, glyph = 0) {
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1e-6;
+  const t = Math.max(th, .52 * (Math.abs(dx) * ch + Math.abs(dy) * cw) / len);   // never thinner than one cell
+  const c0 = Math.floor((Math.min(x1, x2) - t) / cw), c1 = Math.ceil((Math.max(x1, x2) + t) / cw);
+  const r0 = Math.floor((Math.min(y1, y2) - t) / ch), r1 = Math.ceil((Math.max(y1, y2) + t) / ch);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const x = (c + .5) * cw - x1, y = (r + .5) * ch - y1, k = clamp((x * dx + y * dy) / (len * len));
+    const ey = y - k * dy;
+    if (Math.hypot(x - k * dx, ey) <= t) plot(c, r, z, mat, b * (1 - .28 * ey / t), 9, glyph);
+  }
+}
+
+const SPARKS = Array.from({ length: 150 }, () => [rnd(), rnd(), rnd() * TAU]);
+
+/* Santa: when a pass is under way, returns its progress 0..1 */
+function santaPass(t) {
+  if (LOOP < 30) return (t - 2) / 12.3;
+  const start = 12 + 30 * Math.floor((t - 12) / 30);
+  return start < 12 || start + 13 > FADE ? -1 : (t - start) / 13;
+}
+
+function drawSky(t) {
+  for (const l of farLights) {
+    const tw = .6 + .4 * Math.sin(l.w * t + l.ph);
+    plot(Math.floor(l.x / cw), Math.floor(l.y / ch), 30, l.m, (.35 + .65 * tw) * (.55 + .45 * l.b), 0, tw > .7 ? 12 : 7);
+    if (tw > .55 && l.m !== RED && Z[Math.floor(l.y / ch) * cols + Math.floor(l.x / cw)] === 30) glows.push(l.x, l.y, (tw - .4) * .6 * l.b, ch * 4.2);
+    if (tw > .93) flare(l.x, l.y, ch * 2.6, (tw - .93) * 12 * l.b, l.m === WHITE ? 0 : 1);
+  }
+  if (duet) return;                        // the moon belongs to the ultrawide; Santa crosses the code instead
+  const mo = moon();
+  glows.push(mo.x + mo.r * .5, mo.y + mo.r * .1, .4, mo.r * 4.6);
+
+  if (passOn()) { drawPass(t); return; }
+  loose.length = lifted.length = 0;
+  const p = santaPass(t), W = canvas.width, u = U * .076;
+  if (p > 0 && p < 1) drawSanta(t, leadX(p, W, u), W, u, x => down(flight(x / W)), 0);
+}
+
+const TEAM = 8.4;                          // sleigh and reindeer, in units of u
+const leadX = (p, W, u) => -u + p * (W + (TEAM + 10) * u);
+
+function drawSanta(t, lead, W, u, path, shift, Zs = 8) {
+  const route = x => path(x) + u * .12 * Math.sin((x + shift) / u * .55 - t * 2.6);
+  const seg = (ox, a, b, c, d, th, mat, bri, z = 0, g = 0) => {
+    const x1 = ox + a * u, x2 = ox + c * u;
+    stroke(x1, route(x1) - b * u, x2, route(x2) - d * u, th * u, Zs + z, mat, bri, g);
+  };
+
+  for (let n = 0; n < 4; n++) {                         // four reindeer
+    const ox = lead - n * 1.5 * u, gait = t * 7.5 - n * 1.1;
+    for (const [hx, off, z, b] of [[-.36, 0, .2, .5], [.3, 2.2, .2, .5], [-.3, .7, 0, .82], [.36, 2.9, 0, .82]]) {
+      const a = Math.sin(gait + off) * .75, k = a - (hx < 0 ? -.35 : .35) - .3 * Math.cos(gait + off);
+      const kx = hx + .3 * Math.sin(a), ky = -.1 - .3 * Math.cos(a);
+      seg(ox, hx, -.08, kx, ky, .055, DEER, b, z); seg(ox, kx, ky, kx + .3 * Math.sin(k), ky - .3 * Math.cos(k), .035, DEER, b * .85, z);
+    }
+    seg(ox, -.34, .02, .34, .06, .18, DEER, .8);
+    seg(ox, .34, .1, .56, .46, .1, DEER, .86);
+    seg(ox, .56, .5, .78, .42, .085, DEER, .95);
+    seg(ox, -.52, .16, -.56, .2, .06, SNOW, .9);
+    seg(ox, .52, .6, .4, .92, .02, WARM, .72, -.1); seg(ox, .46, .76, .68, .96, .02, WARM, .72, -.1);
+    seg(ox, .28, .24, .44, .04, .05, RED, .95, -.1);
+    if (!n) {                                           // Rudolph
+      seg(ox, .9, .42, .9, .42, .07, RED, 1, -.2, 13);
+      const x = ox + .9 * u; glows.push(x, route(x) - .42 * u, .9, u * 2.2);
+    }
+  }
+  const s = lead - 6.55 * u;                            // sleigh
+  seg(s, .6, .16, 6.8, .14, .01, GOLD, .6, .3, 4);
+  seg(s, -.85, .06, .5, .02, .24, RED, .82);
+  seg(s, -.95, .1, -1.1, .62, .1, RED, .9); seg(s, .5, .1, .78, .42, .09, RED, .9);
+  seg(s, -1.05, .32, .62, .26, .03, GOLD, .95, -.1);
+  seg(s, -1.05, -.46, .75, -.46, .03, GOLD, .9); seg(s, .75, -.46, 1.05, -.18, .03, GOLD, .9);
+  seg(s, -.65, -.2, -.65, -.42, .03, GOLD, .7); seg(s, .3, -.2, .3, -.42, .03, GOLD, .7);
+  seg(s, -.62, .55, -.5, .72, .32, BARK, .85, .1); seg(s, -.52, 1.08, -.5, 1.12, .1, GOLD, .9);
+  seg(s, -.85, .95, -.85, .95, .11, PAPER_G, .95); seg(s, -.25, .98, -.25, .98, .1, RED, .95, .05);
+  seg(s, .1, .45, .1, .62, .25, RED, .95, -.1); seg(s, .15, .62, .52, .5, .08, RED, 1, -.2);
+  seg(s, .58, .5, .58, .5, .07, SNOW, 1, -.2);
+  seg(s, .26, .86, .28, .8, .13, SNOW, 1, -.2); seg(s, .24, 1.02, .28, 1.02, .1, SKIN, .95, -.25);
+  seg(s, .02, 1.16, .34, 1.16, .05, SNOW, 1, -.3); seg(s, .16, 1.28, -.02, 1.46, .1, RED, 1, -.25);
+  seg(s, -.16, 1.44, -.16, 1.44, .07, SNOW, 1, -.3);
+
+  for (const [a, b, ph] of SPARKS) {                    // stardust behind the sleigh
+    const back = a * a * 7, x = s - (1.1 + back) * u, y = route(x) + ((b - .5) * (.5 + back * .22) + .2 + back * .1) * u;
+    const br = (1 - a) * (.55 + .45 * Math.sin(t * 9 + ph));
+    if (br > .06) plot(Math.floor(x / cw), Math.floor(y / ch), Zs + .5, b < .3 ? WHITE : GOLD, .3 + br * .7, 0, br > .55 ? 8 : br > .25 ? 6 : 1);
+    if (br > .3) flare(x, y, u * .5, br * .9, b < .3 ? 0 : 1);
+  }
+}
+
+/* Snow falls through the whole stage; each canvas draws the part it covers. */
+let snowSpeed = 1, snowT = 0;               // snow runs on its own clock, so its speed never disturbs the loop
+function drawSnow(left, top, dim) {
+  const t = snowT;
+  const tall = stageH > stageW;
+  for (let n = 0; n < flakeCount; n++) {
+    const f = flakes[n], wraps = tall ? f.wraps + 1 >> 1 : f.wraps;
+    const x = f.x + f.sway * Math.sin(TAU * f.cyc * t / SNOW_LOOP + f.ph), y = (f.y + wraps * t / SNOW_LOOP) % 1;
+    if (n % 4 && inside((x + 1) % 1 * stageW - left, y * stageH - top)) continue;
+    const near = (2.2 - f.z) / 4.4;
+    plot(Math.floor(((x + 1) % 1 * stageW - left) / cw), Math.floor((y * stageH - top) / ch), f.z, FLAKE, (.42 + .55 * near) * dim, 0, near > .45 ? 6 : 1);
+  }
+}
+
+/* warm glow around lights, the moon and Rudolph's nose */
+function paintGlows(out) {
+  out.globalCompositeOperation = "lighter";
+  for (let i = 0; i < glows.length; i += 4) {
+    const g = glows[i + 3];
+    out.globalAlpha = clamp(glows[i + 2]);
+    out.drawImage(glow, glows[i] - g / 2, glows[i + 1] - g / 2, g, g);
+  }
+  for (let i = 0; i < flares.length; i += 5) {
+    const g = flares[i + 2] * (.6 + .4 * flares[i + 3]);
+    out.globalAlpha = clamp(flares[i + 3]);
+    out.drawImage(FLARES[flares[i + 4]], flares[i] - g / 2, flares[i + 1] - g / 2, g, g);
+  }
+  out.globalCompositeOperation = "source-over"; out.globalAlpha = 1;
+}
+
+/* glints on the main tree: snow and garland points that catch the light, ornaments, the top, and rising stardust */
+const GLINTS = [];
+for (let i = 0; i < 420; i++) {
+  let n; do n = Math.floor(rnd() * POINTS); while (cloud[n * STRIDE + 3] !== SNOW && cloud[n * STRIDE + 3] !== GOLD);
+  GLINTS.push({ i: n * STRIDE, n: 2 + Math.floor(rnd() * 4), ph: rnd() * TAU, s: uni(.16, .42) });
+}
+const DUST = Array.from({ length: 260 }, () => ({ a: rnd() * TAU, u: rnd(), lift: 1 + Math.floor(rnd() * 2), out: uni(.04, .5), ph: rnd() * TAU, n: 3 + Math.floor(rnd() * 5) }));
+
+/* five-pointed star; it always faces the viewer */
+const STAR_BORN = 10.6, STAR_Y = 4.07;
+const STAR = Array.from({ length: 10 }, (_, k) => { const l = k % 2 ? .45 : 1, a = k * Math.PI / 5; return [Math.sin(a) * l, -Math.cos(a) * l]; });
+const inStar = (x, y) => {
+  let hit = false;
+  for (let i = 0, j = 9; i < 10; j = i++) {
+    const [ax, ay] = STAR[i], [bx, by] = STAR[j];
+    if (ay > y !== by > y && x < (bx - ax) * (y - ay) / (by - ay) + ax) hit = !hit;
+  }
+  return hit;
+};
+function drawStar(t, gone) {
+  if (t <= STAR_BORN || gone > .5) return;
+  project(0, STAR_Y, 0);
+  const R = .4 * scale * popEase((t - STAR_BORN) / .45), x0 = vx * cw, y0 = vy * ch, z = vz - .2;
+  for (let r = Math.floor((y0 - R) / ch); r <= (y0 + R) / ch; r++) for (let c = Math.floor((x0 - R) / cw); c <= (x0 + R) / cw; c++) {
+    const x = (c + .5) * cw - x0, y = (r + .5) * ch - y0, d = Math.hypot(x, y) / R;
+    if (inStar(x / R, y / R)) plot(c, r, z, d < .3 ? WARM : GOLD, 1.02 - .4 * d + .06 * Math.sin(t * 4), 9);
+  }
+}
+
+function sparkleTree(t, gone) {
+  const open = 1 - gone, seen = () => {
+    const c = vx | 0, r = vy | 0;
+    return c >= 0 && r >= 0 && c < cols && r < rows && vz < Z[r * cols + c] + .12;
+  };
+  for (let k = 0; k < Math.min(GLINTS.length, (tv ? 210 : 110) * sparkle); k++) {
+    const g = GLINTS[k], i = g.i, on = pulse(t, g.n, g.ph);
+    if (on < .04 || t < cloud[i + 6] + .4) continue;
+    project(cloud[i], cloud[i + 1], cloud[i + 2]);
+    if (seen()) flare(vx * cw, vy * ch, g.s * scale, on * open * .95, cloud[i + 3] === GOLD ? 1 : 0);
+  }
+  ornaments.forEach((o, k) => {
+    if (t < o.born + .3) return;
+    project(o.x, o.y, o.z); vz -= o.r + .06;
+    const on = Math.max(pulse(t, 2 + k % 4, k * 2.4), 1 - (t - o.born - .3) / .5);
+    if (vd > .5 && seen()) flare(vx * cw - o.r * .4 * scale, vy * ch - o.r * .45 * scale, scale * .5, on * open, o.mat === GOLD ? 1 : 0);
+  });
+  if (t > STAR_BORN && (!tv || P.star)) {    // a soft gleam on the star
+    project(0, STAR_Y, 0);
+    const b = clamp((t - STAR_BORN) / .5) * open;
+    flare(vx * cw, vy * ch, scale * (1.25 + .25 * Math.sin(t * 2.1)), b * (.26 + .14 * Math.sin(t * 3.3)), 1);
+    glows.push(vx * cw, vy * ch, b * .5, scale * 1.7);
+  }
+  const lit = clamp((t - 8) / 3) * open;
+  if (lit) for (let k = 0; k < Math.min(DUST.length, (tv ? 230 : 150) * sparkle); k++) {
+    const d = DUST[k], u = (d.u + d.lift * t / SNOW_LOOP) % 1, a = d.a + u * 5, rad = 1.5 * (1 - u) + .12 + d.out;
+    project(Math.cos(a) * rad, .25 + u * 3.9, Math.sin(a) * rad);
+    const b = lit * Math.sin(u * Math.PI) * (.35 + .65 * Math.pow(.5 + .5 * Math.sin(TAU * d.n * t / SNOW_LOOP * 2 + d.ph), 3));
+    if (!seen() || b < .08) continue;
+    plot(vx | 0, vy | 0, vz, k % 4 ? GOLD : WHITE, .35 + .65 * b, 0, b > .6 ? 7 : b > .3 ? 6 : 1);
+    flare(vx * cw, vy * ch, scale * .24, b * .7, k % 4 ? 1 : 0);
+  }
+}
+
+/* stars and snow glitter: fixed places on the screen, hidden by anything in front */
+let stars = [], glitter = [];
+function placeSparkles() {
+  const keep = seed; seed = 911; stars = []; glitter = [];
+  const area = cols * rows, sky = forest ? .62 : .9;
+  for (let k = 0; k < area / 38; k++) {
+    const c = Math.floor(rnd() * cols), r = Math.floor(rnd() * rows * (duet ? .5 : sky)), i = r * cols + c;
+    if (!forest || Z[i] > 85) stars.push({ i, x: (c + .5) * cw, y: (r + .5) * ch, n: 1 + Math.floor(rnd() * 4), ph: rnd() * TAU, s: ch * uni(1.6, rnd() < .2 ? 7.5 : 3.8), g: rnd() < .35 ? 1 : 0 });
+  }
+  if (forest) for (let k = 0; k < area / 4.5; k++) {
+    const i = Math.floor(rnd() * area);
+    if (Z[i] < 70 && M[i] === DRIFT) glitter.push({ i, x: (i % cols + .5) * cw, y: (Math.floor(i / cols) + .5) * ch, n: 1 + Math.floor(rnd() * 4), ph: rnd() * TAU, s: ch * uni(1.5, rnd() < .15 ? 5.5 : 3.4), g: rnd() < .25 ? 1 : 0 });
+  }
+  seed = keep;
+}
+function sparkleSky(t) {
+  const quiet = duet ? .75 : 1;               // softer behind the code
+  for (const [list, share, tone] of [[stars, .58, quiet], [glitter, .58, 1]])
+    for (let k = 0; k < Math.min(list.length, list.length * share * sparkle); k++) {
+      const p = list[k], on = pulse(t, p.n, p.ph);
+      if (on > .04 && Z[p.i] > 1e8) flare(p.x, p.y, p.s, on * tone, p.g);
+    }
+  if (tv) { drawMeteors(t); return; }
+  if (!forest || duet) return;
+  const k = (t + 8.5) % SNOW_LOOP / .95;     // a shooting star every 15 s
+  if (k < 1) {
+    const W = canvas.width, H = canvas.height, x0 = W * .42 - k * W * .2, y0 = H * (.05 + .2 * k), fade = Math.sin(k * Math.PI);
+    for (let q = 0; q < 46; q++) {
+      const x = x0 + q * W * .0022, y = y0 - q * H * .0022 * 1.0, b = fade * (1 - q / 46);
+      const c = Math.floor(x / cw), r = Math.floor(y / ch);
+      if (r >= 0 && Z[r * cols + c] > 1e8) plot(c, r, 70, q < 6 ? WHITE : MOON, b, 0, b > .6 ? 7 : b > .3 ? 5 : 4);
+    }
+    flare(x0, y0, H * .07, fade, 0);
+  }
+}
+
+let clockNow = 0;
+function drawScene(t) {
+  clockNow = t;
+  Z.fill(1e9); A.fill(0); G.fill(0);
+  const gone = clamp((t - FADE) / (LOOP - FADE - .05)), rot = t / 20 % 1 * TAU;
+  cosR = Math.cos(rot); sinR = Math.sin(rot);
+
+  let on = 0;
+  glows.length = 0; flares.length = 0;
+  if (!duet) {
+  const clockT = t; if (tv) t -= LEAD;
+  // needles, caps, trunk, garland, ground (dimmed a little once the lights are on)
+  const dusk = 1 - .12 * clamp((t - 9) / 2);
+  for (let n = 0, i = 0; n < POINTS; n++, i += STRIDE) {
+    const age = t - cloud[i + 6];
+    if (age <= 0 || cloud[i + 8] < gone) continue;
+    project(cloud[i], cloud[i + 1], cloud[i + 2]);
+    const fade = age < .4 ? age / .4 : 1, flash = age < .7 ? 1 + .7 * (1 - age / .7) : 1;
+    const m = cloud[i + 3];
+    if (m >= 2 && m <= 4 && age < .3 + .4 * cloud[i + 8] || m === BARK && age < .25)      // fresh growth is white with frost
+      plot(vx | 0, vy | 0, vz, SNOW, (.35 + .6 * vd) * fade, 3, HASH);
+    else plot(vx | 0, vy | 0, vz, m, cloud[i + 4] * vd * fade * (m === GOLD ? flash : 1) * dusk, cloud[i + 5] * fade, cloud[i + 7]);
+  }
+  // ornaments
+  for (const o of ornaments) {
+    if (t <= o.born || o.h < gone) continue;
+    const s = o.r * popEase((t - o.born) / .35);
+    project(o.x, o.y, o.z);
+    const x = vx, y = vy, z = vz, d = .3 + .7 * vd, k = scale * CAM / (CAM + z) * s;
+    for (const b of BALL) plot(Math.floor(x + b[0] * k / cw), Math.floor(y - b[1] * k / ch), z - .05 + b[2] * s, o.mat, b[3] * d, 9, 0);
+  }
+  // presents
+  for (const g of presents) {
+    if (t <= g.born) continue;
+    const s = popEase((t - g.born) / .32);
+    for (const p of g.pts) {
+      if (p[8] < gone) continue;
+      project(g.x + p[0] * s, p[1] * s, g.z + p[2] * s);
+      const nx = p[3] * cosR + p[5] * sinR, nz = p[5] * cosR - p[3] * sinR;
+      const lit = .5 + .42 * p[4] + .3 * Math.max(0, -nz) - .16 * nx;
+      plot(vx | 0, vy | 0, vz, p[6], lit * p[7] * (.35 + .65 * vd), 9, 0);
+    }
+  }
+  // fairy lights, each with a small halo at its brightest
+  for (const l of lights) {
+    const age = t - l.born;
+    if (age <= 0 || l.h < gone) continue;
+    on++;
+    project(l.x, l.y, l.z);
+    let tw = .62 + .38 * Math.sin(l.w * t + l.phase), tint = 0;
+    if (tv) {                                 // waves of light run round and up the tree, over the single twinkles
+      const run = Math.pow(.5 + .5 * Math.sin(Math.atan2(l.z, l.x) * 2 + l.y * 2.6 - t * 2.3), 5), all = Math.pow(Math.max(0, Math.sin(t * TAU / 15 - 1.2)), 22) * (.5 + .5 * Math.sin(t * 11 + l.phase));
+      tw = clamp(.4 + .4 * Math.sin(l.w * t + l.phase) + .7 * run + .8 * all);
+      [tw, tint] = lightShow(l, t);
+    }
+    if (age < .3) tw = 1;
+    const c = vx | 0, r = vy | 0, b = tw * (.45 + .6 * vd), z = vz - .12;
+    plot(c, r, z, tint || l.mat, b, 9, tw > .8 ? 13 : tw > .55 ? 12 : tw > .35 ? 7 : 6);
+    if (r >= 0 && c >= 0 && c < cols && r < rows && Z[r * cols + c] === Math.fround(z)) {
+      glows.push(vx * cw, vy * ch, b * tw * (tv ? .62 : .48), scale * (tv ? .38 + .3 * tw : .5));
+      if (tv && tw > .74) flare(vx * cw, vy * ch, scale * (.34 + .4 * l.h), (tw - .74) * 3.6 * clamp(vd), l.mat === WHITE ? 0 : 1);
+    }
+  }
+  if (!tv || P.star) drawStar(t, gone);    // elsewhere the emblem is the star
+  sparkleTree(t, gone);
+  t = clockT;
+  if (tv && P.two) { mirrorTree(); on *= 2; }
+  if (tv) clearCircle();
+  }
+  sparkleSky(t);
+  drawSnow(0, 0, duet ? .7 : 1);
+  if (forest) drawSky(t);
+  if (tv) drawAurora(t);
+  if (tv) quietGround();
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (forest) ctx.drawImage(backdrop, 0, 0);
+  if (tv) { nowT = clockNow; drawWood(ctx); for (const i of lifted) ctx.clearRect(i % cols * cw, (i / cols | 0) * ch, cw, ch); }
+  const chars = paintCells(ctx, forest) + (forest ? backdropChars : 0) + (tv ? emblemChars : 0);
+  if (tv) drawLoose(ctx);
+  paintGlows(ctx);
+  if (tv) {
+    darkGround(); glows.length = 0; flares.length = 0; drawEmblem(t); paintGlows(ctx);
+    for (let n = 0; n < flakeCount; n++) {                // the nearest snow falls in front of the emblem
+      const f = flakes[n]; if (f.z > -.9) continue;
+      const x = Math.floor((f.x + f.sway * Math.sin(TAU * f.cyc * snowT / SNOW_LOOP + f.ph) + 1) % 1 * stageW / cw) * cw, y = Math.floor((f.y + f.wraps * snowT / SNOW_LOOP) % 1 * stageH / ch) * ch;
+      if (look === 1 && !P.two && Math.hypot(x - EX, y - EY) < ER) ctx.drawImage(atlas, 6 * cw, (FLAKE * LEVELS + LEVELS - 1) * ch, cw, ch, x, y, cw, ch);
+    }
+  }
+  // soft bloom: add back a downsampled copy
+  bctx.clearRect(0, 0, bloom.width, bloom.height);
+  bctx.drawImage(canvas, 0, 0, bloom.width, bloom.height);
+  ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .42;
+  ctx.drawImage(bloom, 0, 0, canvas.width, canvas.height);
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+
+  $("hud").textContent = `rotation ${(rot * 360 / TAU).toFixed(2).padStart(6)}°  lights ${String(on).padStart(3)}  chars ${chars.toLocaleString("en-US")}`;
+}
+
+/* ───────────── code panel ───────────── */
+const MOTIONS = ["return lerp(caret(t), p, t - born(p))", "return p + fall(p, t) + wind(p, t)", "return rot_y(p, a(t) - 0.46 * sin(2 * a(t)))", "return p + 0.034 * sin(2.8 * p.x - 2.5 * t)", "return rot_z(p, swirl(t) * (1.12 - r(p)))", "return p + push(p, santa(t))", "return lerp(caret(t), p, min(1, t - born(p)))"];
+const listing = $("py").textContent.trim(), source = [];
+const KEYWORDS = /^(import|from|as|def|return|for|in|if|else|while|True|False|None|and|or|not)$/;
+const INK = { text: "#c3cad8", k: "#c792ea", f: "#6cb2ff", n: "#f7a35c", c: "#69758a", s: "#a5d68c", no: "#3d4a5e", on: "#aab4c5", gold: "#ffd766", glint: "#ffffff" };
+const INKS = Object.keys(INK);
+/* every character of the listing: column, line, character, ink, and two random numbers */
+const letters = [], byLine = [];
+let upTo, TOTAL, startAt, CUES;
+function readListing() {
+source.length = letters.length = byLine.length = 0; source.push(...listing.replace("#MOTION", MOTIONS[draft - 1]).split("\n").filter(q => face || !q.includes("SEHWA")).flatMap(q => P.star && q.includes("# presents") ? [q + ", a star on top", "    cloud.add(star(points=5, y=4.07), GOLD, born=10.6)"] : P.two && q.includes("show(tree") ? ["    show(pair(tree.rotate(tau * clock() / 20)), RAMP)"] : [q]));
+source.forEach((line, row) => {
+  const from = letters.length, push = (text, col, ink) => {
+    [...text].forEach((c, i) => { if (c !== " ") letters.push({ col: col + i, row, c, ink: INKS.indexOf(ink), a: rnd() * 2 - 1, b: rnd() * 2 - 1 }); });
+  };
+  push(String(row + 1).padStart(3), 0, "no");
+  const token = /(#.*$)|("[^"]*")|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)(?=(\s*\())?|([^\w\s])/g;
+  for (const m of line.matchAll(token)) {
+    const ink = m[1] ? "c" : m[2] ? "s" : m[3] ? "n" : m[4] ? (KEYWORDS.test(m[4]) ? "k" : m[5] ? "f" : "text") : "text";
+    push(m[0], 5 + m.index, ink);
+  }
+  byLine.push([from, letters.length]);
+});
+const at = text => source.findIndex(l => l.includes(text));
+/* time → position in the listing: it is typed as the scene is built */
+upTo = source.reduce((a, l) => (a.push(a[a.length - 1] + l.trim().length + 5), a), [0]);     // characters before each line
+TOTAL = upTo[source.length]; startAt = upTo[at("def emblem")];
+const L = LEAD, line = (text, n = 0) => upTo[at(text) + n];
+CUES = [[0, startAt], [.6, line("r=1.00", 1)], [1.5, line("ring(", 1)], [2.3, line("book(", 1)], [3.2, line("r=0.17", 1)], [3.9, line("strokes(", 1)], [4.9, line(face ? "SEHWA" : "return e", 1)], [6.6, line("def build")],
+  [L + 1, line("# trunk")], [L + 2, line("# needles")], [L + 6.6, line("# ornaments")], [L + 7.9, line("# garland")], [L + 8.9, line("# fairy")], [L + 10.5, line("# presents")], [L + 12, line("logo, tree")], [L + 14, TOTAL], [FADE, TOTAL], [LOOP, startAt]];
+}
+readListing();
+
+const codeCanvas = $("code"), cctx = codeCanvas.getContext("2d"), type = document.createElement("canvas");
+const CHARS = [...new Set((listing + MOTIONS.join("") + "0123456789").replace(/\s/g, ""))];
+const setGlyphs = () => letters.forEach(l => l.g = CHARS.indexOf(l.c));
+setGlyphs();
+let lineH = 16, letterW = 6, barH = 0, stacked = true, px = 1;
+
+function layoutCode(size, dpr, fam) {
+  const v = $("view"), w = v.clientWidth, h = v.clientHeight;
+  codeCanvas.width = Math.round(w * dpr); codeCanvas.height = Math.round(h * dpr);
+  codeCanvas.style.width = w + "px"; codeCanvas.style.height = h + "px";
+  panelCols = Math.ceil(codeCanvas.width / cw); panelRows = Math.ceil(codeCanvas.height / ch);
+  const need = panelCols * panelRows;
+  if (need > Z.length) { Z = new Float32Array(need); M = new Uint8Array(need); B = new Float32Array(need); A = new Float32Array(need); G = new Uint8Array(need); }
+  px = dpr; barH = $("bar").offsetHeight; stacked = !$("stage").classList.contains("wide");
+  const a = type.getContext("2d"), font = `${size * dpr}px ${fam}`;
+  a.font = font; letterW = a.measureText("0").width; lineH = Math.round(size * dpr * 1.6);
+  type.width = Math.ceil(letterW + 2) * CHARS.length; type.height = lineH * INKS.length;
+  a.font = font; a.textAlign = "center"; a.textBaseline = "middle";
+  INKS.forEach((k, y) => { a.fillStyle = INK[k]; CHARS.forEach((c, x) => a.fillText(c, (x + .5) * Math.ceil(letterW + 2), (y + .52) * lineH)); });
+}
+
+/* Santa visits the code panel just after he leaves the forest */
+function codePass(t) {
+  const [start, len] = LOOP < 30 ? [3, 10] : LOOP < 60 ? [18, 10.5] : [22 + 30 * Math.floor((t - 22) / 30), 11];
+  return start < 0 || start + len > FADE || LOOP >= 60 && start < 22 ? [-1, len] : [(t - start) / len, len];
+}
+
+function drawCode(t) {
+  if (!codeOn) return;
+  let k = 0;
+  while (k < CUES.length - 2 && t >= CUES[k + 1][0]) k++;
+  const [t0, a] = CUES[k], [t1, b] = CUES[k + 1], chars = a + (b - a) * clamp((t - t0) / (t1 - t0));
+  let now = 0;
+  while (now < source.length - 1 && upTo[now + 1] <= chars) now++;
+  const typed = chars - upTo[now], indent = source[now].length - source[now].trimStart().length;
+  const caret = Math.min(source[now].length, indent + Math.floor(typed)), pos = now + clamp(typed / (upTo[now + 1] - upTo[now]));
+  const W = codeCanvas.width, H = codeCanvas.height;
+  const scroll = Math.max(0, pos * lineH - H * (duet || tv ? .74 : .68));
+
+  cctx.clearRect(0, 0, W, H); glows.length = 0; flares.length = 0;
+  // borrow the scene's cell buffers for this canvas
+  const keepC = cols, keepR = rows, keepHaze = haze;
+  cols = panelCols; rows = panelRows; haze = false;
+  Z.fill(1e9); A.fill(0); G.fill(0);
+  if (!duet && !tv) drawSnow(stacked ? 0 : canvas.width, stacked ? canvas.height + barH * px : barH * px, .5);
+  paintCells(cctx, false);
+
+  cctx.fillStyle = "rgba(38,52,78,.55)"; cctx.fillRect(0, now * lineH - scroll, W, lineH);
+  cctx.fillStyle = "#f0913a"; cctx.fillRect(0, now * lineH - scroll, 2 * px, lineH);
+
+  let u, path, nose, speed, flying;          // nose = lead reindeer, in this canvas's pixels
+  if (duet) {                                // the very same flight the ultrawide shows, seen from here
+    const p = santaPass(t);
+    u = U * .076; path = x => down(flight(toWorld(x))) - barH * px;
+    nose = leadX(p, SPAN, u) - SPAN; speed = (SPAN + (TEAM + 10) * u) / (LOOP < 30 ? 12.3 : 13);
+    flying = p > 0 && nose > -2 * u && nose < W + TEAM * u + 3.2 * speed;
+  } else if (tv) {                           // he crosses the whole screen in one flight; the letters make way
+    const p = passOn() ? -1 : santaPass(t), px0 = $("panel").offsetLeft * px, py0 = ($("panel").offsetTop + barH) * px, full = canvas.width;
+    u = U * .076; path = x => down(flight((x + px0) / full)) - py0;
+    nose = leadX(p, full, u) - px0; speed = (full + (TEAM + 10) * u) / 13;
+    flying = p > 0 && nose > -2 * u && nose < W + TEAM * u + 3.2 * speed;
+  } else {
+    const [p, len] = codePass(t);
+    u = W * .066; path = x => H * (.66 - .30 * x / W + .06 * Math.sin(x / W * 6));
+    nose = leadX(p, W, u); speed = (W + (TEAM + 10) * u) / len; flying = p > 0 && p < 1;
+  }
+  const passing = (TEAM + .6) * u / speed, calm = clamp((LOOP - t) / .5);
+  const free = flightAt(t), ox = free ? $("panel").offsetLeft * px : 0, oy = free ? ($("panel").offsetTop + barH) * px : 0;
+  const tw = Math.ceil(letterW + 2), left = 4 * px, first = Math.max(0, Math.floor(scroll / lineH) - 4);
+  for (let row = first; row <= now && row * lineH - scroll < H + 4 * lineH; row++) for (let i = byLine[row][0]; i < byLine[row][1]; i++) {
+    const l = letters[i];
+    if (row === now && l.col >= 5 + caret) continue;          // not typed yet
+    const x = left + (l.col + .5) * letterW, y = (row + .5) * lineH - scroll;
+    let dx = 0, dy = 0, turn = 0, ink = l.ink === 6 && row === now ? 7 : l.ink;
+    if (free) {                                // Santa's wake: the letter leaves the window and is drawn over the scene
+      const q = disturb(x + ox, y + oy, l.a, l.b, free);
+      if (q && Math.abs(q[0]) + Math.abs(q[1]) > 1) {
+        const X = x + ox + q[0], Y = y + oy + q[1]; if (hush(X, Y) || y < lineH * .2) continue;
+        const c = Math.cos(q[2]), n = Math.sin(q[2]); ctx.setTransform(c, n, -n, c, X, Y); ctx.drawImage(type, l.g * tw, (q[3] ? 8 : ink) * lineH, tw, lineH, -tw / 2, -lineH / 2, tw, lineH); ctx.setTransform(1, 0, 0, 1, 0, 0); continue;
+      }
+    }
+    if (flying) {
+      // seconds since the lead reindeer reached this letter: pushed aside, tossed in the wake, then settles
+      const since = (nose + u * 1.4 - x) / speed, off = y - path(x), near = calm * Math.exp(-Math.pow(off / (2.1 * u), 2));
+      if (since > 0 && near > .02) {
+        const wake = since - passing, push = Math.min(1, since / .35), ease = push * push * (3 - 2 * push);
+        const hold = wake < 0 ? 1 : Math.pow(1 - clamp(wake / 2.4), 3), toss = wake < 0 ? .25 : hold * (1 + 2.2 * Math.min(1, wake * 4));
+        const side = off < 0 ? -1 : 1;
+        dy = ease * near * (side * (1.35 + .4 * l.b) * hold * u + l.a * toss * u * .38 * Math.sin(since * 3 + l.b * 6));
+        dx = ease * near * (toss * u * (.45 + .4 * l.b) * (wake > 0 ? 1 : -.3));
+        turn = ease * near * toss * l.a * 1.6;
+        if (near * hold * ease > .35 && l.b > -.2) ink = 8;
+      }
+    }
+    if (l.col > 3 && (i * 7 % 10) < (tv ? 9 : 5) * sparkle) {        // now and then a letter catches the light
+      const on = pulse(t, 1 + i % 3, l.a * 40 + l.b * 9);
+      if (on > .3) { ink = i % 3 ? 8 : 9; if (l.b > .35) flare(x + dx, y + dy, lineH * 1.5, on * .8, i % 3 ? 1 : 0); }
+    }
+    if (turn) {
+      const c = Math.cos(turn), n = Math.sin(turn);
+      cctx.setTransform(c, n, -n, c, x + dx, y + dy);
+      cctx.drawImage(type, l.g * tw, ink * lineH, tw, lineH, -tw / 2, -lineH / 2, tw, lineH);
+      cctx.setTransform(1, 0, 0, 1, 0, 0);
+    } else cctx.drawImage(type, l.g * tw, ink * lineH, tw, lineH, Math.round(x - tw / 2), Math.round(y - lineH / 2), tw, lineH);
+  }
+
+  if (tv) caretAt = [$("panel").offsetLeft * px + left + (5 + caret) * letterW, ($("panel").offsetTop + barH) * px + (now + .5) * lineH - scroll];
+  if (chars < TOTAL && t < FADE || t % 1 < .55) {             // caret: steady while typing, then blinking
+    cctx.fillStyle = "#ffd766";
+    cctx.fillRect(left + (5 + caret) * letterW + px, now * lineH - scroll + lineH * .18, Math.max(1.5 * px, letterW * .16), lineH * .66);
+  }
+
+  if (flying && !tv) {
+    Z.fill(1e9); A.fill(0); G.fill(0);
+    drawSanta(t, nose, W, u, path, duet ? SPAN : 0);
+    paintCells(cctx, false);
+  }
+  paintGlows(cctx);
+  cols = keepC; rows = keepR; haze = keepHaze;
+}
+
+/* ───────────── main loop and controls ───────────── */
+let t = 0, paused = false, last = 0, next = 0;
+const draw = () => { drawScene(t); drawCode(t); };
+let slow = 0, held = false;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now < next - 2) return;                         // cap at 30 fps
+  next = Math.max(next + 1000 / fpsCap, now);
+  if (held) return;
+  slow += ((now - last > 400 ? 33 : now - last) - slow) * .02;     // a slow computer gets a coarser picture instead of a stutter
+  if (tv && slow > 55 && canvas.height > 760) { quality *= .8; slow = 33; layout(); }
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (paused) return;
+  snowT = (sync ? Date.now() / 1000 * snowSpeed : snowT + dt * snowSpeed) % SNOW_LOOP;
+  t = sync ? Date.now() / 1000 % LOOP : (t + dt) % LOOP;
+  draw();
+}
+function setPaused(p) {
+  paused = p;
+  $("status").textContent = p ? "● paused" : "● running · 30 fps";
+}
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;     // leave browser shortcuts alone
+  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) setPaused(!paused); }
+  else if (e.key.toLowerCase() === "r") { t = 0; setPaused(false); draw(); }
+  else if (e.key === "ArrowUp" || e.key === "ArrowDown") {      // snow speed
+    e.preventDefault(); snowSpeed = clamp(snowSpeed + (e.key === "ArrowUp" ? .1 : -.1), .1, 3);
+  }
+  else if (e.key.toLowerCase() === "f") full();
+});
+addEventListener("resize", () => { layout(); draw(); });
+
+/* ───────────── full screen, keeping the display awake ───────────── */
+function full() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }
+addEventListener("dblclick", full);
+/* the full-screen sign: four corners, there only while the mouse is moving */
+{ const sign = $("full"), show = () => { sign.textContent = document.fullscreenElement ? "┘  └\n┐  ┌" : "┌  ┐\n└  ┘"; };
+  sign.addEventListener("mousedown", e => e.preventDefault());       // never takes the keyboard
+  sign.addEventListener("click", full); sign.addEventListener("dblclick", e => e.stopPropagation());
+  document.addEventListener("fullscreenchange", show); show();
+  if (!document.fullscreenEnabled) sign.remove(); }
+let idle, seenX = null, seenY; addEventListener("mousemove", e => { if (seenX !== null && (e.screenX !== seenX || e.screenY !== seenY)) { document.body.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add("idle"), 2500); } seenX = e.screenX; seenY = e.screenY; });
+document.body.classList.add("idle");
+const awake = () => { if (navigator.wakeLock && document.visibilityState === "visible") navigator.wakeLock.request("screen").catch(() => {}); };
+document.addEventListener("visibilitychange", awake); awake();
+
+/* ───────────── Wallpaper Engine settings (ignored in a normal browser) ───────────── */
+window.wallpaperPropertyListener = {
+  applyUserProperties(p) {
+    if (p.showcode) showCode = p.showcode.value;
+    if (p.showhud) $("hud").style.visibility = p.showhud.value ? "" : "hidden";
+    if (p.cycle) {
+      LOOP = Number(p.cycle.value) || 60; FADE = LOOP - .6;
+      CUES[CUES.length - 2][0] = FADE; CUES[CUES.length - 1][0] = LOOP;
+      t %= LOOP;
+    }
+    if (p.sparkle) sparkle = Number(p.sparkle.value);
+    if (p.matchshift) matchShift = Number(p.matchshift.value);
+    if (p.matchscale) matchScale = Number(p.matchscale.value) / 100;
+    if (p.snowspeed) snowSpeed = Number(p.snowspeed.value) / 100;
+    if (p.view) view = p.view.value;
+    if (p.sync) { sync = p.sync.value; if (!sync) t = 0; }
+    layout(); draw();
+  },
+  applyGeneralProperties(p) { if (p.fps) fpsCap = Math.min(FPS, p.fps); },
+};
+
+layout(); draw();
+requestAnimationFrame(now => { last = next = now; frame(now); });
+</script>
+</body>
+</html>

@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>christmas_tree.py</title>
+<style>
+  :root { --bg:#0b0f17; --mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; background:var(--bg); overflow:hidden; }
+  body { font-family:var(--mono); -webkit-text-size-adjust:100%; user-select:none; -webkit-user-select:none; }
+  #stage { position:absolute; overflow:hidden; background:var(--bg); }
+  #scene { position:absolute; left:0; top:0; display:block; }
+  #hud { position:absolute; left:calc(3% - .5em); padding:.1em .5em; background:rgba(11,15,23,.78); color:#8792a4; white-space:pre; font-variant-numeric:tabular-nums; }
+  #panel { position:absolute; right:0; bottom:0; background:#0d121c; border-top:1px solid #1d2635;
+           display:flex; flex-direction:column; }
+  .wide #panel { border-top:0; border-left:1px solid #1d2635; }
+  #bar { display:flex; align-items:stretch; justify-content:space-between; background:#090d14;
+         border-bottom:1px solid #1d2635; flex:none; }
+  #tab { padding:.65em 1.1em; color:#d5dbe6; background:#0d121c; border-top:2px solid #f0913a; border-right:1px solid #1d2635; }
+  #status { padding:.65em 1.1em; color:#f0913a; align-self:center; }
+  #view { position:relative; flex:1; overflow:hidden; }
+  #code { position:absolute; left:0; top:0; display:block; }
+  /* code floating in the night sky, above the same forest */
+  .duet #panel { top:0; bottom:auto; background:none; border:0; }
+  .duet #bar { background:none; border-bottom-color:rgba(60,78,108,.45); }
+  .duet #tab { background:none; border-right:0; }
+  .duet #view { -webkit-mask-image:linear-gradient(#000 82%,transparent); mask-image:linear-gradient(#000 82%,transparent); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="scene"></canvas>
+  <div id="hud"></div>
+  <div id="panel">
+    <div id="bar"><div id="tab">christmas_tree.py</div><div id="status">● running · 30 fps</div></div>
+    <div id="view"><canvas id="code"></canvas></div>
+  </div>
+</div>
+
+<script id="py" type="text/plain">
+import numpy as np
+from math import tau
+
+RAMP = " .,:-=+*x%#&@W"
+FPS, WHORLS = 30, 24
+rng = np.random.default_rng(2412)
+
+def grow_time(y):
+    return 2.0 + 3.8 * (y - 0.8) / 3.15
+
+def build():
+    cloud = Cloud()
+
+    # trunk: ridged bark, from the ground up
+    a, y = rng.random((2, 2600)) * [[tau], [1.35]]
+    bark = 0.74 + 0.34 * np.sin(a * 9 + y)
+    cloud.add(polar(0.15, a, y), BROWN * bark)
+
+    # needles: whorls of drooping branches
+    for k in np.linspace(1, 0, WHORLS):
+        reach = 0.16 + 1.30 * k ** 0.9
+        for a in np.linspace(0, tau, 6 + int(13 * k)):
+            s = rng.random(170) ** 0.7
+            y = 3.80 - 2.62 * k - 0.34 * reach * s ** 2
+            cloud.add(polar(reach * s, a, y), GREEN,
+                      born=grow_time(y), frost=0.5)
+
+    # ornaments: small shaded spheres
+    for tip in rng.permutation(cloud.tips)[:40]:
+        ball = tip + 0.09 * fib_sphere(150)
+        cloud.add(ball, rng.choice([RED, GOLD, SILVER]))
+
+    # garland: one thin gold thread
+    u = np.linspace(0, 1, 2600) ** 0.5
+    cloud.add(spiral(u, turns=5), GOLD, born=7 + 1.8 * u)
+
+    # fairy lights: 170 bulbs, top to bottom
+    for j, tip in enumerate(cloud.tips[:170]):
+        cloud.light(tip, WARM, phase=rng.random() * tau,
+                    born=9 + 1.5 * j / 170)
+
+    # a star on top, presents underneath
+    cloud.add(star(points=5, y=4.07), GOLD, born=10.6)
+    for j in range(6):
+        cloud.add(gift_box(j), born=11 + 0.12 * j)
+    return cloud
+
+tree = build()
+while True:
+    show(tree.rotate(tau * clock() / 20), RAMP)
+    sleep(1 / FPS)
+</script>
+
+<script>
+"use strict";
+/* ───────────── constants ───────────── */
+const RAMP = " .,:-=+*x%#&@W", FPS = 30, TAU = Math.PI * 2;
+const SNOW_LOOP = 15;                     // snow repeats every 15 s; LOOP must be a multiple of it
+// 12 s sequence, hold, dissolve, loop. Holds longer by default inside Wallpaper Engine.
+let LOOP = window.wallpaperRegisterAudioListener ? 60 : 15, FADE = LOOP - .6;
+let showCode = true, fpsCap = FPS;
+let view = "auto", forest = false, duet = false;   // view: auto | forest | code | duet
+let sync = !!window.wallpaperRegisterAudioListener;   // follow the PC clock so several monitors agree
+const WHORLS = 24, TOP = 3.95;
+const $ = id => document.getElementById(id);
+
+/* seeded RNG (mulberry32): identical scene on every run */
+let seed = 2412;
+const rnd = () => {
+  let a = seed = seed + 0x6D2B79F5 | 0;
+  a = Math.imul(a ^ a >>> 15, a | 1);
+  a ^= a + Math.imul(a ^ a >>> 7, a | 61);
+  return ((a ^ a >>> 14) >>> 0) / 4294967296;
+};
+const uni = (a, b) => a + (b - a) * rnd();
+const gauss = () => (rnd() + rnd() + rnd() + rnd() - 2) * 0.87 * 1.99;
+const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const popEase = p => { p = clamp(p) - 1; return 1 + 2.7 * p * p * p + 1.7 * p * p; };   // ease-out-back
+
+/* ───────────── materials ───────────── */
+const PALETTE = [
+  [70, 88, 118],    // 0 haze
+  [226, 236, 250],  // 1 falling snow
+  [38, 158, 74],    // 2 needles
+  [66, 190, 88],    // 3 needles, light
+  [24, 128, 76],    // 4 needles, blue-green
+  [244, 249, 255],  // 5 snow caps, white paper
+  [178, 112, 62],   // 6 bark
+  [255, 56, 56],    // 7 red
+  [255, 190, 52],   // 8 gold
+  [255, 234, 140],  // 9 warm light
+  [255, 255, 255],  // 10 white light
+  [40, 186, 84],    // 11 green paper
+  [74, 116, 142],   // 12 distant trees
+  [44, 128, 100],   // 13 middle-distance trees
+  [160, 186, 226],  // 14 snow in moonlight
+  [255, 241, 200],  // 15 moon
+  [206, 142, 84],   // 16 reindeer
+  [255, 204, 170],  // 17 skin
+];
+const HAZE = 0, FLAKE = 1, SNOW = 5, BARK = 6, RED = 7, GOLD = 8, WARM = 9, WHITE = 10, PAPER_G = 11,
+  FAR = 12, MIDWAY = 13, DRIFT = 14, MOON = 15, DEER = 16, SKIN = 17;
+const LEVELS = 12;
+
+/* ───────────── point cloud ───────────── */
+const raw = [];   // x, y, z, material, brightness, weight, birth, glyph, dissolve
+const add = (x, y, z, mat, bri, w, born, glyph = 0) => raw.push(x, y, z, mat, bri, w, born, glyph, rnd());
+const HASH = RAMP.indexOf("#");
+const tips = [];
+const growTime = y => 2 + 3.8 * clamp((y - .8) / (TOP - .8));     // from the bottom up
+
+/* outline radius of the tree at height y: where the drooping branch tips end */
+function girth(y) {
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 12; i++) {
+    const k = (lo + hi) / 2, reach = .16 + 1.3 * Math.pow(k, .9);
+    if (3.80 - 2.62 * k - .34 * reach > y) lo = k; else hi = k;
+  }
+  return Math.min(.16 + 1.3 * Math.pow(lo, .9), Math.max(.02, (3.92 - y) * .75));
+}
+
+(function buildTree() {
+  for (let i = 0; i < WHORLS; i++) {
+    const k = i / (WHORLS - 1), y0 = 3.80 - 2.62 * k;
+    // alternate reach slightly so the silhouette reads as tiers
+    const reach = (0.16 + 1.30 * Math.pow(k, 0.9)) * [0.96, 1, 1.04][i % 3];
+    const n = 6 + Math.floor(13 * k), off = i * 2.39996;
+    for (let j = 0; j < n; j++) {
+      const a = off + (j + uni(-.25, .25)) / n * TAU, L = reach * uni(.94, 1.04);
+      const ca = Math.cos(a), sa = Math.sin(a), wide = 0.05 + 0.10 * k;
+      const branch = (s, side, up) => {
+        const r = L * s;
+        return [ca * r - sa * side, y0 - 0.34 * L * Math.pow(s, 2.2) + up, sa * r + ca * side];
+      };
+      const m = 60 + Math.floor(110 * k), tone = uni(.82, 1.08);
+      for (let q = 0; q < m; q++) {
+        const s = Math.pow(rnd(), .7), up = gauss() * .03 - rnd() * .05;
+        const p = branch(s, gauss() * wide * (1.15 - s), up);
+        const mat = rnd() < .22 ? 3 : rnd() < .3 ? 4 : 2;
+        const bri = tone * (.26 + .74 * s * s) * (1 + up * 4) * uni(.85, 1.1);
+        add(...p, mat, bri, 1, growTime(p[1]) + s * .2 + rnd() * .15);
+      }
+      const end = branch(1, 0, 0);
+      tips.push({ x: end[0], y: end[1], z: end[2], a, i });
+      if (i < 15 && rnd() < .1) {
+        const c = 10 + Math.floor(20 * k), from = uni(.35, .6);
+        for (let q = 0; q < c; q++) {
+          const p = branch(uni(from, .98), gauss() * wide * .55, .045 + rnd() * .025);
+          add(...p, SNOW, uni(.82, 1), 1, growTime(p[1]) + .3 + rnd() * .2, HASH);
+        }
+      }
+    }
+  }
+  // tip leader
+  for (let q = 0; q < 50; q++) add(gauss() * .02, uni(3.7, 3.9), gauss() * .02, 3, .8, 1, growTime(3.8));
+
+  // a dense outer coat of needles, so the tree reads as one clean solid shape
+  for (let q = 0; q < 17000; q++) {
+    const v = Math.sqrt(rnd()), y = 3.86 - v * 2.98, a = rnd() * TAU;
+    const tuft = Math.sin(a * 11 + y * 5) * Math.sin(y * 15 - a * 3);
+    const rad = girth(y) * (.95 + .035 * tuft);
+    add(Math.cos(a) * rad, y, Math.sin(a) * rad, rnd() < .25 ? 3 : rnd() < .22 ? 4 : 2, (.74 + .15 * tuft) * uni(.8, 1.12), 2.4, growTime(y) + rnd() * .15);
+  }
+
+  // trunk with ridged bark
+  for (let q = 0; q < 2600; q++) {
+    const a = rnd() * TAU, y = rnd() * 1.35, r = .15 + .05 * Math.pow(1 - y / 1.35, 3);
+    const ridge = Math.sin(a * 9 + 2.2 * Math.sin(y * 9 + a * 2));
+    add(Math.cos(a) * r, y, Math.sin(a) * r, BARK, .74 + .34 * ridge, 5, 1 + .9 * y / 1.35);
+  }
+  // thin gold garland, draped just outside the needles
+  for (let q = 0; q < 2600; q++) {
+    const u = Math.sqrt(q / 2600), a = u * 5 * TAU, y = 3.45 - 2.4 * u - .05 * Math.abs(Math.sin(a * 2.5));
+    const rad = girth(y) * 1.05 + .02;
+    add(Math.cos(a) * rad, y, Math.sin(a) * rad, GOLD, .8 + .15 * Math.sin(a * 14), 3, 7 + 1.8 * u, q % 9 < 5 ? 5 : 6);
+  }
+  // snowy ground: faint, but it makes the rotation easy to read
+  for (let q = 0; q < 1100; q++) {
+    const r = 1.85 * Math.sqrt(rnd()), a = rnd() * TAU;
+    add(Math.cos(a) * r, 0, Math.sin(a) * r, FLAKE, .34 * (1.15 - r / 1.85), .35, 1 + r * .5);
+  }
+})();
+const STRIDE = 9, cloud = new Float32Array(raw), POINTS = cloud.length / STRIDE;
+
+function shuffled(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+/* unit sphere, reused by every ornament; shading is fixed relative to the viewer */
+const BALL = Array.from({ length: 150 }, (_, q) => {
+  const i = q + .5, ph = Math.acos(1 - 2 * i / 150), a = TAU * i * .618034;
+  const x = Math.cos(a) * Math.sin(ph), y = Math.cos(ph), z = Math.sin(a) * Math.sin(ph);
+  const l = Math.max(0, -.5 * x + .6 * y - .62 * z);
+  return [x, y, z, .42 + .5 * l + .4 * Math.pow(l, 10)];
+});
+/* ornaments: keep them apart from one another */
+const ornaments = [];
+for (const p of shuffled(tips)) {
+  if (ornaments.length >= 40) break;
+  if (p.i < 3 || p.i > 19 || ornaments.some(o => Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) < .36)) continue;
+  ornaments.push({ x: p.x * 1.03, y: p.y - .06, z: p.z * 1.03, r: .07 + .035 * p.i / 23, mat: [RED, GOLD, RED, SNOW][ornaments.length % 4] });
+}
+ornaments.sort((a, b) => b.y - a.y).forEach((o, i) => { o.born = 7 + 1.6 * i / ornaments.length; o.h = rnd(); });
+
+/* fairy lights, switched on from the top down */
+const lights = shuffled(tips).slice(0, 170).sort((a, b) => b.y - a.y).map((p, i) => ({
+  x: p.x * 1.02, y: p.y + .02, z: p.z * 1.02, born: 9 + 1.5 * i / 170,
+  mat: rnd() < .17 ? WHITE : WARM, phase: rnd() * TAU, w: uni(2.6, 5.5), h: rnd(),
+}));
+
+/* presents: local points with normals so faces shade as they turn */
+const WRAPS = [[RED, GOLD], [SNOW, RED], [PAPER_G, RED]];
+const presents = Array.from({ length: 6 }, (_, j) => {
+  const a = j / 6 * TAU + uni(-.12, .12) + .35, r = uni(1.0, 1.2), s = uni(.38, .5), h = s * uni(.72, 1.05);
+  const [paper, ribbon] = WRAPS[j % 3], pts = [], N = 24, turn = rnd() * TAU;
+  const ct = Math.cos(turn), st = Math.sin(turn);
+  const put = (x, y, z, nx, ny, nz, mat, b) =>
+    pts.push([x * ct - z * st, y, x * st + z * ct, nx * ct - nz * st, ny, nx * st + nz * ct, mat, b, rnd()]);
+  for (let u = 0; u < N; u++) for (let v = 0; v < N; v++) {
+    const p = (u + rnd()) / N - .5, q = (v + rnd()) / N - .5, band = Math.abs(p) < .1, H = s / 2;
+    const edge = Math.max(Math.abs(p), Math.abs(q)) > .455 ? .72 : 1;
+    const side = band ? ribbon : paper, sb = (band ? 1.1 : .9) * edge;
+    put(p * s, h, q * s, 0, 1, 0, band || Math.abs(q) < .1 ? ribbon : paper, edge);
+    put(p * s, (q + .5) * h,  H, 0, 0,  1, side, sb);
+    put(p * s, (q + .5) * h, -H, 0, 0, -1, side, sb);
+    put( H, (q + .5) * h, p * s,  1, 0, 0, side, sb);
+    put(-H, (q + .5) * h, p * s, -1, 0, 0, side, sb);
+  }
+  for (let q = 0; q < 260; q++) {          // bow: two loops, seen from any side
+    const w = rnd() * TAU, d = q % 2 ? 1 : -1, l = (1 - Math.cos(w)) * .5 * s * .42;
+    put(d * l, h + .02 + Math.max(0, .07 + Math.sin(w) * .075), d * l * .6 + gauss() * .025, 0, 1, 0, ribbon, uni(.85, 1.15));
+  }
+  return { x: Math.cos(a) * r, z: Math.sin(a) * r, born: 11 + .12 * j, pts };
+});
+
+/* snow: whole number of wraps and sways per loop, so the loop is seamless */
+const flakes = Array.from({ length: 1150 }, () => ({
+  x: rnd(), y: rnd(), wraps: 1 + Math.floor(rnd() * 3), sway: uni(.008, .03), cyc: 2 + Math.floor(rnd() * 3),
+  ph: rnd() * TAU, z: uni(-2.2, 2.2),
+}));
+
+/* ───────────── character grid ───────────── */
+const canvas = $("scene"), ctx = canvas.getContext("2d");
+const atlas = document.createElement("canvas"), bloom = document.createElement("canvas");
+const glow = document.createElement("canvas"), glows = [];
+glow.width = glow.height = 64;
+{
+  const g = glow.getContext("2d"), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, "rgba(255,226,160,.9)"); grad.addColorStop(.35, "rgba(255,190,95,.27)"); grad.addColorStop(1, "rgba(255,165,60,0)");
+  g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+}
+/* four-pointed sparkle, in white and in gold */
+const FLARES = ["255,255,255", "255,214,120"].map(rgb => {
+  const c = document.createElement("canvas"), g = c.getContext("2d");
+  c.width = c.height = 96; g.translate(48, 48);
+  for (const [w, h] of [[48, 2.6], [2.6, 48], [11, 11]]) {
+    g.save(); g.scale(w, h);
+    const grad = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    grad.addColorStop(0, `rgba(${rgb},1)`); grad.addColorStop(.4, `rgba(${rgb},.35)`); grad.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = grad; g.fillRect(-1, -1, 2, 2); g.restore();
+  }
+  return c;
+});
+const flares = [];                         // x, y, size, alpha, tint
+const flare = (x, y, size, alpha, tint = 0) => { if (alpha > .03) flares.push(x, y, size, alpha, tint); };
+/* a brief glint, n times per 15 s, dark in between */
+const pulse = (t, n, ph) => Math.pow(Math.max(0, Math.sin(TAU * n * t / SNOW_LOOP + ph)), 14);
+let sparkle = 1;                           // overall amount, set from Wallpaper Engine
+const bctx = bloom.getContext("2d");
+let reel = false, flakeCount = 230;
+let stageW, stageH, codeOn = true, panelCols = 0, panelRows = 0;
+let cols, rows, cw, ch, scale, densityK, Z, M, B, A, G;
+
+function layout() {
+  const vw = innerWidth, vh = innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 3);
+  // reel mode (V): a centred 9:16 frame. Otherwise fill the window:
+  // landscape puts the code beside the scene, portrait puts it underneath.
+  const fullW = reel ? Math.floor(Math.min(vw, vh * 9 / 16)) : vw, H = reel ? Math.min(vh, Math.round(fullW * 16 / 9)) : vh;
+  // ultrawide windows get the forest scene instead of the code panel
+  duet = !reel && fullW < H && (view === "duet" || view === "auto" && !!window.wallpaperRegisterAudioListener);           // portrait partner of the forest: code in its sky
+  forest = duet || !reel && (view === "forest" || view === "auto" && fullW / H > 2);
+  const wide = !forest && fullW / H > 1.05, code = showCode && (!forest || duet);
+  const panelW = wide ? Math.round(clamp(fullW * .36, 300, 640)) : fullW;
+  const W = wide && code ? fullW - panelW : fullW, sceneH = wide || !code || duet ? H : Math.round(H * .605);
+  codeOn = code; stageW = fullW * dpr; stageH = H * dpr;
+  const st = $("stage").style;
+  st.width = fullW + "px"; st.height = H + "px";
+  st.left = Math.floor((vw - fullW) / 2) + "px"; st.top = Math.floor((vh - H) / 2) + "px";
+  $("stage").classList.toggle("wide", wide); $("stage").classList.toggle("duet", duet);
+
+  const font = Math.max(8, duet ? sceneH * .75 * matchScale / 90 : Math.min(W / 80, sceneH / 90)), fam = getComputedStyle(document.body).fontFamily;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(sceneH * dpr);
+  canvas.style.width = W + "px"; canvas.style.height = sceneH + "px";
+  ctx.font = `600 ${font * dpr}px ${fam}`;
+  cw = Math.max(2, Math.round(ctx.measureText("W").width)); ch = Math.max(3, Math.round(font * dpr));
+  cols = Math.ceil(canvas.width / cw); rows = Math.ceil(canvas.height / ch);
+  scale = Math.min(canvas.height * .79 / 4.3, canvas.width * .95 / 3.75);
+  densityK = .11 * (cw * ch) / (scale * scale) / .0038;
+
+  const n = cols * rows;
+  Z = new Float32Array(n); M = new Uint8Array(n); B = new Float32Array(n); A = new Float32Array(n); G = new Uint8Array(n);
+
+  // glyph atlas: column = character, row = material × brightness level
+  atlas.width = cw * RAMP.length; atlas.height = ch * PALETTE.length * LEVELS;
+  const a = atlas.getContext("2d");
+  a.font = ctx.font; a.textAlign = "center"; a.textBaseline = "middle";
+  PALETTE.forEach((c, m) => {
+    for (let l = 0; l < LEVELS; l++) {
+      const v = .2 + .8 * l / (LEVELS - 1), hot = Math.max(0, v - .86) * 1.6;
+      a.fillStyle = `rgb(${c.map(k => Math.round(k * v + (255 - k * v) * hot)).join()})`;
+      for (let g = 1; g < RAMP.length; g++) {
+        const x = g * cw, y = (m * LEVELS + l) * ch;
+        a.save(); a.beginPath(); a.rect(x, y, cw, ch); a.clip();
+        a.fillText(RAMP[g], x + cw / 2, y + ch * .54); a.restore();
+      }
+    }
+  });
+  haze = !forest;
+  alignWorld();
+  if (forest) buildForest(); else placeSparkles();
+  bloom.width = Math.ceil(canvas.width / (5 * dpr)); bloom.height = Math.ceil(canvas.height / (5 * dpr));
+
+  const hud = $("hud").style;
+  const hudSize = clamp(W / 44, 9, 14), codeSize = Math.min(panelW / 39, duet ? 23 : 17);
+  hud.display = duet ? "none" : "";
+  hud.fontSize = hudSize + "px"; hud.top = sceneH - hudSize * 2 + "px";
+  const panel = $("panel").style;
+  panel.display = code ? "" : "none";
+  panel.width = panelW + "px"; panel.height = (wide ? H : duet ? Math.round(H * .53) : H - sceneH) + "px"; panel.fontSize = codeSize + "px";
+  flakeCount = Math.round(230 * clamp(cols * rows / 10000, 1, 3) * (stageW * stageH) / (canvas.width * canvas.height));
+  if (code) layoutCode(codeSize, dpr, fam);
+}
+
+/* one z-buffered splat: the nearest point owns the cell, every point adds density */
+function plot(c, r, z, mat, bri, w, glyph) {
+  if (c < 0 || r < 0 || c >= cols || r >= rows) return;
+  const i = r * cols + c;
+  A[i] += w;
+  if (z < Z[i]) { Z[i] = z; M[i] = mat; B[i] = bri; G[i] = glyph; }
+}
+
+/* camera: slow spin about y, slight downward pitch, mild perspective */
+const PITCH = .17, CP = Math.cos(PITCH), SP = Math.sin(PITCH), CAM = 9.5, MID = 1.93;
+let cosR, sinR, vx, vy, vz, vd;            // outputs of project()
+function project(x, y, z) {
+  const X = x * cosR + z * sinR, Zr = z * cosR - x * sinR, Y = y - MID;
+  vz = Zr * CP - Y * SP;
+  const p = scale * CAM / (CAM + vz);
+  vx = (canvas.width / 2 + X * p) / cw;
+  vy = (canvas.height * .49 - (Y * CP + Zr * SP) * p) / ch;
+  vd = clamp(.66 - .36 * Zr / 1.2, .24, 1.04);   // back side is dimmer
+}
+
+/* turn the cell buffers into glyphs; returns how many cells hold a character */
+function paintCells(out, overBackdrop) {
+  let chars = 0;
+  for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
+    let m, l, g;
+    if (Z[i] < 1e8) {
+      const b = B[i], solid = 1 - Math.exp(-A[i] * densityK);
+      m = M[i];
+      l = clamp(Math.round(b * (LEVELS - 1)), 0, LEVELS - 1);
+      g = G[i] || 1 + Math.round(clamp(Math.pow(b, .75) * (.12 + .88 * solid) * 1.08) * (RAMP.length - 2));
+      if (overBackdrop && covered[i]) out.clearRect(c * cw, r * ch, cw, ch); else chars++;
+    } else {                                 // terminal haze: dots and dashes
+      if (!haze) continue;
+      if (r % 4 !== 2) { if (c % 12 !== 6) continue; g = 1; }
+      else if (c % 2) continue;
+      else g = c % 12 === 6 ? 6 : c % 4 ? 1 : 4;
+      m = HAZE; l = g === 6 ? 3 : 1;
+    }
+    out.drawImage(atlas, g * cw, (m * LEVELS + l) * ch, cw, ch, c * cw, r * ch, cw, ch);
+  }
+  return chars;
+}
+
+/* ───────────── lining up two monitors ─────────────
+   The portrait screen shows the same world as a 3440×1440 screen to its left, continued past its right edge.
+   U = height of that neighbour in our pixels, T = where its top edge falls on this screen, SPAN = its width.
+   World coordinates: x 0..1 across the ultrawide and beyond 1 on this screen; y 0..1 down the ultrawide. */
+let matchScale = 1, matchShift = 0;        // set from Wallpaper Engine
+let U = 1, T = 0, SPAN = 1;
+function alignWorld() {
+  const W = canvas.width, H = canvas.height;
+  U = duet ? H * .75 * matchScale : H;
+  T = duet ? (H - U) / 2 + matchShift * H / 1920 : 0;
+  SPAN = duet ? U * 3440 / 1440 : W;
+}
+const down = f => T + f * U;
+const toPx = xw => (duet ? xw - 1 : xw) * SPAN, toWorld = x => x / SPAN + (duet ? 1 : 0);
+/* Santa's route in world coordinates: past the moon, over the gap, then a dive through the code */
+const flight = k => {
+  const s = clamp((k - 1.02) / .3);
+  return .34 - .20 * k + .035 * Math.sin(k * 7 + 1.2) + .2 * s * s * (3 - 2 * s);
+};
+
+/* ───────────── forest scene (ultrawide) ───────────── */
+/* Hills, trees, stars and moon never move, so they are drawn once per layout. */
+const backdrop = document.createElement("canvas");
+let haze = true, covered, backdropChars = 0, farLights = [];
+const moon = () => ({ x: canvas.width * .785, y: canvas.height * .2, r: canvas.height * .098 });
+
+function buildForest() {
+  const W = canvas.width, H = canvas.height, keep = seed;
+  seed = 77; farLights = [];
+  Z.fill(1e9); A.fill(0); G.fill(0);
+  const put = (x, y, z, m, b, w, g = 0) => plot(Math.floor(x / cw), Math.floor(y / ch), z, m, b, w, g);
+
+  for (let n = 0; n < cols * rows / 110; n++)
+    put(rnd() * W, Math.pow(rnd(), 1.3) * down(.68), 90, rnd() < .2 ? WARM : FLAKE, uni(.12, duet ? .3 : .5), 0, rnd() < .12 ? 6 : 1);
+
+  // waxing crescent: a disc minus a second disc shifted to the left
+  const mo = moon();
+  if (!duet) for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = ((c + .5) * cw - mo.x) / mo.r, y = ((r + .5) * ch - mo.y) / mo.r, d = Math.hypot(x, y);
+    if (d > 1) continue;
+    const cut = Math.hypot(x + .5, y + .16) - .98;
+    if (cut > 0) put((c + .5) * cw, (r + .5) * ch, 80, MOON, clamp(.8 + cut * .5 + .1 * Math.sin(x * 9 + y * 13)), 9);
+    else put((c + .5) * cw, (r + .5) * ch, 80, HAZE, .2, 0, 1);      // earthshine
+  }
+
+  const hills = [
+    { z: 60, y: x => .685 + .022 * Math.sin(x * 9 + 1) + .012 * Math.sin(x * 21), crest: .42, body: .16 },
+    { z: 50, y: x => .755 + .02 * Math.sin(x * 7 + 4) + .008 * Math.sin(x * 17), crest: .6, body: .2 },
+    { z: 40, y: x => .815 - .03 * Math.pow(Math.min(1, Math.abs(x - .5) * 2), 2) + .008 * Math.sin(x * 13), crest: .78, body: .25 },
+  ];
+  for (const h of hills) for (let c = 0; c < cols; c++) {
+    const top = Math.floor(down(h.y(toWorld((c + .5) * cw))) / ch);
+    for (let r = top; r < rows; r++) {
+      const d = (r - top) * ch / U, drift = .5 + .5 * Math.sin(c * .07 + r * .55 + Math.sin(c * .023) * 3);
+      const b = r === top ? h.crest : h.body + (h.crest - h.body) * .5 * Math.exp(-d * 28) + .1 * drift * drift;
+      put((c + .5) * cw, (r + .5) * ch, h.z, DRIFT, b * uni(.85, 1.1), 9, r === top ? 0 : b < .34 ? (rnd() < .6 ? 1 : 2) : 0);
+    }
+  }
+
+  const fir = (x, hill, tall, mat, bright, lit) => {
+    const h = tall * U, X = toPx(x), base = down(hill.y(x)) + h * .05, tiers = 6 + Math.round(tall * 8), z = hill.z - 1 - rnd() * .5;
+    const n = Math.ceil(h * h * .3 / (cw * ch) * 7);
+    for (let q = 0; q < h * h * .02 / (cw * ch) * 6; q++) put(X + uni(-.025, .025) * h, base - rnd() * h * .12, z + .1, BARK, bright * .6, 2);
+    for (let q = 0; q < n; q++) {
+      const k = Math.sqrt(rnd()), f = k * tiers % 1, half = h * .31 * k * (.62 + .38 * f) + h * .008, e = uni(-1, 1);
+      const y = base - h * (1.06 - k * .98) + Math.abs(e) * h * .025;
+      const snow = f < .3 && k > .05 && Math.sin(e * 7 + Math.floor(k * tiers) * 2.4 + x * 50) > -.1;
+      put(X + e * half, y, z - (snow ? .3 : 0) - f * .2, snow ? DRIFT : mat, bright * (snow ? 1.25 : .5 + .5 * f) * (.88 + .22 * e), 1.6, snow && tall > .2 ? HASH : 0);
+    }
+    for (let q = 0; q < lit; q++) {
+      const k = uni(.2, .97), e = uni(-.85, .85);
+      farLights.push({ x: X + e * h * .27 * k, y: base - h * (1.06 - k * .98), b: bright, w: uni(1.5, 4), ph: rnd() * TAU, m: [WARM, WARM, WARM, RED, WHITE][q % 5] });
+    }
+  };
+  // the portrait screen carries on with the next trees to the right, starting with the one the bezel cuts in half
+  for (let i = duet ? 34 : 0; i < (duet ? 46 : 34); i++) fir((i + uni(.1, .9)) / 34, hills[0], uni(.10, .19), FAR, uni(.32, .42), 0);
+  for (let i = duet ? 18 : 0; i < (duet ? 24 : 18); i++) {
+    const x = (i + uni(.15, .85)) / 18;
+    if (Math.abs(x - .5) > .11) fir(x, hills[1], duet ? uni(.16, .23) : uni(.21, .32), MIDWAY, uni(.5, .62), i % 3 ? 0 : 7);
+  }
+  const front = duet ? [[.965, .52], [1.075, .3], [1.15, .21], [1.225, .26], [1.305, .4]]
+    : [[.035, .5], [.135, .4], [.245, .46], [.325, .3], [.685, .31], [.765, .42], [.87, .36], [.965, .52]];
+  for (const [x, tall] of front) fir(x, hills[2], tall, 2, .7, tall > .35 || duet ? 14 : 0);
+
+  placeSparkles();
+  covered = Uint8Array.from(Z, z => z < 1e8 ? 1 : 0);
+  backdrop.width = W; backdrop.height = H;
+  backdropChars = paintCells(backdrop.getContext("2d"), false);
+  seed = keep;
+}
+
+/* fill every cell whose centre lies within th of the segment (all in pixels) */
+function stroke(x1, y1, x2, y2, th, z, mat, b, glyph = 0) {
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1e-6;
+  const t = Math.max(th, .52 * (Math.abs(dx) * ch + Math.abs(dy) * cw) / len);   // never thinner than one cell
+  const c0 = Math.floor((Math.min(x1, x2) - t) / cw), c1 = Math.ceil((Math.max(x1, x2) + t) / cw);
+  const r0 = Math.floor((Math.min(y1, y2) - t) / ch), r1 = Math.ceil((Math.max(y1, y2) + t) / ch);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const x = (c + .5) * cw - x1, y = (r + .5) * ch - y1, k = clamp((x * dx + y * dy) / (len * len));
+    const ey = y - k * dy;
+    if (Math.hypot(x - k * dx, ey) <= t) plot(c, r, z, mat, b * (1 - .28 * ey / t), 9, glyph);
+  }
+}
+
+const SPARKS = Array.from({ length: 150 }, () => [rnd(), rnd(), rnd() * TAU]);
+
+/* Santa: when a pass is under way, returns its progress 0..1 */
+function santaPass(t) {
+  if (LOOP < 30) return (t - 2) / 12.3;
+  const start = 12 + 30 * Math.floor((t - 12) / 30);
+  return start < 12 || start + 13 > FADE ? -1 : (t - start) / 13;
+}
+
+function drawSky(t) {
+  for (const l of farLights) {
+    const tw = .6 + .4 * Math.sin(l.w * t + l.ph);
+    plot(Math.floor(l.x / cw), Math.floor(l.y / ch), 30, l.m, (.35 + .65 * tw) * (.55 + .45 * l.b), 0, tw > .7 ? 12 : 7);
+    if (tw > .55 && l.m !== RED && Z[Math.floor(l.y / ch) * cols + Math.floor(l.x / cw)] === 30) glows.push(l.x, l.y, (tw - .4) * .6 * l.b, ch * 4.2);
+    if (tw > .93) flare(l.x, l.y, ch * 2.6, (tw - .93) * 12 * l.b, l.m === WHITE ? 0 : 1);
+  }
+  if (duet) return;                        // the moon belongs to the ultrawide; Santa crosses the code instead
+  const mo = moon();
+  glows.push(mo.x + mo.r * .5, mo.y + mo.r * .1, .4, mo.r * 4.6);
+
+  const p = santaPass(t), W = canvas.width, u = U * .076;
+  if (p > 0 && p < 1) drawSanta(t, leadX(p, W, u), W, u, x => down(flight(x / W)), 0);
+}
+
+const TEAM = 8.4;                          // sleigh and reindeer, in units of u
+const leadX = (p, W, u) => -u + p * (W + (TEAM + 10) * u);
+
+function drawSanta(t, lead, W, u, path, shift) {
+  const Zs = 8;
+  const route = x => path(x) + u * .12 * Math.sin((x + shift) / u * .55 - t * 2.6);
+  const seg = (ox, a, b, c, d, th, mat, bri, z = 0, g = 0) => {
+    const x1 = ox + a * u, x2 = ox + c * u;
+    stroke(x1, route(x1) - b * u, x2, route(x2) - d * u, th * u, Zs + z, mat, bri, g);
+  };
+
+  for (let n = 0; n < 4; n++) {                         // four reindeer
+    const ox = lead - n * 1.5 * u, gait = t * 7.5 - n * 1.1;
+    for (const [hx, off, z, b] of [[-.36, 0, .2, .5], [.3, 2.2, .2, .5], [-.3, .7, 0, .82], [.36, 2.9, 0, .82]]) {
+      const a = Math.sin(gait + off) * .75, k = a - (hx < 0 ? -.35 : .35) - .3 * Math.cos(gait + off);
+      const kx = hx + .3 * Math.sin(a), ky = -.1 - .3 * Math.cos(a);
+      seg(ox, hx, -.08, kx, ky, .055, DEER, b, z); seg(ox, kx, ky, kx + .3 * Math.sin(k), ky - .3 * Math.cos(k), .035, DEER, b * .85, z);
+    }
+    seg(ox, -.34, .02, .34, .06, .18, DEER, .8);
+    seg(ox, .34, .1, .56, .46, .1, DEER, .86);
+    seg(ox, .56, .5, .78, .42, .085, DEER, .95);
+    seg(ox, -.52, .16, -.56, .2, .06, SNOW, .9);
+    seg(ox, .52, .6, .4, .92, .02, WARM, .72, -.1); seg(ox, .46, .76, .68, .96, .02, WARM, .72, -.1);
+    seg(ox, .28, .24, .44, .04, .05, RED, .95, -.1);
+    if (!n) {                                           // Rudolph
+      seg(ox, .9, .42, .9, .42, .07, RED, 1, -.2, 13);
+      const x = ox + .9 * u; glows.push(x, route(x) - .42 * u, .9, u * 2.2);
+    }
+  }
+  const s = lead - 6.55 * u;                            // sleigh
+  seg(s, .6, .16, 6.8, .14, .01, GOLD, .6, .3, 4);
+  seg(s, -.85, .06, .5, .02, .24, RED, .82);
+  seg(s, -.95, .1, -1.1, .62, .1, RED, .9); seg(s, .5, .1, .78, .42, .09, RED, .9);
+  seg(s, -1.05, .32, .62, .26, .03, GOLD, .95, -.1);
+  seg(s, -1.05, -.46, .75, -.46, .03, GOLD, .9); seg(s, .75, -.46, 1.05, -.18, .03, GOLD, .9);
+  seg(s, -.65, -.2, -.65, -.42, .03, GOLD, .7); seg(s, .3, -.2, .3, -.42, .03, GOLD, .7);
+  seg(s, -.62, .55, -.5, .72, .32, BARK, .85, .1); seg(s, -.52, 1.08, -.5, 1.12, .1, GOLD, .9);
+  seg(s, -.85, .95, -.85, .95, .11, PAPER_G, .95); seg(s, -.25, .98, -.25, .98, .1, RED, .95, .05);
+  seg(s, .1, .45, .1, .62, .25, RED, .95, -.1); seg(s, .15, .62, .52, .5, .08, RED, 1, -.2);
+  seg(s, .58, .5, .58, .5, .07, SNOW, 1, -.2);
+  seg(s, .26, .86, .28, .8, .13, SNOW, 1, -.2); seg(s, .24, 1.02, .28, 1.02, .1, SKIN, .95, -.25);
+  seg(s, .02, 1.16, .34, 1.16, .05, SNOW, 1, -.3); seg(s, .16, 1.28, -.02, 1.46, .1, RED, 1, -.25);
+  seg(s, -.16, 1.44, -.16, 1.44, .07, SNOW, 1, -.3);
+
+  for (const [a, b, ph] of SPARKS) {                    // stardust behind the sleigh
+    const back = a * a * 7, x = s - (1.1 + back) * u, y = route(x) + ((b - .5) * (.5 + back * .22) + .2 + back * .1) * u;
+    const br = (1 - a) * (.55 + .45 * Math.sin(t * 9 + ph));
+    if (br > .06) plot(Math.floor(x / cw), Math.floor(y / ch), Zs + .5, b < .3 ? WHITE : GOLD, .3 + br * .7, 0, br > .55 ? 8 : br > .25 ? 6 : 1);
+    if (br > .3) flare(x, y, u * .5, br * .9, b < .3 ? 0 : 1);
+  }
+}
+
+/* Snow falls through the whole stage; each canvas draws the part it covers. */
+let snowSpeed = 1, snowT = 0;               // snow runs on its own clock, so its speed never disturbs the loop
+function drawSnow(left, top, dim) {
+  const t = snowT;
+  const tall = stageH > stageW;
+  for (let n = 0; n < flakeCount; n++) {
+    const f = flakes[n], wraps = tall ? f.wraps + 1 >> 1 : f.wraps;
+    const x = f.x + f.sway * Math.sin(TAU * f.cyc * t / SNOW_LOOP + f.ph), y = (f.y + wraps * t / SNOW_LOOP) % 1;
+    const near = (2.2 - f.z) / 4.4;
+    plot(Math.floor(((x + 1) % 1 * stageW - left) / cw), Math.floor((y * stageH - top) / ch), f.z, FLAKE, (.42 + .55 * near) * dim, 0, near > .45 ? 6 : 1);
+  }
+}
+
+/* warm glow around lights, the moon and Rudolph's nose */
+function paintGlows(out) {
+  out.globalCompositeOperation = "lighter";
+  for (let i = 0; i < glows.length; i += 4) {
+    const g = glows[i + 3];
+    out.globalAlpha = clamp(glows[i + 2]);
+    out.drawImage(glow, glows[i] - g / 2, glows[i + 1] - g / 2, g, g);
+  }
+  for (let i = 0; i < flares.length; i += 5) {
+    const g = flares[i + 2] * (.6 + .4 * flares[i + 3]);
+    out.globalAlpha = clamp(flares[i + 3]);
+    out.drawImage(FLARES[flares[i + 4]], flares[i] - g / 2, flares[i + 1] - g / 2, g, g);
+  }
+  out.globalCompositeOperation = "source-over"; out.globalAlpha = 1;
+}
+
+/* glints on the main tree: snow and garland points that catch the light, ornaments, the top, and rising stardust */
+const GLINTS = [];
+for (let i = 0; i < 420; i++) {
+  let n; do n = Math.floor(rnd() * POINTS); while (cloud[n * STRIDE + 3] !== SNOW && cloud[n * STRIDE + 3] !== GOLD);
+  GLINTS.push({ i: n * STRIDE, n: 2 + Math.floor(rnd() * 4), ph: rnd() * TAU, s: uni(.16, .42) });
+}
+const DUST = Array.from({ length: 260 }, () => ({ a: rnd() * TAU, u: rnd(), lift: 1 + Math.floor(rnd() * 2), out: uni(.04, .5), ph: rnd() * TAU, n: 3 + Math.floor(rnd() * 5) }));
+
+/* five-pointed star; it always faces the viewer */
+const STAR_BORN = 10.6, STAR_Y = 4.07;
+const STAR = Array.from({ length: 10 }, (_, k) => { const l = k % 2 ? .45 : 1, a = k * Math.PI / 5; return [Math.sin(a) * l, -Math.cos(a) * l]; });
+const inStar = (x, y) => {
+  let hit = false;
+  for (let i = 0, j = 9; i < 10; j = i++) {
+    const [ax, ay] = STAR[i], [bx, by] = STAR[j];
+    if (ay > y !== by > y && x < (bx - ax) * (y - ay) / (by - ay) + ax) hit = !hit;
+  }
+  return hit;
+};
+function drawStar(t, gone) {
+  if (t <= STAR_BORN || gone > .5) return;
+  project(0, STAR_Y, 0);
+  const R = .4 * scale * popEase((t - STAR_BORN) / .45), x0 = vx * cw, y0 = vy * ch, z = vz - .2;
+  for (let r = Math.floor((y0 - R) / ch); r <= (y0 + R) / ch; r++) for (let c = Math.floor((x0 - R) / cw); c <= (x0 + R) / cw; c++) {
+    const x = (c + .5) * cw - x0, y = (r + .5) * ch - y0, d = Math.hypot(x, y) / R;
+    if (inStar(x / R, y / R)) plot(c, r, z, d < .3 ? WARM : GOLD, 1.02 - .4 * d + .06 * Math.sin(t * 4), 9);
+  }
+}
+
+function sparkleTree(t, gone) {
+  const open = 1 - gone, seen = () => {
+    const c = vx | 0, r = vy | 0;
+    return c >= 0 && r >= 0 && c < cols && r < rows && vz < Z[r * cols + c] + .12;
+  };
+  for (let k = 0; k < Math.min(GLINTS.length, 110 * sparkle); k++) {
+    const g = GLINTS[k], i = g.i, on = pulse(t, g.n, g.ph);
+    if (on < .04 || t < cloud[i + 6] + .4) continue;
+    project(cloud[i], cloud[i + 1], cloud[i + 2]);
+    if (seen()) flare(vx * cw, vy * ch, g.s * scale, on * open * .95, cloud[i + 3] === GOLD ? 1 : 0);
+  }
+  ornaments.forEach((o, k) => {
+    if (t < o.born + .3) return;
+    project(o.x, o.y, o.z); vz -= o.r + .06;
+    const on = Math.max(pulse(t, 2 + k % 4, k * 2.4), 1 - (t - o.born - .3) / .5);
+    if (vd > .5 && seen()) flare(vx * cw - o.r * .4 * scale, vy * ch - o.r * .45 * scale, scale * .5, on * open, o.mat === GOLD ? 1 : 0);
+  });
+  if (t > STAR_BORN) {                       // a soft gleam on the star
+    project(0, STAR_Y, 0);
+    const b = clamp((t - STAR_BORN) / .5) * open;
+    flare(vx * cw, vy * ch, scale * (1.25 + .25 * Math.sin(t * 2.1)), b * (.26 + .14 * Math.sin(t * 3.3)), 1);
+    glows.push(vx * cw, vy * ch, b * .5, scale * 1.7);
+  }
+  const lit = clamp((t - 8) / 3) * open;
+  if (lit) for (let k = 0; k < Math.min(DUST.length, 150 * sparkle); k++) {
+    const d = DUST[k], u = (d.u + d.lift * t / SNOW_LOOP) % 1, a = d.a + u * 5, rad = 1.5 * (1 - u) + .12 + d.out;
+    project(Math.cos(a) * rad, .25 + u * 3.9, Math.sin(a) * rad);
+    const b = lit * Math.sin(u * Math.PI) * (.35 + .65 * Math.pow(.5 + .5 * Math.sin(TAU * d.n * t / SNOW_LOOP * 2 + d.ph), 3));
+    if (!seen() || b < .08) continue;
+    plot(vx | 0, vy | 0, vz, k % 4 ? GOLD : WHITE, .35 + .65 * b, 0, b > .6 ? 7 : b > .3 ? 6 : 1);
+    flare(vx * cw, vy * ch, scale * .24, b * .7, k % 4 ? 1 : 0);
+  }
+}
+
+/* stars and snow glitter: fixed places on the screen, hidden by anything in front */
+let stars = [], glitter = [];
+function placeSparkles() {
+  const keep = seed; seed = 911; stars = []; glitter = [];
+  const area = cols * rows, sky = forest ? .62 : .9;
+  for (let k = 0; k < area / 38; k++) {
+    const c = Math.floor(rnd() * cols), r = Math.floor(rnd() * rows * (duet ? .5 : sky)), i = r * cols + c;
+    if (!forest || Z[i] > 85) stars.push({ i, x: (c + .5) * cw, y: (r + .5) * ch, n: 1 + Math.floor(rnd() * 4), ph: rnd() * TAU, s: ch * uni(1.6, rnd() < .2 ? 7.5 : 3.8), g: rnd() < .35 ? 1 : 0 });
+  }
+  if (forest) for (let k = 0; k < area / 4.5; k++) {
+    const i = Math.floor(rnd() * area);
+    if (Z[i] < 70 && M[i] === DRIFT) glitter.push({ i, x: (i % cols + .5) * cw, y: (Math.floor(i / cols) + .5) * ch, n: 1 + Math.floor(rnd() * 4), ph: rnd() * TAU, s: ch * uni(1.5, rnd() < .15 ? 5.5 : 3.4), g: rnd() < .25 ? 1 : 0 });
+  }
+  seed = keep;
+}
+function sparkleSky(t) {
+  const quiet = duet ? .75 : 1;               // softer behind the code
+  for (const [list, share, tone] of [[stars, .58, quiet], [glitter, .58, 1]])
+    for (let k = 0; k < Math.min(list.length, list.length * share * sparkle); k++) {
+      const p = list[k], on = pulse(t, p.n, p.ph);
+      if (on > .04 && Z[p.i] > 1e8) flare(p.x, p.y, p.s, on * tone, p.g);
+    }
+  if (!forest || duet) return;
+  const k = (t + 8.5) % SNOW_LOOP / .95;     // a shooting star every 15 s
+  if (k < 1) {
+    const W = canvas.width, H = canvas.height, x0 = W * .42 - k * W * .2, y0 = H * (.05 + .2 * k), fade = Math.sin(k * Math.PI);
+    for (let q = 0; q < 46; q++) {
+      const x = x0 + q * W * .0022, y = y0 - q * H * .0022 * 1.0, b = fade * (1 - q / 46);
+      const c = Math.floor(x / cw), r = Math.floor(y / ch);
+      if (r >= 0 && Z[r * cols + c] > 1e8) plot(c, r, 70, q < 6 ? WHITE : MOON, b, 0, b > .6 ? 7 : b > .3 ? 5 : 4);
+    }
+    flare(x0, y0, H * .07, fade, 0);
+  }
+}
+
+function drawScene(t) {
+  Z.fill(1e9); A.fill(0); G.fill(0);
+  const gone = clamp((t - FADE) / (LOOP - FADE - .05)), rot = t / 20 % 1 * TAU;
+  cosR = Math.cos(rot); sinR = Math.sin(rot);
+
+  let on = 0;
+  glows.length = 0; flares.length = 0;
+  if (!duet) {
+  // needles, caps, trunk, garland, ground (dimmed a little once the lights are on)
+  const dusk = 1 - .12 * clamp((t - 9) / 2);
+  for (let n = 0, i = 0; n < POINTS; n++, i += STRIDE) {
+    const age = t - cloud[i + 6];
+    if (age <= 0 || cloud[i + 8] < gone) continue;
+    project(cloud[i], cloud[i + 1], cloud[i + 2]);
+    const fade = age < .4 ? age / .4 : 1, flash = age < .7 ? 1 + .7 * (1 - age / .7) : 1;
+    const m = cloud[i + 3];
+    if (m >= 2 && m <= 4 && age < .3 + .4 * cloud[i + 8] || m === BARK && age < .25)      // fresh growth is white with frost
+      plot(vx | 0, vy | 0, vz, SNOW, (.35 + .6 * vd) * fade, 3, HASH);
+    else plot(vx | 0, vy | 0, vz, m, cloud[i + 4] * vd * fade * (m === GOLD ? flash : 1) * dusk, cloud[i + 5] * fade, cloud[i + 7]);
+  }
+  // ornaments
+  for (const o of ornaments) {
+    if (t <= o.born || o.h < gone) continue;
+    const s = o.r * popEase((t - o.born) / .35);
+    project(o.x, o.y, o.z);
+    const x = vx, y = vy, z = vz, d = .3 + .7 * vd, k = scale * CAM / (CAM + z) * s;
+    for (const b of BALL) plot(Math.floor(x + b[0] * k / cw), Math.floor(y - b[1] * k / ch), z - .05 + b[2] * s, o.mat, b[3] * d, 9, 0);
+  }
+  // presents
+  for (const g of presents) {
+    if (t <= g.born) continue;
+    const s = popEase((t - g.born) / .32);
+    for (const p of g.pts) {
+      if (p[8] < gone) continue;
+      project(g.x + p[0] * s, p[1] * s, g.z + p[2] * s);
+      const nx = p[3] * cosR + p[5] * sinR, nz = p[5] * cosR - p[3] * sinR;
+      const lit = .5 + .42 * p[4] + .3 * Math.max(0, -nz) - .16 * nx;
+      plot(vx | 0, vy | 0, vz, p[6], lit * p[7] * (.35 + .65 * vd), 9, 0);
+    }
+  }
+  // fairy lights, each with a small halo at its brightest
+  for (const l of lights) {
+    const age = t - l.born;
+    if (age <= 0 || l.h < gone) continue;
+    on++;
+    project(l.x, l.y, l.z);
+    let tw = .62 + .38 * Math.sin(l.w * t + l.phase);
+    if (age < .3) tw = 1;
+    const c = vx | 0, r = vy | 0, b = tw * (.45 + .6 * vd), z = vz - .12;
+    plot(c, r, z, l.mat, b, 9, tw > .8 ? 13 : tw > .55 ? 12 : tw > .35 ? 7 : 6);
+    if (r >= 0 && c >= 0 && c < cols && r < rows && Z[r * cols + c] === Math.fround(z)) glows.push(vx * cw, vy * ch, b * tw * .48, scale * .5);
+  }
+  drawStar(t, gone);
+  sparkleTree(t, gone);
+  }
+  sparkleSky(t);
+  drawSnow(0, 0, duet ? .7 : 1);
+  if (forest) drawSky(t);
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (forest) ctx.drawImage(backdrop, 0, 0);
+  const chars = paintCells(ctx, forest) + (forest ? backdropChars : 0);
+  paintGlows(ctx);
+  // soft bloom: add back a downsampled copy
+  bctx.clearRect(0, 0, bloom.width, bloom.height);
+  bctx.drawImage(canvas, 0, 0, bloom.width, bloom.height);
+  ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .42;
+  ctx.drawImage(bloom, 0, 0, canvas.width, canvas.height);
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+
+  $("hud").textContent = `rotation ${(rot * 360 / TAU).toFixed(2).padStart(6)}°  lights ${String(on).padStart(3)}  chars ${chars.toLocaleString("en-US")}`;
+}
+
+/* ───────────── code panel ───────────── */
+const source = $("py").textContent.trim().split("\n");
+const KEYWORDS = /^(import|from|as|def|return|for|in|if|else|while|True|False|None|and|or|not)$/;
+const INK = { text: "#c3cad8", k: "#c792ea", f: "#6cb2ff", n: "#f7a35c", c: "#69758a", s: "#a5d68c", no: "#3d4a5e", on: "#aab4c5", gold: "#ffd766", glint: "#ffffff" };
+const INKS = Object.keys(INK);
+/* every character of the listing: column, line, character, ink, and two random numbers */
+const letters = [], byLine = [];
+source.forEach((line, row) => {
+  const from = letters.length, push = (text, col, ink) => {
+    [...text].forEach((c, i) => { if (c !== " ") letters.push({ col: col + i, row, c, ink: INKS.indexOf(ink), a: rnd() * 2 - 1, b: rnd() * 2 - 1 }); });
+  };
+  push(String(row + 1).padStart(3), 0, "no");
+  const token = /(#.*$)|("[^"]*")|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)(?=(\s*\())?|([^\w\s])/g;
+  for (const m of line.matchAll(token)) {
+    const ink = m[1] ? "c" : m[2] ? "s" : m[3] ? "n" : m[4] ? (KEYWORDS.test(m[4]) ? "k" : m[5] ? "f" : "text") : "text";
+    push(m[0], 5 + m.index, ink);
+  }
+  byLine.push([from, letters.length]);
+});
+const at = text => source.findIndex(l => l.includes(text));
+/* time → position in the listing: it is typed as the scene is built */
+const upTo = source.reduce((a, l) => (a.push(a[a.length - 1] + l.trim().length + 5), a), [0]);     // characters before each line
+const TOTAL = upTo[source.length], startAt = upTo[at("def build")];
+const CUES = [[0, startAt], [1, upTo[at("# trunk")]], [2, upTo[at("# needles")]], [6.6, upTo[at("# ornaments")]], [7.9, upTo[at("# garland")]],
+  [8.9, upTo[at("# fairy")]], [10.5, upTo[at("# a star")]], [12, upTo[at("tree = build")]], [13.6, TOTAL], [FADE, TOTAL], [LOOP, startAt]];
+
+const codeCanvas = $("code"), cctx = codeCanvas.getContext("2d"), type = document.createElement("canvas");
+const CHARS = [...new Set(letters.map(l => l.c))];
+letters.forEach(l => l.g = CHARS.indexOf(l.c));
+let lineH = 16, letterW = 6, barH = 0, stacked = true, px = 1;
+
+function layoutCode(size, dpr, fam) {
+  const v = $("view"), w = v.clientWidth, h = v.clientHeight;
+  codeCanvas.width = Math.round(w * dpr); codeCanvas.height = Math.round(h * dpr);
+  codeCanvas.style.width = w + "px"; codeCanvas.style.height = h + "px";
+  panelCols = Math.ceil(codeCanvas.width / cw); panelRows = Math.ceil(codeCanvas.height / ch);
+  const need = panelCols * panelRows;
+  if (need > Z.length) { Z = new Float32Array(need); M = new Uint8Array(need); B = new Float32Array(need); A = new Float32Array(need); G = new Uint8Array(need); }
+  px = dpr; barH = $("bar").offsetHeight; stacked = !$("stage").classList.contains("wide");
+  const a = type.getContext("2d"), font = `${size * dpr}px ${fam}`;
+  a.font = font; letterW = a.measureText("0").width; lineH = Math.round(size * dpr * 1.6);
+  type.width = Math.ceil(letterW + 2) * CHARS.length; type.height = lineH * INKS.length;
+  a.font = font; a.textAlign = "center"; a.textBaseline = "middle";
+  INKS.forEach((k, y) => { a.fillStyle = INK[k]; CHARS.forEach((c, x) => a.fillText(c, (x + .5) * Math.ceil(letterW + 2), (y + .52) * lineH)); });
+}
+
+/* Santa visits the code panel just after he leaves the forest */
+function codePass(t) {
+  const [start, len] = LOOP < 30 ? [3, 10] : LOOP < 60 ? [18, 10.5] : [22 + 30 * Math.floor((t - 22) / 30), 11];
+  return start < 0 || start + len > FADE || LOOP >= 60 && start < 22 ? [-1, len] : [(t - start) / len, len];
+}
+
+function drawCode(t) {
+  if (!codeOn) return;
+  let k = 0;
+  while (k < CUES.length - 2 && t >= CUES[k + 1][0]) k++;
+  const [t0, a] = CUES[k], [t1, b] = CUES[k + 1], chars = a + (b - a) * clamp((t - t0) / (t1 - t0));
+  let now = 0;
+  while (now < source.length - 1 && upTo[now + 1] <= chars) now++;
+  const typed = chars - upTo[now], indent = source[now].length - source[now].trimStart().length;
+  const caret = Math.min(source[now].length, indent + Math.floor(typed)), pos = now + clamp(typed / (upTo[now + 1] - upTo[now]));
+  const W = codeCanvas.width, H = codeCanvas.height;
+  const scroll = Math.max(0, pos * lineH - H * (duet ? .74 : .68));
+
+  cctx.clearRect(0, 0, W, H); glows.length = 0; flares.length = 0;
+  // borrow the scene's cell buffers for this canvas
+  const keepC = cols, keepR = rows, keepHaze = haze;
+  cols = panelCols; rows = panelRows; haze = false;
+  Z.fill(1e9); A.fill(0); G.fill(0);
+  if (!duet) drawSnow(stacked ? 0 : canvas.width, stacked ? canvas.height + barH * px : barH * px, .5);
+  paintCells(cctx, false);
+
+  cctx.fillStyle = "rgba(38,52,78,.55)"; cctx.fillRect(0, now * lineH - scroll, W, lineH);
+  cctx.fillStyle = "#f0913a"; cctx.fillRect(0, now * lineH - scroll, 2 * px, lineH);
+
+  let u, path, nose, speed, flying;          // nose = lead reindeer, in this canvas's pixels
+  if (duet) {                                // the very same flight the ultrawide shows, seen from here
+    const p = santaPass(t);
+    u = U * .076; path = x => down(flight(toWorld(x))) - barH * px;
+    nose = leadX(p, SPAN, u) - SPAN; speed = (SPAN + (TEAM + 10) * u) / (LOOP < 30 ? 12.3 : 13);
+    flying = p > 0 && nose > -2 * u && nose < W + TEAM * u + 3.2 * speed;
+  } else {
+    const [p, len] = codePass(t);
+    u = W * .066; path = x => H * (.66 - .30 * x / W + .06 * Math.sin(x / W * 6));
+    nose = leadX(p, W, u); speed = (W + (TEAM + 10) * u) / len; flying = p > 0 && p < 1;
+  }
+  const passing = (TEAM + .6) * u / speed, calm = clamp((LOOP - t) / .5);
+  const tw = Math.ceil(letterW + 2), left = 4 * px, first = Math.max(0, Math.floor(scroll / lineH) - 4);
+  for (let row = first; row <= now && row * lineH - scroll < H + 4 * lineH; row++) for (let i = byLine[row][0]; i < byLine[row][1]; i++) {
+    const l = letters[i];
+    if (row === now && l.col >= 5 + caret) continue;          // not typed yet
+    const x = left + (l.col + .5) * letterW, y = (row + .5) * lineH - scroll;
+    let dx = 0, dy = 0, turn = 0, ink = l.ink === 6 && row === now ? 7 : l.ink;
+    if (flying) {
+      // seconds since the lead reindeer reached this letter: pushed aside, tossed in the wake, then settles
+      const since = (nose + u * 1.4 - x) / speed, off = y - path(x), near = calm * Math.exp(-Math.pow(off / (2.1 * u), 2));
+      if (since > 0 && near > .02) {
+        const wake = since - passing, push = Math.min(1, since / .35), ease = push * push * (3 - 2 * push);
+        const hold = wake < 0 ? 1 : Math.pow(1 - clamp(wake / 2.4), 3), toss = wake < 0 ? .25 : hold * (1 + 2.2 * Math.min(1, wake * 4));
+        const side = off < 0 ? -1 : 1;
+        dy = ease * near * (side * (1.35 + .4 * l.b) * hold * u + l.a * toss * u * .38 * Math.sin(since * 3 + l.b * 6));
+        dx = ease * near * (toss * u * (.45 + .4 * l.b) * (wake > 0 ? 1 : -.3));
+        turn = ease * near * toss * l.a * 1.6;
+        if (near * hold * ease > .35 && l.b > -.2) ink = 8;
+      }
+    }
+    if (l.col > 3 && (i * 7 % 10) < 5 * sparkle) {        // now and then a letter catches the light
+      const on = pulse(t, 1 + i % 3, l.a * 40 + l.b * 9);
+      if (on > .3) { ink = i % 3 ? 8 : 9; if (l.b > .35) flare(x + dx, y + dy, lineH * 1.5, on * .8, i % 3 ? 1 : 0); }
+    }
+    if (turn) {
+      const c = Math.cos(turn), n = Math.sin(turn);
+      cctx.setTransform(c, n, -n, c, x + dx, y + dy);
+      cctx.drawImage(type, l.g * tw, ink * lineH, tw, lineH, -tw / 2, -lineH / 2, tw, lineH);
+      cctx.setTransform(1, 0, 0, 1, 0, 0);
+    } else cctx.drawImage(type, l.g * tw, ink * lineH, tw, lineH, Math.round(x - tw / 2), Math.round(y - lineH / 2), tw, lineH);
+  }
+
+  if (chars < TOTAL && t < FADE || t % 1 < .55) {             // caret: steady while typing, then blinking
+    cctx.fillStyle = "#ffd766";
+    cctx.fillRect(left + (5 + caret) * letterW + px, now * lineH - scroll + lineH * .18, Math.max(1.5 * px, letterW * .16), lineH * .66);
+  }
+
+  if (flying) {
+    Z.fill(1e9); A.fill(0); G.fill(0);
+    drawSanta(t, nose, W, u, path, duet ? SPAN : 0);
+    paintCells(cctx, false);
+  }
+  paintGlows(cctx);
+  cols = keepC; rows = keepR; haze = keepHaze;
+}
+
+/* ───────────── main loop and controls ───────────── */
+let t = 0, paused = false, last = 0, next = 0;
+const draw = () => { drawScene(t); drawCode(t); };
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now < next - 2) return;                         // cap at 30 fps
+  next = Math.max(next + 1000 / fpsCap, now);
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (paused) return;
+  snowT = (sync ? Date.now() / 1000 * snowSpeed : snowT + dt * snowSpeed) % SNOW_LOOP;
+  t = sync ? Date.now() / 1000 % LOOP : (t + dt) % LOOP;
+  draw();
+}
+function setPaused(p) {
+  paused = p;
+  $("status").textContent = p ? "● paused" : "● running · 30 fps";
+}
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;     // leave browser shortcuts alone
+  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) setPaused(!paused); }
+  else if (e.key.toLowerCase() === "r") { t = 0; setPaused(false); draw(); }
+  else if (e.key === "ArrowUp" || e.key === "ArrowDown") {      // snow speed
+    e.preventDefault(); snowSpeed = clamp(snowSpeed + (e.key === "ArrowUp" ? .1 : -.1), .1, 3);
+  }
+  else if (e.key.toLowerCase() === "v") { reel = !reel; layout(); draw(); }
+});
+addEventListener("resize", () => { layout(); draw(); });
+
+/* ───────────── Wallpaper Engine settings (ignored in a normal browser) ───────────── */
+window.wallpaperPropertyListener = {
+  applyUserProperties(p) {
+    if (p.showcode) showCode = p.showcode.value;
+    if (p.showhud) $("hud").style.visibility = p.showhud.value ? "" : "hidden";
+    if (p.cycle) {
+      LOOP = Number(p.cycle.value) || 60; FADE = LOOP - .6;
+      CUES[CUES.length - 2][0] = FADE; CUES[CUES.length - 1][0] = LOOP;
+      t %= LOOP;
+    }
+    if (p.sparkle) sparkle = Number(p.sparkle.value);
+    if (p.matchshift) matchShift = Number(p.matchshift.value);
+    if (p.matchscale) matchScale = Number(p.matchscale.value) / 100;
+    if (p.snowspeed) snowSpeed = Number(p.snowspeed.value) / 100;
+    if (p.view) view = p.view.value;
+    if (p.sync) { sync = p.sync.value; if (!sync) t = 0; }
+    layout(); draw();
+  },
+  applyGeneralProperties(p) { if (p.fps) fpsCap = Math.min(FPS, p.fps); },
+};
+
+layout(); draw();
+requestAnimationFrame(now => { last = next = now; frame(now); });
+</script>
+</body>
+</html>
