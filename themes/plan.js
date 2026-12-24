@@ -1,6 +1,6 @@
 /* 한 해의 화면. from–to: 월-일. page: 그 기간에 저절로 뜨는 화면(정해지기 전에는 비워 둔다). drafts: 미리보기에서 고를 시안 */
 const PLAN = [
-  { id: "newyear", name: "새해 해돋이", from: "12-26", to: "01-15", style: "떠오르는 해", tint: ["#160f1f", "#e8662c", "#ffd58a"], page: "",
+  { id: "newyear", name: "새해 해돋이", from: "12-26", to: "01-15", style: "한지와 먹", tint: ["#160f1f", "#e8662c", "#ffd58a"], page: "themes/newyear/2.html",
     drafts: [["themes/newyear/1.html", "시안 1", "빛의 입자"], ["themes/newyear/2.html", "시안 2", "한지와 먹"], ["themes/newyear/3.html", "시안 3", "떠오르는 숫자"]] },
   { id: "winter", name: "한겨울", from: "01-16", to: "02-28", style: "털실로 짠 니트", tint: ["#e9edf2", "#9fb4c9", "#c23b3b"], page: "" },
   { id: "blossom", name: "벚꽃", from: "03-01", to: "04-30", style: "종이를 오려 겹친 콜라주", tint: ["#fbe9ec", "#f3a6b8", "#6f8f6a"], page: "" },

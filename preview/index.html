@@ -45,7 +45,7 @@
 const $ = id => document.getElementById(id), day = q => { const [m, d] = q.split("-").map(Number); return `${m}월 ${d}일`; }, span = p => `${day(p.from)} – ${day(p.to)}`, months = p => { const a = +p.from.slice(0, 2), b = +p.to.slice(0, 2); return a === b ? a + "월" : `${a}–${b}월`; };
 const next = PLAN.find(p => p.drafts && p.drafts.length > 1 && !p.page) || PLAN.find(p => p.drafts && p.drafts.length > 1), image = f => `img/${f.replace(/^themes\/|\/?(index)?\.html$/g, "").replace("/", "-")}.jpg`;
 $("title").innerHTML = `${next.name} 시안<span>${span(next)}</span>`;
-$("drafts").innerHTML = next.drafts.map(([f, n, style]) => `<a href="../${f}?preview"><div class="pic"><img src="${image(f)}" alt=""></div><p><b>${n}</b><span>${style}</span></p></a>`).join("");
+$("drafts").innerHTML = next.drafts.map(([f, n, style]) => `<a href="../${f}?preview"><div class="pic"><img src="${image(f)}" alt=""></div><p><b>${n}</b><span>${style}${f === next.page ? " (정해짐)" : ""}</span></p></a>`).join("");
 const year = PLAN.filter(p => p !== next); $("year").innerHTML = year.map((p, i) => `<a data-i="${i}" ${p.page ? `href="../${p.page}?preview"` : 'tabindex="0"'}><div class="pic">${p.page ? `<img src="${image(p.page)}" alt="">` : POSTERS[p.id]}</div><p><b>${months(p)}</b><span>${p.name}</span></p></a>`).join("");
 const tell = e => { const a = e.target.closest && e.target.closest("[data-i]"); if (a) { const p = year[a.dataset.i]; $("say").textContent = `${p.name}, ${span(p)}. ${p.style}${p.page ? "" : " (예정)"}`; } };
 $("say").textContent = "그림은 방향을 보여 주는 스케치이고, 때가 되면 시안으로 만듭니다"; addEventListener("focusin", tell); addEventListener("mouseover", tell);

@@ -52,7 +52,7 @@ const FLAPS = 10, geese = (() => {
   return c;
 })();
 const birdP = program(`attribute vec2 corner; attribute vec4 q; uniform float T, wide, go; varying vec2 uv; varying float a;
-void main() { float x = -.06 + go * 1.2 - q.x * .20, y = .545 + q.y * .062 + .075 * go + .012 * sin(go * 7. + q.x * 5.) + .003 * sin(T * .5 + q.w * 40.), s = .0125 + .0035 * q.z;
+void main() { float x = -.06 + go * 1.2 - q.x * .20, y = .512 + q.y * .052 + .035 * go + .010 * sin(go * 7. + q.x * 5.) + .003 * sin(T * .5 + q.w * 40.), s = .0125 + .0035 * q.z;
   float n = floor(mod((T * (.80 + .12 * q.w) + q.w * 7.) * ${FLAPS}., ${FLAPS}.));
   uv = (vec2(n, 0.) + corner) / vec2(${FLAPS}., 1.); a = smoothstep(-.06, .03, x) * smoothstep(1.06, .97, x) * (.62 + .3 * q.z); gl_Position = vec4((x + (corner.x - .5) * s * 2. / wide) * 2. - 1., (y + (corner.y - .5) * s * 2.) * 2. - 1., 0., 1.); }`,
   "uniform sampler2D bird; varying vec2 uv; varying float a; void main() { float b = texture2D(bird, uv).r * a; gl_FragColor = vec4(vec3(.12, .13, .16) * b, b); }", ["corner", "q"]);
