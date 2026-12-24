@@ -17,7 +17,8 @@
   #t1 { left: 2vw; top: calc(var(--u) * 3); width: calc(var(--u) * 67); height: calc(var(--u) * 30.4); }
   #t3 { left: 2vw; top: calc(var(--u) * 77.6); width: calc(var(--u) * 66); height: calc(var(--u) * 19.6); } #t4 { right: 2vw; top: calc(var(--u) * 77.6); width: calc(var(--u) * 68); height: calc(var(--u) * 19.6); }
   #row, #today { position: absolute; color: var(--ink); white-space: nowrap; transition: opacity 2.5s; } .bare #row, .bare #today { opacity: 0; }
-  #row { left: 50%; top: calc(var(--u) * 41.4); height: calc(var(--u) * 5.6); line-height: calc(var(--u) * 5.6); padding: 0 calc(var(--u) * 2.4); margin-left: calc(var(--u) * -86); font-size: calc(var(--u) * 2.7); } #row b { font-weight: 400; font-size: calc(var(--u) * 3.2); margin-right: .6em; } #row::after, #today::after { left: calc(var(--u) * .5); top: calc(var(--u) * .5); right: calc(var(--u) * .5); bottom: calc(var(--u) * .5); border-width: calc(var(--u) * .18); }
+  #row { left: 50%; top: calc(var(--u) * 41.4); height: calc(var(--u) * 5.6); line-height: calc(var(--u) * 5.6); padding: 0 calc(var(--u) * 2.4); margin-left: calc(var(--u) * -86); font-size: calc(var(--u) * 2.7); z-index: 1; } #row b { font-weight: 400; font-size: calc(var(--u) * 3.2); margin-right: .6em; } #scale { margin-left: 1.4em; } #scale em { font-style: normal; font-size: calc(var(--u) * 2.2); color: var(--soft); margin: 0 .5em; } #scale i { display: inline-block; width: calc(var(--u) * 1.9); height: calc(var(--u) * 2.2); vertical-align: middle; margin-top: calc(var(--u) * -.4); box-shadow: inset 0 0 0 calc(var(--u) * .16) rgba(37, 51, 95, .35); }
+  #row::after, #today::after { left: calc(var(--u) * .5); top: calc(var(--u) * .5); right: calc(var(--u) * .5); bottom: calc(var(--u) * .5); border-width: calc(var(--u) * .18); }
   #today { top: calc(var(--u) * 41.4); height: calc(var(--u) * 5.6); line-height: calc(var(--u) * 5.6); padding: 0 calc(var(--u) * 2.2); font-size: calc(var(--u) * 2.7); } #today b { font-weight: 400; font-size: calc(var(--u) * 3.2); color: var(--red); margin-left: .4em; }
   @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #27386b; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
 </style>
@@ -25,7 +26,7 @@
 <body data-more>
 <canvas id="scene"></canvas>
 <div class="tag" id="t1"></div><div class="tag" id="t3"></div><div class="tag" id="t4"></div>
-<div class="tag" id="row"><b>날씨 목도리</b>하루에 한 줄, 그날 기온의 색으로 뜹니다</div><div class="tag" id="today"></div>
+<div class="tag" id="row"><b>날씨 목도리</b>하루에 한 줄, 그날 기온의 색으로 뜹니다<span id="scale"><em>추운 날</em><i></i><i></i><i></i><i></i><i></i><i></i><i></i><em>포근한 날</em></span></div><div class="tag" id="today"></div>
 <script src="../plan.js"></script>
 <script src="../agenda.js"></script>
 <script src="../full.js"></script>
@@ -86,6 +87,7 @@ picture("../newyear/pixel/dots.png").then(sheet => {
   const WHITE = [1, 1, 1], NONE = {}, corner = (i, x, y, u, v, c, a) => { data[i] = x; data[i + 1] = y; data[i + 2] = u; data[i + 3] = v; data[i + 4] = c[0]; data[i + 5] = c[1]; data[i + 6] = c[2]; data[i + 7] = a; };
   const box = (x0, y0, w, h, q, c, a, flip) => { if (n >= SPACE || x0 > GW || x0 + w < 0) return; const x1 = x0 + w, y1 = y0 + h, i = n * 48; let u0 = q[0] / SHEET.w, u1 = (q[0] + q[2]) / SHEET.w; const v0 = q[1] / SHEET.h, v1 = (q[1] + q[3]) / SHEET.h; if (flip) { const u = u0; u0 = u1; u1 = u; } corner(i, x0, y0, u0, v0, c, a); corner(i + 8, x1, y0, u1, v0, c, a); corner(i + 16, x0, y1, u0, v1, c, a); data.copyWithin(i + 24, i + 8, i + 24); corner(i + 40, x1, y1, u1, v1, c, a); n++; };
   const put = (name, x, y, o = NONE) => { const q = P[name]; if (!q) return; box(Math.round(o.flip ? x - (q[4] + q[2]) : x + q[4]), Math.round(y + q[5]), q[2], q[3], q, o.c || WHITE, 1, o.flip); }, bar = (x, y, w, h, c) => box(Math.round(x), Math.round(y), w, h, [P.px[0] + 1, P.px[1] + 1, 1, 1], c, 1);
+  document.querySelectorAll("#scale i").forEach((e, i) => { e.style.background = `rgb(${WARMTH[i][1].map(v => Math.round(v * 255)).join()})`; });
   const CR = hex(CREAM), RD = hex(RED), GD = hex(GOLD), DK = hex("#1f2d59"), tag = $("today"); let said = "";
 
   run(T => {
