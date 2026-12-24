@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>붉은 양, 선</title>
+<link rel="stylesheet" href="../common.css">
+<style>
+  :root { --ground: #ece3d1; --ink: #23262b; --soft: #625c52; --red: #b5402a; --hot: #b3331f; --on: #f6efe1; --glow: #d9942b; --face: "Gowun Batang"; }
+  body.dark { --ink: #f4ead7; --soft: #cabfab; --red: #ef9a80; --hot: #f0977c; --on: #2a1712; --glow: #f0b45c; }
+  #clock { letter-spacing: -.045em; }
+  #month, #agenda { font-weight: 400; } #date { letter-spacing: -.01em; }
+</style>
+</head>
+<body data-more>
+<canvas id="scene"></canvas>
+<script src="../plan.js"></script>
+<script src="../agenda.js"></script>
+<script src="../full.js"></script>
+<script src="../common.js"></script>
+<script src="../art.js"></script>
+<script>
+/* a brush: many hairs side by side, each with its own load of ink. Red channel: how much ink; green: how early it is laid down (255: first).
+   p: [x, y, width], ...; from, to: when, 0–1; ink, last: strength at the beginning and the end; dry: how soon the hairs run out */
+function brush(a, p, { from = 0, to = 1, ink = 1, last = ink, dry = .25, lift = .06, hairs = 1.7, seed: s = 1, cap = 1, streak = .30 } = {}) {
+  let q = s * 9301 + 49297; const R = () => (q = (q * 16807) % 2147483647) / 2147483647, all = [], at = (i, k) => p[clamp(i, 0, p.length - 1)][k];
+  for (let i = 0; i < p.length - 1; i++) { const n = Math.max(2, Math.ceil(Math.hypot(at(i + 1, 0) - at(i, 0), at(i + 1, 1) - at(i, 1)) / 2)); for (let j = 0; j < n; j++) { const t = j / n, h = k => { const a = at(i - 1, k), b = at(i, k), c = at(i + 1, k), d = at(i + 2, k); return .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); }; all.push([h(0), h(1), Math.max(.5, h(2))]); } }
+  all.push(p[p.length - 1]); const N = all.length, W = Math.max(...all.map(c => c[2])), M = Math.ceil(W * hairs) + 5, side = all.map((c, i) => { const b = all[Math.max(0, i - 2)], d = all[Math.min(N - 1, i + 2)], l = Math.hypot(d[0] - b[0], d[1] - b[1]) || 1; return [-(d[1] - b[1]) / l, (d[0] - b[0]) / l]; });
+  a.globalCompositeOperation = "lighten"; a.lineCap = "round"; a.lineJoin = "round"; let drift = R();
+  for (let m = 0; m < M; m++) {
+    const o = (m + R()) / M - .5, round = 1 - Math.sqrt(Math.max(0, 1 - 4 * o * o)); drift = clamp(drift + (R() - .5) * .5); const load = .62 + .5 * R() + .25 * drift, v = 1 - streak * (.55 * R() + .45 * drift), begin = Math.floor(round * all[0][2] / 4 * cap + R() * R() * .02 * N), end = N - Math.floor(round * all[N - 1][2] / 4 * cap + R() * lift * N), width = 1.2 + 1.7 * R(); let gap = 0; const wave = R() * 6;
+    for (let i = begin; i < end - 1; i += 4) {
+      const t = i / N, left = load - dry * Math.pow(t, 1.3) * 1.5 + .10 * Math.sin(wave + i * .035 * (1 + o)); if (gap > 0) { gap--; continue; } if (left < .22 && R() < .5) { gap = 1 + R() * 5 | 0; continue; }
+      const e = Math.min(end - 1, i + 4), x = c => all[c][0] + side[c][0] * o * all[c][2], y = c => all[c][1] + side[c][1] * o * all[c][2]; a.strokeStyle = `rgb(${255 * clamp((ink + (last - ink) * t) * v * clamp(.6 + left * .6, .4, 1)) | 0},${255 * (1 - from - (to - from) * t) | 0},0)`; a.lineWidth = width; a.beginPath(); a.moveTo(x(i), y(i)); a.lineTo(x(e), y(e)); a.stroke();
+    }
+  }
+}
+const sheet = (w, h) => { const c = document.createElement("canvas"), a = c.getContext("2d"); c.width = w; c.height = h; a.fillStyle = "#000"; a.fillRect(0, 0, w, h); return [c, a]; };
+/* the head, facing left: one dark shape. Units: the picture's height, the middle of the horn at 0, 0 */
+const FAR = .03, HEAD = [-.24, -.24, .48, .48];
+const face = a => { a.scale(1 / 1080, -1 / 1080); a.fill(new Path2D("M-34 -72 C-52 -64 -68 -50 -87 -28 C-112 2 -136 31 -160 58 C-174 74 -186 88 -188 101 C-189 112 -181 118 -172 118 C-170 126 -158 131 -146 128 C-118 122 -96 118 -74 112 C-58 107 -46 99 -45 82 C-54 60 -58 34 -56 0 C-54 -30 -46 -54 -34 -72 Z")); a.fill(new Path2D("M40 66 C58 66 84 78 101 97 C112 109 118 124 113 130 C107 135 90 126 74 113 C56 100 40 84 34 74 Z")); };
+const marks = a => { a.scale(1 / 1080, -1 / 1080); a.fill(new Path2D("M-112 17 C-104 4 -84 -3 -66 5 C-74 18 -96 25 -112 17 Z")); a.fill(new Path2D("M-181 84 C-172 82 -164 88 -163 98 C-167 92 -173 88 -181 88 Z")); a.fill(new Path2D("M-176 117.5 C-156 117 -138 108 -124 95 C-136 112 -154 121 -174 120.5 Z")); };
+const pupil = a => { a.scale(1 / 1080, -1 / 1080); a.beginPath(); a.arc(-88, 8.5, 9, 0, TAU); a.fill(); };
+/* four legs, one quick stroke each */
+const legs = (() => {
+  const [c, a] = sheet(512, 256); a.translate(256, 16); const leg = (p, from, seed) => brush(a, p, { from, to: from + .22, ink: 1, dry: .50, lift: .05, streak: .25, seed });
+  leg([[-118, -4, 9], [-121, 12, 29], [-128, 50, 25], [-139, 92, 16], [-144, 130, 12], [-149, 160, 13], [-158, 171, 9]], .0, 2); leg([[-82, 8, 8], [-82, 24, 23], [-76, 58, 20], [-66, 96, 13], [-62, 132, 10], [-60, 152, 11], [-68, 161, 7]], .26, 6);
+  leg([[72, -2, 9], [76, 14, 32], [84, 50, 26], [73, 90, 17], [72, 130, 12], [70, 160, 13], [61, 171, 9]], .52, 3); leg([[108, 6, 8], [112, 22, 24], [122, 56, 20], [120, 92, 13], [128, 130, 10], [131, 152, 11], [123, 161, 7]], .77, 4);
+  return c;
+})();
+/* the sheet without its clouds: what is left when a blurred copy is taken away */
+function evenPaper(img, keep = .22) {
+  const n = img.width, [c, a] = sheet(n, n), [d, b] = sheet(n / 32, n / 32); a.drawImage(img, 0, 0); b.drawImage(c, 0, 0, n / 32, n / 32); const x = a.getImageData(0, 0, n, n), m = n / 32, y = b.getImageData(0, 0, m, m).data, at = (i, j) => y[(((j + m) % m) * m + (i + m) % m) * 4];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const u = i / 32 - .5, v = j / 32 - .5, p = Math.floor(u), q = Math.floor(v), f = u - p, h = v - q, low = (at(p, q) * (1 - f) + at(p + 1, q) * f) * (1 - h) + (at(p, q + 1) * (1 - f) + at(p + 1, q + 1) * f) * h, k = (j * n + i) * 4; x.data[k] = x.data[k + 1] = x.data[k + 2] = x.data[k] - (low - 131) * (1 - keep); } a.putImageData(x, 0, 0); return c;
+}
+const RING = [.504, .497, .262];                               // the body: middle, radius
+const lineP = program(FULL, `uniform sampler2D paper, seal, head, legs, hair; uniform float T, wide, px, night, cloud, dust, snow, drawn, gone, face, crown, lid, feet, stamp, seed, nod, breath; varying vec2 uv;
+const float TAU = 6.2831853;
+float hairs(vec2 p) { return texture2D(hair, p).r; }
+vec3 stroke(vec2 q, float t, float grain) {                      // the great stroke at angle t of its way: pigment, how thick it lies, a stain around it
+  float L = 6.02, k = t / L, R = ${RING[2]} * (1. + .020 * sin(t * 1. + .4) + .010 * sin(t * 2. + 2.) - .050 * k) * breath, w = .066 * (.86 + .26 * smoothstep(0., .9, t) - .30 * smoothstep(.55, 1.05, k)) * (1. + .05 * sin(t * 3.1 + 1.) + .035 * (hairs(vec2(t * .16, .77 + seed)) - .5));
+  float o = (length(q) - R) / w, a = o * .5 + .5, far = t * R - T * .0011;                   // o: across the brush, -1 inside, 1 outside
+  float fine = hairs(vec2(far * .30 + seed, a * .78)), mid = hairs(vec2(far * .16 + .3, a * .21 + seed)), broad = hairs(vec2(far * .10 + .6 + seed, a * .07)), tip = hairs(vec2(.13 + seed, a * .55)), tip2 = hairs(vec2(.63, a * .31 + seed));
+  float load = .52 + .62 * mid + .42 * fine + .30 * broad - .42 * smoothstep(.62, 1.04, abs(o)) - .10; load -= 1.02 * pow(clamp((k - .10) / .90, 0., 1.), 1.45); load += .16 * exp(-t * 2.2) + grain * 1.5;
+  float edge = 1. + .070 * (hairs(vec2(far * .55, step(0., o) * .4 + seed)) - .5) + .10 * k * (hairs(vec2(far * 1.6, step(0., o) * .3 + .1)) - .5) + grain * .30, body = smoothstep(edge + .012, edge - .030 - px / w, abs(o));
+  float on = smoothstep(.0, .02, t - .06 * tip - .035 * tip2 * (1. - o * o)) * smoothstep(.0, .03, min(drawn, L - .62 * tip * tip - .20 * tip2) - t);
+  float ink = body * on * smoothstep(.20, .46, load), thick = clamp(.42 + .50 * load + .22 * exp(-t * 1.6) + .20 * smoothstep(.80, .97, abs(o)) * (1. - k), 0., 1.2), stain = on * smoothstep(1.13 + .10 * (fine - .5), .98, abs(o)) * (1. - k);
+  return vec3(ink, thick, stain);
+}
+void main() {
+  vec2 q = vec2((uv.x - ${RING[0]}) * wide, uv.y - ${RING[1]}), v = vec2(uv.x * wide, uv.y); float grain = texture2D(paper, v * 1.0547).r - .514, coarse = texture2D(paper, v * .43 + .2).r - .514;
+  vec3 c = vec3(.938, .902, .832) * (1. + grain * .50);
+  c *= .985 + .045 * smoothstep(1.1, .1, length(vec2(uv.x - .62, uv.y - .80))) * (1. - .7 * cloud);      // the light falls from above
+  c = mix(c, c * vec3(1.01, .955, .83), dust * .7); c *= 1. - .06 * snow;
+  c *= mix(vec3(1.), vec3(.250, .240, .270) + vec3(.62, .52, .36) * exp(-dot(q, q) * 7.), night);                          // after sunset a lamp stands behind the paper
+  vec3 empty = c;
+  /* the emblem's sun, book and name, in the blue of the school */
+  float z = texture2D(seal, q / (.366 * breath) + .5).r, blot = .74 + .9 * coarse + .8 * grain; if (abs(q.x) < .18 && abs(q.y) < .18) { float a = smoothstep(.36, .60, z + grain * .5) * stamp; vec3 b = mix(vec3(.010, .165, .400), vec3(.030, .255, .560), clamp(blot * .7, 0., 1.)); c = mix(c, b * mix(1., .78, night), a * clamp(.92 + grain * .9, 0., 1.)); }
+  /* the body */
+  float t = mod(${(2.935).toFixed(3)} - atan(q.y, q.x), TAU); vec3 a = stroke(q, t, grain); vec3 pig = mix(vec3(.875, .270, .155), vec3(.610, .085, .055), smoothstep(.45, 1.1, a.y + coarse * .8)); pig *= mix(1., .86, night);
+  c *= mix(vec3(1.), vec3(.985, .900, .840), a.z * .35); c = mix(c, pig * (1. + grain * .7), a.x * mix(.90, .98, a.y));
+  /* legs below, head above, in ink */
+  vec3 ink = mix(vec3(.088, .090, .105), vec3(.05, .045, .05), night); vec2 l = vec2(q.x / .4741 + .5, (q.y + .272) / .2370 + 1.); if (l.x > 0. && l.x < 1. && l.y > 0. && l.y < 1.) { vec3 b = texture2D(legs, l).rgb; float k = smoothstep(.0, .015, feet - (1. - b.g)) * smoothstep(.12, .42, b.r * (1. + grain * 2.)) * smoothstep(.10, .34, 1.02 * l.y - .02 + .95 * (hairs(vec2(l.x * 2.3 + .02 * l.y, l.y * .11)) - .30)); c = mix(c, ink, k * .96); }
+  vec2 h = q - vec2(-.248, .112); if (abs(h.x) < .235 && abs(h.y) < .235) {
+    vec2 to = vec2(.02, -.03); h -= to; float cs = cos(nod), sn = sin(nod); h = vec2(h.x * cs - h.y * sn, h.x * sn + h.y * cs) + to;
+    vec3 m = (texture2D(head, h / .48 + .5).rgb - .50196) * ${2 * FAR}; float r = length(h), th = atan(h.y, h.x), soft = .0010 + px, rough = (hairs(h * vec2(.61, .83)) - .5) * .0022 + grain * .004;
+    /* the horn: the same brush as the body, smaller, going round once and a quarter */
+    float horn = 0., clear = 0., t0 = mod(2.44 - th, TAU); for (int i = 0; i < 2; i++) { float t = t0 + float(i) * TAU, k = t / 7.9; if (k < 1.04) { k = min(k, 1.); float R = .0125 + .0790 * pow(1. - k, .82), w = .5 * (.0440 * pow(1. - k, .50) + .0030) * (1. + .10 * (hairs(vec2(t * .19, .4)) - .5)), o = (r - R) / w, far = t * .075;
+      float load = .74 + .55 * hairs(vec2(far * .34, o * .19 + .2)) + .40 * hairs(vec2(far * .5 + .4, o * .43)) - .35 * smoothstep(.6, 1.05, abs(o)) - .95 * pow(k, 1.7) * (1. - .5 * k) - .52 + grain * 1.6, cap = sqrt(max(0., 1. - o * o * .92)) * w / R, on = smoothstep(-.02, .02, t + cap - .10 * hairs(vec2(.3, o * .4))) * smoothstep(0., .06, crown * 7.9 - t);
+      horn = max(horn, on * smoothstep(1.03, .97, abs(o) + rough * 9.) * smoothstep(.06, .30, load)); clear = max(clear, on * smoothstep(1. + .0062 / w, 1. + .0046 / w, abs(o))); } }
+    float dab = smoothstep(-soft, soft, m.r + rough) * smoothstep(-.02, .02, face * .30 - .06 - dot(h, vec2(-.76, -.65))); dab *= mix(1., smoothstep(.16, .40, hairs(vec2(dot(h, vec2(.8, -.6)) * 1.9, dot(h, vec2(.6, .8)) * .55)) + .34 + 9. * m.r), .85);      // hairs show where the shape ends
+    float bare = smoothstep(-soft, soft, m.g) * (1. - smoothstep(-soft, soft, m.b)); bare *= 1. - lid * step(h.y, .02) * step(-.108, h.x); c = mix(c, ink * (1. + .5 * grain), dab * (1. - clear) * (1. - bare) * .965); c = mix(c, ink, horn * .955); }
+  gl_FragColor = vec4(mix(c, empty, clamp(gone * 1.5 - .5 * hairs(uv * vec2(.35, .2)), 0., 1.)), 1.);          // the old sheet is washed clean
+}`, ["at"]);
+const wordP = program(`attribute vec2 at; uniform vec4 place; uniform float wide; varying vec2 uv; void main() { uv = at; vec2 p = place.xy + at * place.zw; gl_Position = vec4(p.x / wide * 2. - 1., p.y * 2. - 1., 0., 1.); }`,
+  `uniform sampler2D words; uniform float write, stamp, fade, night; varying vec2 uv; void main() { vec3 p = texture2D(words, uv).rgb; float a = p.r * smoothstep(p.g - .012, p.g + .012, write * 1.03) * fade, s = p.b * stamp * fade; vec4 o = vec4(mix(vec3(.11, .115, .135), vec3(.955, .905, .815), night), 1.) * a * .94; gl_FragColor = mix(o, vec4(vec3(.735, .210, .125) * mix(1., 1.12, night), 1.), s); }`, ["at"]);
+(async () => {
+  const [paper, old, fresh] = await Promise.all(["paper", "old", "new"].map(n => picture(`ink/${n}.webp`)));
+  texture(evenPaper(paper), 0, true); texture(drawEmblem(512, 0), 1); fields(2, field(face, 512, 512, FAR, HEAD), field(marks, 512, 512, FAR, HEAD), field(pupil, 512, 512, FAR, HEAD)); texture(legs, 3, false, g.RGB); texture(old, 6, false, g.RGB); texture(fresh, 7, false, g.RGB);
+  { /* hair: soft noise that repeats, smooth enough to be pulled out along the stroke */ const n = 256, c = document.createElement("canvas"), a = c.getContext("2d"), d = a.createImageData(n, n); c.width = c.height = n; const base = Float32Array.from({ length: n * n }, rnd); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let v = 0, m = 0; for (const [s, k] of [[1, .5], [2, .3], [4, .2]]) { const X = x / s, Y = y / s, i = X | 0, j = Y | 0, f = X - i, h = Y - j, M = n / s, at = (p, q) => base[(q % M) * n + (p % M)]; v += k * ((at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - h) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * h); m += k; } const q = clamp((v / m - .5) * 1.7 + .5) * 255; d.data.set([q, q, q, 255], (y * n + x) * 4); } a.putImageData(d, 0, 0); texture(c, 4, true); }
+  const TURN = 600;                                          // seconds one painting stays
+  run(T => {
+    const w = canvas.width / canvas.height, n = Math.floor(T / TURN), t = T - n * TURN, gone = smooth((t - TURN + 5) / 4.5), one = q => 1 - Math.pow(1 - q, 1.7), go = clamp((t - 1.5) / 7.5), drawn = go >= 1 ? 9 : 6.7 * (go * .25 + .75 * smooth(go));
+    g.disable(g.BLEND); const u = use(lineP, QUAD, [2]); ["paper", "seal", "head", "legs", "hair"].forEach((n, i) => g.uniform1i(u[n], i));
+    for (const [k, v] of Object.entries({ T, wide: w, px: 1 / canvas.height, night: wx.night, cloud: wx.cloud, dust: wx.dust, snow: wx.snow, drawn, gone, face: smooth((t - 9.6) / 2.4) * 1.1, crown: one(clamp((t - 12.2) / 4)) * 1.05, lid: (T % 19) < .45 ? Math.sin((T % 19) / .45 * Math.PI) : 0, feet: clamp((t - 16.4) / 4.2) * 1.1, stamp: smooth((t - 21) / 1.8), seed: (n * .381 + .37) % 1, nod: .030 * Math.sin(T * .55) + .016 * Math.sin(T * .23 + 1), breath: 1 + .0035 * Math.sin(T * 1.15) })) if (u[k]) g.uniform1f(u[k], v);
+    g.drawArrays(g.TRIANGLE_STRIP, 0, 4); words(T > 6);
+    g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); const s = t - 23.5, year = now().getMonth() === 11 ? 0 : 1; if (s > 0) { const q = use(wordP, QUAD, [2]); g.uniform4f(q.place, w - .452, .232, .190, .4306); g.uniform1f(q.wide, w); g.uniform1i(q.words, 6 + year); g.uniform1f(q.write, clamp(s / 14)); g.uniform1f(q.stamp, smooth((s - 15.5) / .7)); g.uniform1f(q.fade, 1 - gone); g.uniform1f(q.night, wx.night); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
+    drawFall(T, [1, .99, .96], [.33, .36, .40]);
+  });
+})();
+</script>
+</body>
+</html>

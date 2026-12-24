@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>붉은 양, 점</title>
+<link rel="stylesheet" href="../common.css">
+<style>
+  :root { --ground: #0a1d42; --ink: #f4ecd9; --soft: #b9c3d3; --red: #ff9c80; --hot: #ffb49c; --on: #0a1d42; --glow: #ffcf87; --face: "Gowun Batang"; --halo: 0 0 calc(var(--u) * 1.2) rgba(6, 18, 44, .95), 0 0 calc(var(--u) * 3) rgba(6, 18, 44, .8); }
+  #clock { letter-spacing: -.045em; }
+  #month, #agenda { font-weight: 400; } #date { letter-spacing: -.01em; }
+</style>
+</head>
+<body data-more>
+<canvas id="scene"></canvas>
+<script src="../plan.js"></script>
+<script src="../agenda.js"></script>
+<script src="../full.js"></script>
+<script src="../common.js"></script>
+<script src="../art.js"></script>
+<script>
+const S = .87, CY = .512, FAR = .05, WIDE = .30;                // how large the ram is, how high the emblem hangs, how far the fields reach
+/* the curls of the fleece, from the back to the front: x, y, radius. The last ones lie over the root of the horn */
+const WOOL = [[-.70, -.70, .16], [-.735, -.44, .10], [-.62, -.33, .13], [-.66, -.56, .14], [-.585, -.12, .11], [-.50, .055, .115], [-.485, -.205, .15], [-.52, -.44, .15], [-.50, -.70, .15], [-.405, .20, .105], [-.36, -.02, .13], [-.345, -.335, .15], [-.33, -.56, .14], [-.265, -.20, .13], [-.17, -.42, .14], [-.15, -.62, .14], [.02, -.52, .13], [.05, -.66, .13], [.165, -.455, .10], [.13, -.59, .12], [-.10, -.31, .13], [.09, -.36, .11]], FRONT = [[.190, .392, .040], [.346, .272, .042], [.250, .330, .066], [.285, -.366, .054], [.215, -.325, .078]];
+const dotP = program(FULL, `uniform sampler2D ram, seal, tones; uniform float T, wide, px, night, open, lid, snow, rain; uniform vec3 curl[${WOOL.length}], tuft[${FRONT.length}]; varying vec2 uv;
+const float TAU = 6.2831853;
+float hash(vec2 p) { p = mod(p, 517.); vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
+/* dots along one endless spiral around the origin. P: from row to row; go: how far they have moved along it */
+vec4 spiral(vec2 p, float P, float go, float turn) { float r = length(p), th = atan(p.y * turn, p.x) / TAU; th += step(th, 0.); float s = r / P - th, n = floor(s), phi = (th + n) * TAU, along = phi * phi / (2. * TAU) + .5 * phi - go; return vec4(fract(along), fract(s), floor(along), n); }
+void main() {
+  vec2 q = vec2((uv.x - .5) * wide, uv.y - ${CY}), p = q / ${S}; float r = length(p), f = atan(p.y, p.x), e = px / ${S};
+  vec2 at = vec2(p.x / 1.92 + .5, p.y / 1.2 + .5); vec4 m = (texture2D(ram, at) - .50196) * vec4(${2 * FAR}, ${2 * FAR}, ${2 * FAR}, ${2 * WIDE}); vec4 tone = texture2D(tones, at);
+  /* the horn: a spiral that grows out of the emblem */
+  float horn = -1., hw = 0., hl = 0., ht = 1., k = f - ${(40 / 57.29578).toFixed(4)}; if (k < 0.) k += TAU; for (int i = 0; i < 2; i++) { float o = .432 * exp(-.0960 * k), w = .152 * pow(max(0., 1. - k / 7.45), .70), d = k < 7.45 ? min(o - r, r - o + w) : -1.; if (d > horn) { horn = d; hw = o - r; hl = 4.5 * (1. - exp(-.0960 * k)); ht = w; } k += TAU; }
+  float calm = max(max(smoothstep(-.26, -.40, p.x) * smoothstep(.12, .24, p.y), smoothstep(.36, .52, p.x) * smoothstep(.10, .22, p.y)), smoothstep(-.29, -.39, p.y) * smoothstep(.04, .26, abs(p.x + .02)));        // where the words are, the sky is quiet
+  float gold = 0., flake = 0., low = noise(p * 2.7 + 7.), mid = noise(p * 8.5 + 3.), P = .0128, light, edge = 1.; vec4 c; vec3 wash, core;
+  vec3 rose = mix(vec3(.500, .062, .050), vec3(.835, .205, .110), clamp(low * .75 + mid * .45 - .12, 0., 1.)), wine = vec3(.235, .018, .040), sky = mix(vec3(.026, .095, .275), vec3(.070, .245, .520), low * .7 + mid * .3), deep = vec3(.012, .042, .135);
+  float tuftOn = 0.; vec3 b = vec3(0., 0., 1.); float bi = 0.; for (int i = 0; i < ${FRONT.length}; i++) if (length(p - tuft[i].xy) < tuft[i].z) { b = tuft[i]; bi = float(i) + 40.; tuftOn = 1.; }
+  if (r < .178) { P = .0085; c = spiral(p, P, T * .05, 1.); light = .06; wash = vec3(.006, .215, .520); core = vec3(.0, .120, .345); }
+  else if (horn > 0. && tuftOn < .5) { P = .0112; c = vec4(fract(hl / P - T * .03), fract(hw / P), floor(hl / P - T * .03), floor(hw / P) + 900.); float rib = fract(hl / .060 + .42 * hw / ht), side = hw / ht; light = (1.02 - .80 * smoothstep(.25, 1., side) - .25 * smoothstep(.10, .0, side)) * mix(1.1, .30, smoothstep(.10, .92, rib)) * (.72 + .5 * tone.b); wash = mix(vec3(.560, .330, .140), vec3(.900, .730, .450), clamp(light, 0., 1.)) * (1. - .55 * smoothstep(.86, .97, rib)); core = vec3(.330, .150, .070); edge = smoothstep(0., .0045, horn); }
+  else if (m.x > 0. && tuftOn < .5) { P = .0112; vec2 a = p - vec2(-.28, -.80); float R = length(a), th = atan(a.x, a.y), n = floor(R / P); c = vec4(fract(th * n - T * .04), fract(R / P), floor(th * n - T * .04), n + 1300.); light = tone.r * 1.05; wash = mix(rose, vec3(.985, .345, .185), .22 + .75 * tone.g) * (.40 + 1.05 * tone.g); core = wine; edge = smoothstep(.0, .004, m.x); if (horn < 0. && p.x < .33) { float in2 = smoothstep(.335, .28, r); wash = mix(wash, rose * .40, in2); light *= 1. - .9 * in2; } }
+  else if (m.y > 0. || tuftOn > .5) {
+    if (tuftOn < .5) for (int i = 0; i < ${WOOL.length}; i++) if (length(p - curl[i].xy) < curl[i].z) { b = curl[i]; bi = float(i); }
+    vec2 a = (p - b.xy) / b.z; float d = length(a); P = .0122; c = spiral(p - b.xy, P, T * .05, mod(bi, 2.) < 1. ? 1. : -1.); c.w += bi * 37.; float side = dot(a, vec2(.42, .80)), coil = fract(d * 2.9 - (atan(a.y * (mod(bi, 2.) < 1. ? 1. : -1.), a.x)) / TAU), groove = smoothstep(.0, .22, coil) * smoothstep(1., .72, coil);
+    light = clamp(.30 + .55 * side, .02, .9) * mix(.12, 1.15, groove) * smoothstep(1.02, .90, d) * (1. - .88 * calm) * (.60 + tone.b); wash = mix(rose, vec3(.930, .290, .160), clamp(.10 + .5 * side, 0., .6)) * (.74 + .46 * side) * mix(.46, 1.12, groove) * (1. - .52 * calm); core = wine; edge = smoothstep(1., .965, d);
+    if (r < .36) { float in1 = smoothstep(.36, .30, r) * (1. - tuftOn); wash *= 1. - .62 * in1; light *= 1. - .9 * in1; } float cool = tuftOn > .5 || p.x > -.12 ? 0. : smoothstep(.055, -.0, m.w + .03 * (low - .5)); if (hash(c.zw + 61.) < cool * .60) { wash = mix(wash, sky * .8, .85); core = deep; light *= .5; } }
+  else {
+    c = spiral(p, P, T * .07, 1.); vec2 way = p / r; float band = noise(way * 1.6 + c.w * vec2(.33, .21)), arc = noise(way * 1.1 + c.w * vec2(.083, -.061) + 40.), near = exp(-pow(max(0., r - .43) / .17, 2.)); light = (.050 + .50 * near) * (.25 + 1.5 * band * band) + .16 * smoothstep(.56, .78, arc) * smoothstep(1.15, .6, r); light *= 1. - .93 * calm;
+    wash = sky * (.66 + .62 * noise(way * 2.3 + c.w * vec2(.7, .4))) * (1. + .45 * near) * (1. - .40 * calm); wash = mix(wash, vec3(.120, .450, .560), .55 * smoothstep(.54, .80, arc) * (1. - calm)); gold = near; flake = step(1. - .17 * snow * (1. - calm) * (.35 + .65 * step(.4, noise(way * 3. + c.w * vec2(.9, .7)))), hash(c.zw + 77.)); core = deep;
+    float warm = exp(m.w / .075) * .62 * smoothstep(.30, -.05, p.x); if (hash(c.zw + 23.) < warm) { wash = mix(rose, vec3(.900, .270, .140), .35) * (.55 + .8 * warm) * (1. - .55 * calm); core = wine; light *= .6; } }
+  float h1 = hash(c.zw), h2 = hash(c.zw + 91.7), h3 = hash(c.zw + 13.3), h4 = hash(c.zw * 1.7 + 5.);
+  /* one dot: thinned oil on raw cotton. It soaks into a small square, and where the brush did not reach the cotton stays bare: that is all the light there is */
+  float s = e / P; vec2 l = c.xy - .5, j = l + (vec2(h1, h2) - .5) * .17; float sq = pow(pow(abs(j.x), 3.) + pow(abs(j.y), 3.), 1. / 3.), wob = .04 * sin(atan(j.y, j.x) * 3. + h3 * 6.), blob = smoothstep(.41 + wob + .08 * h1 + s, .20 - s, sq);
+  vec3 col = wash * (.80 + .36 * h2); col = mix(col, core * (.75 + .6 * h3), blob * (.55 + .36 * h1)); col *= .88 + .18 * smoothstep(.62, .28, sq);
+  float wave = 1. + (.30 + .45 * rain) * sin(r * (8. + 14. * rain) - T * (.42 + .5 * rain) + low * 5. * (1. - rain)), shine = light * wave * (1. + .30 * sin(T * (.22 + .4 * h4) + h1 * 40.));
+  float reach = max(abs(j.x) * (h4 < .5 ? 1. : .94), abs(j.y)), rest = smoothstep(.40 + wob - s * .7, .40 + wob + s * .7 + .03, reach), part = h3 < .4 ? smoothstep(.30, .36, j.x) * smoothstep(.40, .22, abs(j.y + (h4 - .5) * .3)) : h3 < .8 ? smoothstep(.30, .36, j.y) * smoothstep(.40, .22, abs(j.x + (h4 - .5) * .3)) : smoothstep(.0, .1, min(j.x, j.y));
+  float bare = rest * smoothstep(h2 - .10, h2 + .06, shine - .03) * mix(part, 1., smoothstep(.50, .95, shine)); vec3 cotton = mix(vec3(.930, .890, .800), vec3(1., .800, .480), .55 * gold) * (.88 + .16 * h1);
+  col = mix(col, cotton, max(bare, flake * smoothstep(.36 + wob - .16 * h2, .30 + wob - .16 * h2 - s, sq)) * .93); col *= mix(.30, 1., edge);
+  if (r < .184) { float z = texture2D(seal, p / .356 + .5).r; col = mix(col, vec3(.930, .890, .800), max(smoothstep(.40, .62, z), smoothstep(.1725 - e, .1725 + e, r))); col = mix(col, wine * .6, smoothstep(.180 - e, .180 + e, r)); }
+  /* eye, nostril, mouth */
+  if (m.x > .0 && horn < 0.) {
+    col = mix(col, vec3(.150, .010, .030), smoothstep(-e, e, m.z) * .92);
+    vec2 y = p - vec2(.452, .118); y = vec2(y.x * .743 - y.y * .669, y.x * .669 + y.y * .743); float up = .0215 - y.x * y.x * 13.5 + y.x * .10, dn = -.0165 + y.x * y.x * 9.; up = mix(up, dn + .002, lid); float in0 = min(up - y.y, y.y - dn);
+    col = mix(col, cotton * .95, smoothstep(-.0075 - e, -.0075 + e, in0) * smoothstep(-.004, .004, in0 + .010 - .004 * step(0., y.y))); vec3 iris = mix(vec3(.020, .180, .420), vec3(.03, .02, .05), max(smoothstep(.0135, .0175, length(y - vec2(.004, .002))), smoothstep(.0052, .0036, abs(y.y - .002)) * smoothstep(.0125, .011, abs(y.x - .004))));
+    col = mix(col, iris, smoothstep(-e, e, in0)); col = mix(col, vec3(.10, .01, .03), smoothstep(.0050, .0030, abs(y.y - up)) * smoothstep(.052, .040, abs(y.x))); col = mix(col, vec3(1., .97, .9), smoothstep(.0038 + e, .0038, length(y - vec2(.0105, .0085))) * (1. - lid)); }
+  /* the picture is painted from the middle outwards, dot by dot; until then the raw cotton */
+  float weave = sin(gl_FragCoord.x * 2.1) * sin(gl_FragCoord.y * 2.1), done = smoothstep(0., .5, open - r * 9. - h4 * 2.6); col = mix(vec3(.890, .845, .750) * (.95 + .07 * mid), col, done); col *= 1. + .022 * weave;
+  col *= mix(1., .82, night); gl_FragColor = vec4(col, 1.);
+}`, ["at"]);
+{
+  const box = [-.96, -.6, 1.92, 1.2], W = 1024, H = 640;
+  const FACE = "M.150 .345 C.33 .352 .462 .262 .548 .152 C.622 .058 .700 -.030 .750 -.096 C.788 -.146 .800 -.196 .776 -.232 C.758 -.256 .728 -.264 .702 -.262 C.690 -.296 .650 -.312 .604 -.300 C.520 -.280 .440 -.292 .360 -.340 C.320 -.366 .270 -.372 .215 -.340 L.05 0 Z";
+  const face = a => a.fill(new Path2D(FACE)), wool = a => { for (const [x, y, r] of WOOL.slice(0)) { a.beginPath(); a.arc(x, y, r, 0, TAU); a.fill(); } a.beginPath(); a.arc(0, 0, .40, 0, TAU); a.fill(); a.fillRect(.0, -.60, .22, .35); };
+  const marks = a => { a.fill(new Path2D("M.763 -.146 C.742 -.142 .722 -.156 .716 -.186 C.724 -.176 .734 -.170 .744 -.170 C.752 -.166 .760 -.158 .763 -.146 Z")); a.fill(new Path2D("M.772 -.222 C.735 -.226 .690 -.222 .640 -.196 C.690 -.230 .735 -.236 .768 -.229 Z")); };
+  fields(0, field(face, W, H, FAR, box), field(wool, W, H, FAR, box), field(marks, W, H, FAR, box), field(wool, W, H, WIDE, box));
+  texture(drawEmblem(512, 0), 1);
+  /* light, laid in by hand. red: how much cotton shows in the face; green: how full its colour is; blue: light over horn and fleece */
+  const c = document.createElement("canvas"), a = c.getContext("2d"), w = 512, h = 320; c.width = w; c.height = h; a.fillStyle = "#000"; a.fillRect(0, 0, w, h); a.globalCompositeOperation = "lighter"; const lay = (color, blur, draw) => { a.save(); a.filter = `blur(${blur * h / 1.2}px)`; a.setTransform(w / 1.92, 0, 0, -h / 1.2, w / 2, h / 2); a.fillStyle = a.strokeStyle = color; a.lineCap = a.lineJoin = "round"; draw(a); a.restore(); };
+  const curve = (d, width) => a => { a.lineWidth = width; a.stroke(new Path2D(d)); }, spot = (x, y, rx, ry, turn = 0) => a => { a.beginPath(); a.ellipse(x, y, rx, ry, turn, 0, TAU); a.fill(); };
+  lay("rgb(26,92,0)", .004, face); lay("rgb(90,90,0)", .030, curve("M.29 .335 C.42 .285 .515 .185 .575 .105 C.645 .012 .705 -.045 .750 -.110", .060)); lay("rgb(150,60,0)", .009, curve("M.33 .335 C.46 .272 .545 .165 .600 .092 C.67 .008 .720 -.050 .768 -.120", .014));      // along the bridge of the nose
+  lay("rgb(80,74,0)", .013, curve("M.392 .150 C.42 .190 .475 .178 .512 .122", .020)); lay("rgb(60,96,0)", .030, curve("M.345 -.10 C.40 -.17 .47 -.195 .55 -.170", .050)); lay("rgb(70,84,0)", .016, spot(.728, -.195, .036, .022, .3)); lay("rgb(64,60,0)", .008, curve("M.60 -.284 C.64 -.296 .672 -.286 .690 -.268", .012)); lay("rgb(24,60,0)", .030, spot(.60, -.06, .10, .035, -.75));      // brow, cheek, lips, chin, the long side of the nose
+  a.globalCompositeOperation = "multiply"; lay("rgb(120,120,255)", .024, curve("M.28 -.40 C.38 -.325 .50 -.268 .62 -.292", .040)); lay("rgb(130,130,255)", .012, curve("M.420 .080 C.45 .062 .478 .068 .505 .092", .014)); lay("rgb(120,120,255)", .026, curve("M.350 .25 C.325 .1 .315 -.05 .27 -.20", .055)); lay("rgb(150,150,255)", .020, curve("M.60 -.21 C.56 -.19 .53 -.14 .52 -.08", .030));      // under the jaw, under the eye, beside the horn, behind the mouth
+  a.globalCompositeOperation = "lighter"; lay("rgb(0,0,150)", .12, spot(.05, .30, .30, .22)); lay("rgb(0,0,60)", .16, spot(-.30, .0, .30, .40)); lay("rgb(0,0,30)", .05, a => a.fillRect(-1, -1, 2, 2));
+  texture(c, 2, false, g.RGB);
+}
+run(T => {
+  words(T > 9.5);
+  const u = use(dotP, QUAD, [2]); g.uniform1i(u.ram, 0); g.uniform1i(u.seal, 1); g.uniform1i(u.tones, 2); g.uniform3fv(u.curl, new Float32Array(WOOL.flat())); g.uniform3fv(u.tuft, new Float32Array(FRONT.flat()));
+  const blink = (T % 23) / .42, lid = blink < 1 ? Math.sin(blink * Math.PI) : 0; for (const [n, v] of Object.entries({ T, wide: canvas.width / canvas.height, px: 1 / canvas.height, night: wx.night, snow: wx.snow, rain: wx.rain, open: T, lid })) g.uniform1f(u[n], v); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+});
+</script>
+</body>
+</html>

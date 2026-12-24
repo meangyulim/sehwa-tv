@@ -39,6 +39,8 @@ body.settled, .settled #sky, .settled #month i, .settled #month .red, .settled #
 #hours li b, #meal li b { color: var(--ink); font-size: calc(var(--u) * 2.7); } #hours em { display: block; font-style: normal; font-size: calc(var(--u) * 1.9); line-height: 1; height: 0; color: var(--hot, var(--red)); } #meal li i { font-style: normal; color: var(--soft); margin-left: .35em; }
 #meal .dishes { margin-top: calc(var(--u) * .8); font-size: calc(var(--u) * 3); line-height: 1.38; } #meal .dishes span { white-space: nowrap; }
 svg .ink { fill: var(--ink); opacity: .72; } svg .sun { fill: var(--glow, var(--red)); } svg .moon { fill: var(--glow, var(--red)); } svg .line { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } svg .dots { fill: none; stroke: var(--ink); stroke-width: 3.6; stroke-linecap: round; }
+/* works that are made before your eyes: the words wait for them */
+#when, #month, #agenda { transition: opacity 2.5s; } .bare #when, .bare #month, .bare #agenda, .bare #hours, .bare #meal { opacity: 0; }
 /* the menu, large enough for a remote control across the room: the chosen button cannot be missed */
 #look, #hint { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 4); font-family: Pretendard, sans-serif; font-size: calc(var(--u) * 3.3); font-weight: 700; transition: opacity .5s; }
 #look { display: flex; justify-content: center; align-items: center; z-index: 3; }
