@@ -53,7 +53,8 @@ const DOUGH = [[-.02, -.96], [.40, -.88], [.73, -.56], [.89, -.12], [.97, .34], 
 const LOOKS = { plain: 0, shut: 1, glad: 2, tight: 3, oh: 4, sleep: 5 };
 
 Promise.all([picture(`zodiac/${FINE ? "friends2" : "friends"}.webp`), document.fonts ? document.fonts.load("100px " + getComputedStyle(document.body).getPropertyValue("--face").trim(), "0123456789") : 0]).then(([sheet]) => {
-  g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); texture(sheet, 0, false, g.RGBA); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  /* on a small picture, such as a telephone's, the sheet is made smaller first: the lines stay smooth */
+  let size = 0; const load = () => { const k = canvas.height / 1080 * 1.15 / (FINE ? 2.1 : 1.25), f = k > .85 ? 1 : Math.ceil(k * 10) / 10; if (f === size) return; size = f; let pic = sheet; if (f < 1) { pic = document.createElement("canvas"); pic.width = Math.round(SHEET.w * f); pic.height = Math.round(SHEET.h * f); const a = pic.getContext("2d"); a.imageSmoothingQuality = "high"; a.drawImage(sheet, 0, 0, pic.width, pic.height); } g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); texture(pic, 0, false, g.RGBA); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); };
   const ROOM = 900, data = new Float32Array(ROOM * 36), quads = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, quads); g.bufferData(g.ARRAY_BUFFER, data.byteLength, g.DYNAMIC_DRAW); let n = 0, w = 1.78, tint, drawn = "", game = null, half = 960;
   const set = (u, o) => { for (const k in o) { const v = o[k]; if (!u[k]) continue; if (typeof v === "number") g.uniform1f(u[k], v); else g[`uniform${v.length}fv`](u[k], v); } }, quad = () => g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
   const flush = () => { if (!n) return; const u = use(spriteP, quads, [2, 2, 2]); g.bufferSubData(g.ARRAY_BUFFER, 0, data.subarray(0, n * 36)); g.uniform1i(u.pic, 0); set(u, tint); g.uniform1f(u.wide, w); g.drawArrays(g.TRIANGLES, 0, n * 6); n = 0; };
@@ -67,7 +68,7 @@ Promise.all([picture(`zodiac/${FINE ? "friends2" : "friends"}.webp`), document.f
   const friend = (b, look, up, o) => { put("b" + b.k + (up && b.k !== 5 ? "u" : ""), o.x, o.y, o); put("f" + b.k + LOOKS[look], o.x, o.y, Object.assign({}, o, { ox: o.gx, oy: o.gy })); };
 
   run(T => {
-    w = canvas.width / canvas.height; if (!game) { half = 540 * w; game = Play(Q.has("t") ? +Q.get("seed") || 5 : Date.now() % 1e6 | 0, Math.min(half, 1400)); } if (drawn !== canvas.width + "x" + canvas.height) drawn = lands();
+    w = canvas.width / canvas.height; if (!game) { half = 540 * w; game = Play(Q.has("t") ? +Q.get("seed") || 5 : Date.now() % 1e6 | 0, Math.min(half, 1400)); } if (drawn !== canvas.width + "x" + canvas.height) { load(); drawn = lands(); }
     if (game.t > T + .1) game = Play(+Q.get("seed") || 5, Math.min(half, 1400)); for (let i = 0; game.t < T && i < 40000; i++) game.step();
     const n1 = smooth((wx.night - .53) / .30), day = [mix(1, .295, n1), mix(1, .362, n1), mix(1, .545, n1)].map((v, i) => v * (1 - .05 * wx.cloud * (1 - n1)) * (1 - [0, .012, .06][i] * wx.dust * (1 - n1))), lit = [mix(1, .93, n1), mix(1, .905, n1), mix(1, .925, n1)]; tint = { day, lit }; const feast = game.feast ? T - game.feast.t : -1;
     g.disable(g.BLEND); let u = use(skyP, QUAD, [2]); g.uniform1i(u.paper, 1); set(u, { wide: w, night: n1, cloud: wx.cloud, dust: wx.dust }); quad(); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
