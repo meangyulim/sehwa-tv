@@ -103,7 +103,7 @@ run(T => {
   g.bindFramebuffer(g.FRAMEBUFFER, lightF); g.viewport(0, 0, CW, CH); g.clearColor(.5, .5, .5, 1); g.clear(g.COLOR_BUFFER_BIT); g.colorMask(true, true, true, false); drawFall(T, [.400, .408, .422], [.330, .340, .365]); /* snow and rain outside the window pass through the same light */ g.enable(g.BLEND); g.blendFunc(g.DST_COLOR, g.SRC_ALPHA); for (const q of seen) quad(castP, q);
   g.blendFunc(g.ZERO, g.ONE_MINUS_SRC_ALPHA); wire(wires.filter(l => l.deep < 2), ([x, y, z]) => { const k = 1 - z / LAMP[2], soft = .0016 + .0052 * z / 1.2; const Y = LAMP[1] + (y - LAMP[1]) / k; return [LAMP[0] + (x - LAMP[0]) / k, Y, soft, Math.min(.6, .0011 / k / soft) * smooth((Y - AT[1] - .24) / .12)]; }, [0, 0, 0, .34], w);
   g.colorMask(true, true, true, true); g.bindFramebuffer(g.FRAMEBUFFER, null); g.activeTexture(g.TEXTURE3); g.generateMipmap(g.TEXTURE_2D); g.viewport(0, 0, canvas.width, canvas.height); g.disable(g.BLEND); const u = use(wallP, QUAD, [2]); g.uniform1i(u.light, 3); g.uniform1i(u.grain, 2); for (const [n, v] of Object.entries({ wide: w, night: wx.night, cloud: wx.cloud, on })) g.uniform1f(u[n], v); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND);
-  g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); const iron = .10 + .42 * wx.night; wire(wires, ([x, y]) => [x, y, .0013, 1], [iron, iron, iron * 1.08, 1], w);
+  g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); const iron = .10 + .42 * wx.night; wire(wires, ([x, y]) => [x, y, Math.max(.0013, .95 / canvas.height), 1], [iron, iron, iron * 1.08, 1], w);
   for (const q of seen.sort((a, b) => a.z - b.z)) { g.blendFunc(g.DST_COLOR, g.SRC_ALPHA); quad(glassP, q); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); quad(shineP, q); }
   words(T > 7.5);
 });
