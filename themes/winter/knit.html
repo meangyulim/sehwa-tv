@@ -17,16 +17,18 @@
   #t1 { left: 2vw; top: calc(var(--u) * 3); width: calc(var(--u) * 67); height: calc(var(--u) * 30.4); }
   #t3 { left: 2vw; top: calc(var(--u) * 77.6); width: calc(var(--u) * 66); height: calc(var(--u) * 19.6); } #t4 { right: 2vw; top: calc(var(--u) * 77.6); width: calc(var(--u) * 68); height: calc(var(--u) * 19.6); }
   #row, #today { position: absolute; color: var(--ink); white-space: nowrap; transition: opacity 2.5s; } .bare #row, .bare #today { opacity: 0; }
-  #row { left: 50%; top: calc(var(--u) * 41.4); height: calc(var(--u) * 5.6); line-height: calc(var(--u) * 5.6); padding: 0 calc(var(--u) * 2.4); margin-left: calc(var(--u) * -86); font-size: calc(var(--u) * 2.7); z-index: 1; } #row b { font-weight: 400; font-size: calc(var(--u) * 3.2); margin-right: .6em; } #scale { margin-left: 1.4em; } #scale em { font-style: normal; font-size: calc(var(--u) * 2.2); color: var(--soft); margin: 0 .5em; } #scale i { display: inline-block; width: calc(var(--u) * 1.9); height: calc(var(--u) * 2.2); vertical-align: middle; margin-top: calc(var(--u) * -.4); box-shadow: inset 0 0 0 calc(var(--u) * .16) rgba(37, 51, 95, .35); }
+  #weeks { transition: opacity 2.5s; } .bare #weeks { opacity: 0; } #weeks span { position: absolute; top: calc(var(--u) * 43.1); margin-left: calc(var(--u) * -.4); font-size: calc(var(--u) * 2.3); line-height: 1; color: #f4ead4; white-space: nowrap; text-shadow: 0 0 calc(var(--u) * .5) #1a2550, 0 0 calc(var(--u) * .2) #1a2550; }
+  .mark { position: absolute; top: calc(var(--u) * 68.5); font-size: calc(var(--u) * 2.6); line-height: calc(var(--u) * 3.2); color: #25335f; text-shadow: 0 0 calc(var(--u) * .5) #f6efde, 0 0 calc(var(--u) * .25) #f6efde; white-space: nowrap; transition: opacity 2.5s; } .bare .mark { opacity: 0; }
+  #row { left: 50%; top: calc(var(--u) * 35.0); height: calc(var(--u) * 5.6); line-height: calc(var(--u) * 5.6); padding: 0 calc(var(--u) * 2.4); margin-left: calc(var(--u) * -86); font-size: calc(var(--u) * 2.7); z-index: 1; } #row b { font-weight: 400; font-size: calc(var(--u) * 3.2); margin-right: .6em; } #scale { margin-left: 1.4em; } #scale em { font-style: normal; font-size: calc(var(--u) * 2.2); color: var(--soft); margin: 0 .5em; } #scale i { display: inline-block; width: calc(var(--u) * 1.9); height: calc(var(--u) * 2.2); vertical-align: middle; margin-top: calc(var(--u) * -.4); box-shadow: inset 0 0 0 calc(var(--u) * .16) rgba(37, 51, 95, .35); }
   #row::after, #today::after { left: calc(var(--u) * .5); top: calc(var(--u) * .5); right: calc(var(--u) * .5); bottom: calc(var(--u) * .5); border-width: calc(var(--u) * .18); }
-  #today { top: calc(var(--u) * 41.4); height: calc(var(--u) * 5.6); line-height: calc(var(--u) * 5.6); padding: 0 calc(var(--u) * 2.2); font-size: calc(var(--u) * 2.7); } #today b { font-weight: 400; font-size: calc(var(--u) * 3.2); color: var(--red); margin-left: .4em; }
+  #today { top: calc(var(--u) * 35.0); height: calc(var(--u) * 5.6); line-height: calc(var(--u) * 5.6); padding: 0 calc(var(--u) * 2.2); font-size: calc(var(--u) * 2.7); } #today b { font-weight: 400; font-size: calc(var(--u) * 3.2); color: var(--red); margin-left: .4em; }
   @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #27386b; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
 </style>
 </head>
 <body data-more>
 <canvas id="scene"></canvas>
 <div class="tag" id="t1"></div><div class="tag" id="t3"></div><div class="tag" id="t4"></div>
-<div class="tag" id="row"><b>날씨 목도리</b>하루에 한 줄, 그날 기온의 색으로 뜹니다<span id="scale"><em>추운 날</em><i></i><i></i><i></i><i></i><i></i><i></i><i></i><em>포근한 날</em></span></div><div class="tag" id="today"></div>
+<div class="tag" id="row"><b>날씨 목도리</b>날마다 한 줄, 줄의 색은 그날 기온<span id="scale"><em>추운 날</em><i></i><i></i><i></i><i></i><i></i><i></i><i></i><em>포근한 날</em></span></div><div class="tag" id="today"></div><div class="mark" id="till"></div><div id="weeks"></div>
 <script src="../plan.js"></script>
 <script src="../agenda.js"></script>
 <script src="../full.js"></script>
@@ -66,9 +68,7 @@ const FLAKE = ["....#....", ".#..#..#.", "..#.#.#..", "...###...", "####.####", 
 function cloth(GW) {
   const c = document.createElement("canvas"), a = c.getContext("2d"), cx = GW >> 1; c.width = GW; c.height = GH; const dot = (x, y, col, w = 1, h = 1) => { a.fillStyle = col; a.fillRect(x, y, w, h); }, stamp = (rows, x, y, col) => rows.forEach((r, v) => { for (let u = 0; u < r.length; u++) if (r[u] === "#") dot(x + u, y + v, col); });
   dot(0, 0, NAVY, GW, GH); for (let y = 3; y < GH; y += 6) for (let x = wrap(cx, 6) - 6 + (y % 12 < 6 ? 0 : 3); x < GW; x += 6) dot(x, y, LICE);
-  /* a border of points above the row */
   const band = (y0, h) => { dot(0, y0, DEEP, GW, h); dot(0, y0, CREAM, GW, 1); dot(0, y0 + h - 1, CREAM, GW, 1); };
-  band(60, 11); for (let x = 0; x < GW; x++) { const q = wrap(x - cx, 10), v = Math.abs(q - 5); dot(x, 62 + v, CREAM); dot(x, 63 + v, CREAM); if (q === 0) dot(x, 68, RED), dot(x - 1, 68, RED), dot(x, 67, RED), dot(x - 1, 67, RED); if (q === 5) dot(x, 62, GOLD), dot(x - 1, 62, GOLD); }
   /* snow on which they stand */
   for (let x = 0; x < GW; x++) { const top = FEET - 1 + Math.round(.9 * Math.sin((x - cx) * .21) + .6 * Math.sin((x - cx) * .083 + 1)); dot(x, top, CREAM, 1, 130 - top); if ((x - cx) % 7 === 0) dot(x, top + 3, "#d9dfee"); if ((x - cx) % 11 === 4) dot(x, top + 5, "#d9dfee"); }
   /* a border of snowflakes, hearts between them */
@@ -88,7 +88,7 @@ picture("../newyear/pixel/dots.png").then(sheet => {
   const box = (x0, y0, w, h, q, c, a, flip) => { if (n >= SPACE || x0 > GW || x0 + w < 0) return; const x1 = x0 + w, y1 = y0 + h, i = n * 48; let u0 = q[0] / SHEET.w, u1 = (q[0] + q[2]) / SHEET.w; const v0 = q[1] / SHEET.h, v1 = (q[1] + q[3]) / SHEET.h; if (flip) { const u = u0; u0 = u1; u1 = u; } corner(i, x0, y0, u0, v0, c, a); corner(i + 8, x1, y0, u1, v0, c, a); corner(i + 16, x0, y1, u0, v1, c, a); data.copyWithin(i + 24, i + 8, i + 24); corner(i + 40, x1, y1, u1, v1, c, a); n++; };
   const put = (name, x, y, o = NONE) => { const q = P[name]; if (!q) return; box(Math.round(o.flip ? x - (q[4] + q[2]) : x + q[4]), Math.round(y + q[5]), q[2], q[3], q, o.c || WHITE, 1, o.flip); }, bar = (x, y, w, h, c) => box(Math.round(x), Math.round(y), w, h, [P.px[0] + 1, P.px[1] + 1, 1, 1], c, 1);
   document.querySelectorAll("#scale i").forEach((e, i) => { e.style.background = `rgb(${WARMTH[i][1].map(v => Math.round(v * 255)).join()})`; });
-  const CR = hex(CREAM), RD = hex(RED), GD = hex(GOLD), DK = hex("#1f2d59"), tag = $("today"); let said = "";
+  const CR = hex(CREAM), RD = hex(RED), GD = hex(GOLD), DK = hex("#1f2d59"), tag = $("today"); let said = "", said2 = "";
 
   run(T => {
     /* the small picture has as many stitches across as the window is wide */
@@ -97,28 +97,31 @@ picture("../newyear/pixel/dots.png").then(sheet => {
     g.bindFramebuffer(g.FRAMEBUFFER, frame); g.viewport(0, 0, GW, GH); g.disable(g.BLEND); let u = use(clothP, QUAD, [2]); g.uniform1i(u.pic, 2); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
     /* snow, a stitch at a time; a light runs along the upper border */
     for (let i = 0; i < 70 + 90 * wx.snow; i++) { const x = Math.floor(chance(i, 1) * GW), sp = 1.6 + 3.4 * chance(i, 2), y = 72 + Math.floor(wrap(chance(i, 3) * 50 + T * sp, 50)), sway = Math.round(Math.sin(T * .5 + i) * 1.2); if (y < FEET - 4) bar(x + sway, y, 1, 1, i % 4 ? CR : [.72, .80, .95]); }
-    { const k = wrap(Math.floor(T * 5), Math.ceil(GW / 10) + 6) - 3, x = wrap(cx, 10) - 10 + k * 10 - 5; bar(x - 1, 62, 2, 1, CR); bar(x - 1, 61, 2, 1, GD); bar(x - 2, 62, 1, 1, GD); bar(x + 1, 62, 1, 1, GD); }
     for (let x = wrap(cx, 22) - 22, i = 0; x < GW + 22; x += 22, i++) if ((beat + i * 3) % 9 === 0) { bar(x, 136, 1, 1, CR); bar(x - 1, 136, 1, 1, GD); bar(x + 1, 136, 1, 1, GD); bar(x, 135, 1, 1, GD); bar(x, 137, 1, 1, GD); }
     /* the row of the animals. Those the scarf has reached are warm and glad, the others shiver and wait */
-    const at = j => xr - 13 - j * 19.6, warm = j => left <= at(j) - 9;
-    ROW.forEach((k, j0) => { const j = ROW.length - 1 - j0, i = ROW[j], x = at(j), w = warm(j), hop = w && wrap(T * .9 - j * .35, 7) < .5 ? Math.round(3 * Math.sin(wrap(T * .9 - j * .35, 7) / .5 * Math.PI)) : 0, cold = !w && wrap(T * 1.3 + j * 2.1, 4) < 1.6, shake = cold ? (Math.floor(T * 11) % 2 ? 1 : 0) : 0, blink = wrap(T + j * 1.7, 4.3) < .14, mood = hop ? "g" : blink || cold ? "s" : "";
-      put("a" + i + "_0" + mood, x + shake, FEET - hop); if (!w && wrap(T * .45 + j * .37, 3) < 1.1) { const z = wrap(T * .45 + j * .37, 3) / 1.1; put("puff" + Math.min(2, Math.floor(z * 3)), x + 13 + z * 4, FEET - 17 - z * 6); } if (hop > 1) put("heart", x + 4, FEET - 36 - hop); });
-    /* the scarf: a stripe for every day; the stripe of today grows with the hours */
-    const top = x => FEET - 12 + Math.round(.8 * Math.sin(x * .085 - T * 1.1)), HIGH = 8;
-    for (let d = 0; d <= s.n; d++) { const x0 = xr - (s.n - d + 1) * WIDE, c = warmth(tempOf(s, d)), dark = c.map(v => v * .8), today = d === s.n, done = today ? Math.floor(s.part * WIDE * HIGH) : WIDE * HIGH; for (let u2 = 0; u2 < WIDE; u2++) { const x = x0 + u2, y = top(x); if (x < -1 || x > GW) continue; const full = today ? Math.min(HIGH, Math.max(0, done - u2 * HIGH)) : HIGH; if (!full && !(today && u2 * HIGH === done)) continue; if (full) { bar(x, y + HIGH - full - 1, 1, full + 2, DK); bar(x, y + HIGH - full, 1, full, u2 === 0 ? dark : c); if (u2 === 2 && full > 5) bar(x, y + 2, 1, 4, c.map(v => Math.min(1, v * 1.08 + .04))); }
-        if (today && Math.floor(done / HIGH) === u2 && full < HIGH && Math.floor(T * 2) % 2) bar(x, y + HIGH - full - 1, 1, 1, CR); } }
-    { const y = top(left); bar(left - 1, y - 1, 1, HIGH + 2, DK); for (let i = 0; i < 4; i++) { const sw = Math.floor(T * 1.5 + i) % 4 === 0 ? 1 : 0; bar(left - 4 - sw, y + i * 2, 3 + sw, 1, warmth(tempOf(s, 0))); } }
-    /* the rabbit knits: two needles that cross, and the thread that comes from the sheep */
-    const click = Math.floor(T * 3) % 2, rx = xr + 15, sx = Math.min(GW - 16, xr + 48), ty = top(xr);
-    for (let i = 0; i < 12; i++) { bar(xr - 2 + i, ty + (click ? 7 - Math.round(i * .8) : -2 + Math.round(i * .8)), 1, 1, GD); bar(xr - 2 + i, ty + (click ? -3 + Math.round(i * .7) : 6 - Math.round(i * .7)), 1, 1, [.98, .86, .55]); }
-    for (let x = xr + 6; x < sx - 6; x++) { const y = FEET - 3 + Math.round(1.4 * Math.sin(x * .5 - T * 3) * Math.min(1, (x - xr - 6) / 6)); if (x > rx + 9 || x < rx - 12) bar(x, y, 1, 1, CR); }
-    put("f0" + (wrap(T, 3.7) < .14 ? "s" : click && wrap(T, 9) < 2 ? "g" : ""), rx, FEET, { flip: true }); put("a7_0" + (wrap(T + 1, 5.1) < .14 ? "s" : wrap(T, 11) > 9.6 ? "g" : ""), sx, FEET - (wrap(T, 11) > 9.6 ? Math.round(2 * Math.abs(Math.sin(T * 6))) : 0), { flip: true });
-    { const bx = sx - 17 + Math.round(Math.sin(T * .8)), by = FEET - 5; for (let v = -3; v <= 3; v++) for (let w = -3; w <= 3; w++) if (v * v + w * w <= 10) bar(bx + w, by + v, 1, 1, (w + v + Math.floor(T * 2)) % 3 === 0 ? [.84, .80, .70] : CR); }
+    const at = j => xr - 27 - j * 18.6, warm = j => left <= at(j) - 8, HIGH = 8, COLD = [.80, .87, 1], wave = x => Math.round(2 * Math.sin(x * .07 - T * 1.6)), high = x => FEET - 39 + wave(x) + Math.round(11 * smooth((x - xr + 17) / 15));
+    /* the stripe of a day at this place; nothing where the scarf has not come yet, or is not knitted yet today */
+    const done = Math.floor(s.part * WIDE * HIGH), stripe = x => { const back = Math.floor((xr - 1 - x) / WIDE), d = s.n - back; if (x >= xr || d < 0) return null; const u2 = (x - (xr - (back + 1) * WIDE)), full = back ? HIGH : Math.min(HIGH, Math.max(0, done - u2 * HIGH)), c = warmth(tempOf(s, d)); return { c: u2 === 0 ? c.map(v => v * .8) : c, full, d, u2 }; };
+    const piece = (x, y) => { const q = stripe(x); if (!q || !q.full) return; bar(x, y + HIGH - q.full - 1, 1, q.full + 2, DK); bar(x, y + HIGH - q.full, 1, q.full, q.c); if (q.u2 === 2 && q.full > 4) bar(x, y + 2, 1, 4, q.c.map(v => Math.min(1, v * 1.08 + .04))); };
+    /* the friends carry it over their heads, and it goes up and down along the row; those it has not reached yet shiver and wait */
+    ROW.forEach((k, j0) => { const j = ROW.length - 1 - j0, i = ROW[j], x = Math.round(at(j)), w = warm(j), up = w ? Math.max(0, -wave(x)) : 0, cold = !w && wrap(T * 1.3 + j * 2.1, 4) < 2.2, shake = cold ? (Math.floor(T * 11) % 2 ? 1 : 0) : 0, blink = wrap(T + j * 1.7, 4.3) < .14, glad = w && wrap(T * .5 - j * .4, 6) < 1.2, mood = glad ? "g" : blink || cold ? "s" : "";
+      put("a" + i + "_0" + mood, x + shake, FEET - up, w ? NONE : { c: COLD }); if (!w && wrap(T * .45 + j * .37, 3) < 1.1) { const z = wrap(T * .45 + j * .37, 3) / 1.1; put("puff" + Math.min(2, Math.floor(z * 3)), x + 13 + z * 4, FEET - 17 - z * 6); } if (glad && wrap(T * .5 - j * .4, 6) < .6) put("heart", x + 12, FEET - 24 - up); });
+    for (let x = Math.max(0, left); x < xr; x++) piece(x, high(x));
+    /* where it began: a fringe; and a mark above for every week */
+    if (left > 3) { const y = high(left), c = warmth(tempOf(s, 0)); bar(left - 1, y - 1, 1, HIGH + 2, DK); for (let f = 0; f < 4; f++) bar(left - 4 - (Math.floor(T * 1.5 + f) % 4 === 0 ? 1 : 0), y + f * 2, 3, 1, c); }
+    for (let d = 0; d <= s.n; d += 7) { const x = xr - (s.n - d + 1) * WIDE; if (x > 2) bar(x, high(x) - 4, 1, 3, CR); }
+    /* the rabbit knits: two long needles that cross, and the thread that comes from the ball beside the sheep */
+    const click = Math.floor(T * 2.6) % 2, rx = xr + 17, sx = Math.min(GW - 16, xr + 52), ty = high(xr - 1), tip = [xr - 3, ty + (click ? 0 : 6)], tip2 = [xr - 3, ty + (click ? 6 : 0)], needle = (x0, y0, x1, y1, c) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let m = 0; m <= n; m++) { const x = Math.round(x0 + (x1 - x0) * m / n), y = Math.round(y0 + (y1 - y0) * m / n); bar(x, y, 1, 2, c); } bar(x1 - 1, y1 - 1, 3, 3, c); bar(x1, y1, 1, 1, [1, .96, .8]); };
+    for (let x = xr + 4; x < sx - 9; x++) { const y = FEET - 3 + Math.round(1.4 * Math.sin(x * .5 - T * 3) * Math.min(1, (x - xr - 4) / 6)); if (x > rx + 9 || x < rx - 13) bar(x, y, 1, 1, CR); }
+    put("f0" + (wrap(T, 3.7) < .14 ? "s" : click && wrap(T, 9) < 2 ? "g" : ""), rx, FEET, { flip: true }); needle(tip[0], tip[1], rx - 5, ty + 11, GD); needle(tip2[0], tip2[1], rx - 3, ty - 3, [.98, .86, .55]);
+    if (Math.floor(T * 2.6 * 2) % 2) bar(xr - 1, ty + 3, 1, 1, CR);
+    put("a7_0" + (wrap(T + 1, 5.1) < .14 ? "s" : wrap(T, 11) > 9.6 ? "g" : ""), sx, FEET - (wrap(T, 11) > 9.6 ? Math.round(2 * Math.abs(Math.sin(T * 6))) : 0), { flip: true });
+    { const bx = sx - 18 + Math.round(Math.sin(T * .8)), by = FEET - 6, spin = Math.floor(T * 3); for (let v = -5; v <= 5; v++) for (let w = -5; w <= 5; w++) { const r2 = v * v + w * w; if (r2 <= 27) bar(bx + w, by + v, 1, 1, r2 > 19 ? [.80, .76, .66] : (w * 2 + v + spin) % 4 === 0 ? [.84, .80, .70] : CR); } }
     flush();
     /* onto the window: stitches. At first the piece is knitted before your eyes */
     g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, canvas.width, canvas.height); g.disable(g.BLEND); u = use(knitP, QUAD, [2]); g.uniform1i(u.pic, 1); g.uniform2f(u.cells, GW, GH); g.uniform1f(u.made, T < 3.4 ? GH * smooth(T / 3.2) : GH + 9); g.uniform1f(u.soft, Math.max(.035, .75 * GH / canvas.height)); g.uniform1f(u.dim, mix(1, .84, night)); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
     /* the small label beside the needles */
-    const t = ahead && ahead.current && s.real ? ahead.current.temperature_2m : tempOf(s, s.n), text = `${s.n + 1}번째 줄 <b>${String(Math.round(t)).replace("-", "−")}°</b>`; if (text !== said) { said = text; tag.innerHTML = text; } tag.style.right = `calc(50% - ${(xr - cx - 5) / GH * 100 * (innerWidth / innerHeight < 1.73 ? 56.25 / 100 * innerWidth / innerHeight : 1)}vh)`;
+    const t = ahead && ahead.current && s.real ? ahead.current.temperature_2m : tempOf(s, s.n), text = `오늘 뜨는 줄 <b>${String(Math.round(t)).replace("-", "−")}°</b>`, rest = DAYS_ALL - 1 - s.n, end = rest > 0 ? `${s.n + 1}일째 · 2월 28일 완성까지 ${rest}일` : "오늘 목도리가 완성돼요", k = 100 / GH * (innerWidth / innerHeight < 1.73 ? .5625 * innerWidth / innerHeight : 1), day = d => { const q = new Date(s.first.getFullYear(), 0, 16 + d); return `${q.getMonth() + 1}월 ${q.getDate()}일`; }; if (end + GW !== said2) { said2 = end + GW; $("till").textContent = end; $("till").style.right = `calc(50% - ${(xr - cx + 4) * k}vh)`; let h = ""; for (let d = 0; d <= s.n - 3; d += 7) { const x = xr - (s.n - d + 1) * WIDE; if (x > 12) h += `<span style="left: calc(50% + ${(x - cx) * k}vh)">${day(d)}${d ? "" : " 첫 줄"}</span>`; } $("weeks").innerHTML = h; } if (text !== said) { said = text; tag.innerHTML = text; } tag.style.right = `calc(50% - ${(xr - cx - 5) / GH * 100 * (innerWidth / innerHeight < 1.73 ? 56.25 / 100 * innerWidth / innerHeight : 1)}vh)`;
   });
 });
 </script>
