@@ -137,24 +137,25 @@ function run(draw) {
 const ROOT = location.pathname.replace(/themes\/.*/, "");
 {
   const bar = document.createElement("div"), looking = Q.has("preview"), button = (label, act) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { act(b); show(); }; bar.append(b); return b; }; bar.id = "look"; document.body.append(bar);
-  const list = () => location.href = ROOT + "preview/", fullButton = () => { if (!TV && !hall.fullscreenEnabled) return; const b = button("", full), say = () => { try { b.textContent = isFull() ? "전체 화면 끄기" : "전체 화면"; } catch (e) {} }; for (const n of ["fullscreenchange", "webkitfullscreenchange"]) hall.addEventListener(n, say); say(); return b; };
-  let hide, x = null, y, first; const open = () => !document.body.classList.contains("idle"), close = () => { document.body.classList.add("idle"); if (bar.contains(document.activeElement)) document.activeElement.blur(); }, show = (ms = 7000) => { document.body.classList.remove("idle"); clearTimeout(hide); hide = setTimeout(close, ms); };
+  const list = () => location.href = ROOT + "preview/", fullButton = () => { if (!TV && !hall.fullscreenEnabled) return; const b = button("", () => { full(); setTimeout(close, 600); }), say = () => { try { b.textContent = isFull() ? "전체 화면 끄기" : "전체 화면"; } catch (e) {} }; for (const n of ["fullscreenchange", "webkitfullscreenchange"]) hall.addEventListener(n, say); say(); return b; };
+  let hide, x = null, y, first, wide; const open = () => !document.body.classList.contains("idle"), close = () => { document.body.classList.add("idle"); if (bar.contains(document.activeElement)) document.activeElement.blur(); }, show = (ms = 7000) => { document.body.classList.remove("idle"); clearTimeout(hide); hide = setTimeout(close, ms); };
   if (looking) {
     const all = (PLAN.find(p => (p.drafts || []).some(d => location.pathname.endsWith(d[0]))) || { drafts: [[location.pathname.slice(ROOT.length), document.title, ]] }).drafts, here = all.findIndex(d => location.pathname.endsWith(d[0])), LOOKS = [["지금 날씨", null], ["눈 오는 날", { snow: .85, cloud: .7 }], ["비 오는 날", { rain: .8, cloud: .9 }], ["해 진 뒤", { night: 1 }]];
     let look = clamp(+Q.get("look") || 0, 0, 3) | 0; const go = n => location.href = ROOT + all[(here + n + all.length) % all.length][0] + "?preview&look=" + look; tried = LOOKS[look][1];
     const b = document.createElement("b"); b.textContent = all[here].slice(1, 3).filter(q => q).join(", "); bar.append(b); if (all.length > 1) { button("이전", () => go(-1)); first = button("다음", () => go(1)); }
-    const air = button("날씨: " + LOOKS[look][0], () => { look = (look + 1) % 4; tried = LOOKS[look][1]; air.textContent = "날씨: " + LOOKS[look][0]; }); air.className = "air"; fullButton(); button("목록", list);
+    const air = button("날씨: " + LOOKS[look][0], () => { look = (look + 1) % 4; tried = LOOKS[look][1]; air.textContent = "날씨: " + LOOKS[look][0]; }); air.className = "air"; wide = fullButton(); button("목록", list);
   } else { first = fullButton(); first = button("다른 화면 보기", list) && first || bar.lastChild; }
-  const pick = n => { const all = [...bar.querySelectorAll("button")], at = all.indexOf(document.activeElement); (at < 0 ? first : all[(at + n + all.length) % all.length]).focus(); };
+  /* a work opened on a television: OK makes it large first */
+  const start = () => TV && wide && !isFull() ? wide : first, pick = n => { const all = [...bar.querySelectorAll("button")], at = all.indexOf(document.activeElement); (at < 0 ? start() : all[(at + n + all.length) % all.length]).focus(); };
   addEventListener("keydown", e => {
     const k = e.key, on = bar.contains(document.activeElement) && open(); if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(k)) { pick(on ? (k === "ArrowLeft" || k === "ArrowUp" ? -1 : 1) : 0); show(); }
-    else if (k === "Enter") { if (on) { show(); return; } if (!isFull()) full(); else { show(); first.focus(); } }      // on a button the browser presses it itself
+    else if (k === "Enter") { if (on) { show(); return; } if (!isFull()) full(); else { show(); start().focus(); } }      // on a button the browser presses it itself
     else if (["Escape", "Backspace", "XF86Back", "GoBack"].includes(k) || e.keyCode === 10009) { if (looking) list(); else if (open()) close(); else return; }
     else if (k.toLowerCase() === "f") full(); else return; e.preventDefault();
   });
   addEventListener("mousemove", e => { if (x !== null && (x !== e.screenX || y !== e.screenY)) show(TV ? 7000 : 4000); x = e.screenX; y = e.screenY; }); addEventListener("click", e => { if (bar.contains(e.target) || TV && !isFull()) return; show(); if (TV) first.focus(); }); if (!TV && !looking) addEventListener("dblclick", full);
-  if (looking) { show(9000); first && first.focus(); } else document.body.classList.add("idle");
+  if (looking) { show(9000); const b = start(); b && b.focus(); } else document.body.classList.add("idle");
   if (TV && !looking) setTimeout(() => { if (isFull()) return; const d = document.createElement("div"); d.id = "hint"; d.textContent = "리모컨 확인 버튼을 누르면 전체 화면이 됩니다"; document.body.append(d); setTimeout(() => d.classList.add("on"), 50); const off = () => { d.classList.remove("on"); setTimeout(() => d.remove(), 900); }; setTimeout(off, 9000); hall.addEventListener("fullscreenchange", off); }, 2500);
 }
 const awake = () => { if (navigator.wakeLock && document.visibilityState === "visible") navigator.wakeLock.request("screen").catch(() => {}); }; document.addEventListener("visibilitychange", awake); awake();
