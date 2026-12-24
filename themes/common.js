@@ -22,16 +22,19 @@ tell(); setInterval(tell, 1000);
 /* ── the weather: what it is, and how far the picture has already followed it ── */
 const wx = { snow: 0, rain: 0, cloud: .2, dust: 0, night: 0 }, sky = { snow: 0, rain: 0, cloud: .2, dust: 0, rise: 7.75, set: 17.35 };
 const SKY = [[[0], "맑음"], [[1, 2], "구름 조금"], [[3], "흐림"], [[45, 48], "안개"], [[51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82], "비"], [[71, 73, 75, 77, 85, 86], "눈"], [[95, 96, 99], "천둥번개"]];
-async function askSky() {
-  try {
-    const [a, b] = await Promise.all(["https://api.open-meteo.com/v1/forecast?latitude=37.5&longitude=127.0&current=temperature_2m,rain,showers,snowfall,weather_code,cloud_cover&daily=sunrise,sunset&timezone=Asia%2FSeoul&forecast_days=1", "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.5&longitude=127.0&current=pm10,pm2_5&timezone=Asia%2FSeoul"].map(u => fetch(u).then(r => r.json())));
-    const c = a.current, w = (SKY.find(q => q[0].includes(c.weather_code)) || [0, ""])[1], p = b.current || {}, bad = p.pm2_5 > 75 || p.pm10 > 150 ? "매우 나쁨" : p.pm2_5 > 35 || p.pm10 > 80 ? "나쁨" : p.pm2_5 > 15 || p.pm10 > 30 ? "보통" : "좋음", hour = q => +q.slice(11, 13) + q.slice(14, 16) / 60;
-    sky.snow = w === "눈" ? .5 + clamp(c.snowfall / 1.5) * .5 : 0; sky.rain = w === "비" || w === "천둥번개" ? .4 + clamp((c.rain + c.showers) / 4) * .6 : 0; sky.cloud = c.cloud_cover / 100; sky.dust = clamp((p.pm2_5 - 35) / 60); sky.rise = hour(a.daily.sunrise[0]); sky.set = hour(a.daily.sunset[0]);
-    $("sky").textContent = `${String(Math.round(c.temperature_2m)).replace("-", "−")}° ${w}, 미세먼지 ${bad}`;
-  } catch (e) { $("sky").textContent = ""; }                 // no connection: the theme shows its usual face
-}
+/* two services, asked apart: one that fails or is late never hides the other. What was heard last stays for three hours */
+const heard = { air: ["", 0], dust: ["", 0] }, sayDay = () => $("sky").textContent = ["air", "dust"].map(n => Date.now() - heard[n][1] < 108e5 ? heard[n][0] : "").filter(q => q).join(", ");
+const hour = q => +q.slice(11, 13) + q.slice(14, 16) / 60, SERVICES = {
+  air: ["https://api.open-meteo.com/v1/forecast?latitude=37.5&longitude=127.0&current=temperature_2m,rain,showers,snowfall,weather_code,cloud_cover&daily=sunrise,sunset&timezone=Asia%2FSeoul&forecast_days=1", a => {
+    const c = a.current, w = (SKY.find(q => q[0].includes(c.weather_code)) || [0, ""])[1]; sky.snow = w === "눈" ? .5 + clamp(c.snowfall / 1.5) * .5 : 0; sky.rain = w === "비" || w === "천둥번개" ? .4 + clamp((c.rain + c.showers) / 4) * .6 : 0; sky.cloud = c.cloud_cover / 100; sky.rise = hour(a.daily.sunrise[0]); sky.set = hour(a.daily.sunset[0]);
+    return `${String(Math.round(c.temperature_2m)).replace("-", "−")}° ${w}`; }],
+  dust: ["https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.5&longitude=127.0&current=pm10,pm2_5&timezone=Asia%2FSeoul", b => {
+    const p = b.current; if (p.pm2_5 == null || p.pm10 == null) throw 0; sky.dust = clamp((p.pm2_5 - 35) / 60); return "미세먼지 " + (p.pm2_5 > 75 || p.pm10 > 150 ? "매우 나쁨" : p.pm2_5 > 35 || p.pm10 > 80 ? "나쁨" : p.pm2_5 > 15 || p.pm10 > 30 ? "보통" : "좋음"); }],
+};
+function ask(n) { const [url, read] = SERVICES[n]; let done = false; const again = ms => { if (!done) { done = true; setTimeout(() => ask(n), ms); } }; setTimeout(() => again(1000), 20000);
+  fetch(url).then(r => r.json()).then(a => { heard[n] = [read(a), Date.now()]; sayDay(); again(15 * 60000); }).catch(() => { sayDay(); again(60000); }); }
 if (Q.get("wx")) { const w = Q.get("wx"); Object.assign(sky, { clear: { cloud: 0 }, cloud: { cloud: 1 }, snow: { snow: .8, cloud: .8 }, rain: { rain: .8, cloud: .9 }, dust: { dust: 1, cloud: .4 } }[w]); $("sky").textContent = { clear: "2° 맑음, 미세먼지 좋음", cloud: "1° 흐림, 미세먼지 보통", snow: "−3° 눈, 미세먼지 좋음", rain: "4° 비, 미세먼지 좋음", dust: "3° 구름 조금, 미세먼지 나쁨" }[w] || ""; }
-else if (location.protocol !== "about:") { askSky(); setInterval(askSky, 15 * 60000); }
+else for (const n in SERVICES) ask(n);
 let tried;                                                   // the preview may ask for another weather: undefined outside the preview, null: as it is
 function follow(k) {
   const d = now(), h = d.getHours() + d.getMinutes() / 60; sky.night = 1 - smooth((h - sky.rise + .7) / 1.2) * smooth((sky.set + .7 - h) / 1.2);
