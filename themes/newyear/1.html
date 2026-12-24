@@ -33,8 +33,8 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 void main() {
   float y = (uv.y - ${HORIZON}) / ${(1 - HORIZON).toFixed(2)}, low = exp(-max(y, 0.) * 3.4), d = length(vec2((uv.x - sun.x) * wide, uv.y - sun.y));
   vec3 c = mix(vec3(.022, .024, .058), vec3(.05, .062, .13), day);
-  c += low * mix(vec3(.13, .040, .050), vec3(.25, .095, .070), day) * (.35 + .65 * up) * exp(-pow((uv.x - sun.x) * 1.45, 2.));
-  c += low * low * low * vec3(.36, .15, .045) * (.3 + .7 * up) * exp(-pow((uv.x - sun.x) * 2.1, 2.));
+  c += low * mix(vec3(.13, .040, .050), vec3(.25, .095, .070), day) * (.35 + .65 * up) * exp(-sq((uv.x - sun.x) * 1.45));
+  c += low * low * low * vec3(.36, .15, .045) * (.3 + .7 * up) * exp(-sq((uv.x - sun.x) * 2.1));
   c += vec3(.62, .225, .045) * up * exp(-d * 3.4) * .62 * (1. - .45 * cloud);
   float r = d / .2727; c += body * (vec3(.62, .19, .025) * smoothstep(1.02, .90, r) * (.42 + .58 * (1. - r * r)) + vec3(.42, .20, .05) * exp(-r * r * 3.2));
   if (y < 0.) c = c * vec3(.12, .13, .22) * (1. + y * 1.2) + vec3(.004, .006, .018);
@@ -46,7 +46,7 @@ float swell(vec2 p) { return .50 * sin(p.x * .62 + p.y * .9 - T * .34) + .30 * s
 void main() {
   float z = 1. / (.075 + .925 * q.y * q.y), x = q.x * wide * .62 * z, h = swell(vec2(x, z * 1.25)), e = swell(vec2(x, z * 1.25 + .12)) - h;
   vec2 p = vec2(.5 + x / z / wide, ${HORIZON} - (.345 - .055 * h) / z + .022);
-  float near = 1. / z, path = exp(-pow((p.x - sun.x) * wide / (.05 + .36 * near), 2.)), glint = pow(max(0., sin(q.z * 90. + T * (.5 + q.w * 1.3) + x * 2.)), 14.), face = clamp(.5 + e * 3.2, 0., 1.);
+  float near = 1. / z, path = exp(-sq((p.x - sun.x) * wide / (.05 + .36 * near))), glint = pow(max(0., sin(q.z * 90. + T * (.5 + q.w * 1.3) + x * 2.)), 14.), face = clamp(.5 + e * 3.2, 0., 1.);
   vec3 deep = mix(vec3(.13, .17, .42), vec3(.24, .30, .60), day), fire = mix(vec3(1., .42, .16), vec3(1., .80, .50), clamp(path * .8 + glint * .5, 0., 1.));
   float a = (.10 + .95 * face * face) * (.30 + .70 * near); vec3 c = deep * a * 2.3 + fire * path * up * (.18 + .75 * face + 1.6 * glint) + vec3(.9, .55, .42) * glint * .28 * up;
   float far = smoothstep(.0, .10, q.y); colour = vec4(c * far, 1.); gl_Position = vec4(p * 2. - 1., 0., 1.); gl_PointSize = max(1.3, (1.2 + 1.9 * near + 1.9 * glint * path) * tall / 1080.);
@@ -61,7 +61,7 @@ void main() {
   p += .0035 * vec2(sin(T * .8 + q.y * 60.), cos(T * .7 + q.z * 60.));
   float l = clamp((lost - q.x * .55) / .45, 0., 1.); p += l * l * vec2(.25 * sin(q.y * 20. + l * 3.), -1.25 - q.z * .5);
   vec2 at = vec2(sun.x + p.x * size / wide, sun.y + p.y * size); float under = at.y - ${HORIZON} + .012;
-  float heat = 1. - r * r, band = exp(-pow((e.x + e.y * .5 - mod(T * .16, 5.) + 2.2) * 2.6, 2.)), wink = pow(max(0., sin(T * (.7 + q.y) + q.z * 50.)), 24.);
+  float heat = 1. - r * r, band = exp(-sq((e.x + e.y * .5 - mod(T * .16, 5.) + 2.2) * 2.6)), wink = pow(max(0., sin(T * (.7 + q.y) + q.z * 50.)), 24.);
   vec3 ember = mix(vec3(1., .30, .09), mix(vec3(1., .56, .20), vec3(1., .84, .55), smoothstep(.35, 1., heat)), smoothstep(0., .5, heat)) * (.66 + .34 * boil + .30 * heat);
   vec3 gold = mix(vec3(.98, .70, .40), vec3(1., .93, .78), clamp(.30 + .35 * sin(e.x * 3. - e.y * 5. - T * .5) + band, 0., 1.)) * (.74 + .5 * band);
   vec3 c = mix(ember, gold, k) + vec3(1., .85, .6) * (wink * .9 + m * .15);

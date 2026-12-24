@@ -52,7 +52,7 @@ void main() {
     ink = mix(ink, c, .50 * smoothstep(.13, 0., y + n * .05)); c = mix(c, ink, a); lamp *= 1. - .75 * a; }
   if (wet) {
     float z = 1. / (deep + .040), line = sin(z * 15. + T * .7 + 2.2 * sin(sx * 2.3 + T * .13) + sx * 1.5), gap = smoothstep(.10, .90, line) * smoothstep(.006, .06, deep);
-    vec3 water = mix(vec3(.66, .845, .82), vec3(.235, .585, .615), smoothstep(0., .17, deep)); water = mix(water, vec3(dot(water, vec3(.33))), .35 * cloud); c = mix(c, water, .26 + .40 * gap + .9 * deep); c += vec3(1., .9, .75) * smoothstep(.80, 1., line) * .22 * exp(-pow((sx + .195) / (.12 + deep * 1.4), 2.));
+    vec3 water = mix(vec3(.66, .845, .82), vec3(.235, .585, .615), smoothstep(0., .17, deep)); water = mix(water, vec3(dot(water, vec3(.33))), .35 * cloud); c = mix(c, water, .26 + .40 * gap + .9 * deep); c += vec3(1., .9, .75) * smoothstep(.80, 1., line) * .22 * exp(-sq((sx + .195) / (.12 + deep * 1.4)));
     c = mix(vec3(1., .96, .88), c, smoothstep(.0, .0030, deep)); }
   c *= mix(vec3(1.), vec3(.30, .45, .56), night * (1. - lamp)); c += n * .055;                                             // printed grain
   gl_FragColor = vec4(c, 1.);

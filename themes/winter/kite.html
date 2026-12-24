@@ -45,7 +45,7 @@ void main() { vec2 p = vec2((uv.x - .5) * 1080. * wide, (1. - uv.y) * 1080.); fl
 const CROWD = [[8, -850], [9, -715, [-560, 452, 0]], [10, -585], [11, -455, [-300, 520, 1]], [0, -330], [7, -138], [1, 150], [2, 300, [430, 500, 2]], [3, 440], [4, 580, [690, 420, 3]], [5, 715], [6, 850]];
 const INKS = [["#ea625e", "#f6938c"], ["#f5c552", "#fbdf8e"], ["#6ea3e4", "#a5c8f2"], ["#fffaf0", "#e9eefb"]], TAILS = [[.92, .38, .37], [.96, .77, .32], [.43, .64, .90], [.96, .40, .42]];
 const STARS = Array.from({ length: 60 }, () => [rnd() * 2 - 1, rnd() * 600, rnd(), rnd() * TAU]), CLOUDS = [[-.72, 392, .9, 0], [.18, 96, .7, 1], [.66, 372, 1.05, 0], [-.30, 300, .6, 1]];
-Promise.all([picture(`../newyear/table/${FINE ? "table2" : "table"}.webp`), document.fonts ? document.fonts.load("100px Jua", "0123456789") : 0]).then(([sheet]) => {
+Promise.all([picture(`../newyear/table/${FINE ? "table2" : "table"}.webp`), document.fonts ? soft(document.fonts.load("100px Jua", "0123456789")) : 0]).then(([sheet]) => {
   const K = Kit(sheet), tag = $("wind"); let drawn = "", said = "";
   const things = () => K.draw(COMMON.concat([
     /* the shield kite: paper on five sticks, a band above, and the emblem where its window is */

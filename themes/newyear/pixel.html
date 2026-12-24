@@ -95,7 +95,7 @@ function speak(L, C) {
   put("face", by + mood, () => { if (by < 0) { const q = P["r0" + mood]; show(face, q[0] + 9 - (q[4] + 29), q[1] + 13 - (q[5] + 66), 30, 35); face.style.left = p(11); face.style.bottom = p(6); } else { const q = P["a" + by + "_0" + mood]; show(face, q[0], q[1], q[2], q[3]); face.style.left = p(Math.round(26 - q[2] / 2)); face.style.bottom = p(7); } });
 }
 
-Promise.all([picture("pixel/dots.png"), document.fonts ? Promise.all([document.fonts.load("40px Galmuri9", "가0"), document.fonts.load("96px 'Galmuri11 Bold'", "0123456789:")]) : 0]).then(([sheet]) => {
+Promise.all([picture("pixel/dots.png"), document.fonts ? soft(Promise.all([document.fonts.load("40px Galmuri9", "가0"), document.fonts.load("96px 'Galmuri11 Bold'", "0123456789:")])) : 0]).then(([sheet]) => {
   g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, sheet); near(); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); palette();
   const SPACE = 1000, data = new Float32Array(SPACE * 48), quads = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, quads); g.bufferData(g.ARRAY_BUFFER, data.byteLength, g.DYNAMIC_DRAW); let n = 0, W = 480, H = 270, S = 4, tint = [1, 1, 1];
   const set = (u, o) => { for (const k in o) { const v = o[k]; if (!u[k]) continue; if (typeof v === "number") g.uniform1f(u[k], v); else g[`uniform${v.length}fv`](u[k], v); } }, quad = () => g.drawArrays(g.TRIANGLE_STRIP, 0, 4);

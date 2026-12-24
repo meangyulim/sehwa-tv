@@ -81,9 +81,10 @@ precision highp float;
 #else
 precision mediump float;
 #endif
+float sq(float x) { return x * x; }
 `;
 function program(vs, fs, inputs) {
-  const p = g.createProgram(); for (const [k, s] of [[g.VERTEX_SHADER, "precision highp float;\n" + vs], [g.FRAGMENT_SHADER, LOW + fs]]) { const q = g.createShader(k); g.shaderSource(q, s); g.compileShader(q); if (!g.getShaderParameter(q, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(q)); g.attachShader(p, q); }
+  const p = g.createProgram(); for (const [k, s] of [[g.VERTEX_SHADER, "precision highp float;\nfloat sq(float x) { return x * x; }\n" + vs], [g.FRAGMENT_SHADER, LOW + fs]]) { const q = g.createShader(k); g.shaderSource(q, s); g.compileShader(q); if (!g.getShaderParameter(q, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(q)); g.attachShader(p, q); }
   inputs.forEach((n, i) => g.bindAttribLocation(p, i, n)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(p));
   const u = {}; for (let i = g.getProgramParameter(p, g.ACTIVE_UNIFORMS) - 1; i >= 0; i--) { const n = g.getActiveUniform(p, i).name.replace("[0]", ""); u[n] = g.getUniformLocation(p, n); } return { p, u, n: inputs.length };
 }
@@ -95,6 +96,8 @@ function texture(img, unit, wrap, form = g.LUMINANCE) {
   const t = g.createTexture(); g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true); g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texImage2D(g.TEXTURE_2D, 0, form, form, g.UNSIGNED_BYTE, img);
   for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, wrap ? g.REPEAT : g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, wrap ? g.REPEAT : g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); return t;
 }
+/* waiting for letters must never keep a screen from starting: a browser that cannot read a font goes on with another */
+const soft = p => Promise.race([Promise.resolve(p).catch(() => 0), new Promise(ok => setTimeout(ok, 6000))]);
 const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 /* the school emblem, drawn from its outline: ring, sun, open book, 世和 */
 const EMBLEM = { x: 109.7, y: 110, r: 99.6, book: "M48.8 87.1H91.5C98 87.1 105 90 109.7 94.6C114.4 90 121.4 87.1 127.9 87.1H170.4V133.2H127.9C121 133.2 114.5 136.5 109.7 141.7C104.9 136.5 98.4 133.2 91.5 133.2H48.8Z",

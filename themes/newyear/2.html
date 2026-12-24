@@ -34,19 +34,19 @@ void main() {
   float my = (uv.y - SHORE) / ${LAND.toFixed(2)};
   if (lake) {                                                // everything above the shore once more, upside down, drawn sideways by the ripples
     float z = 1. / (deep + .050); wave = sin(z * 7.5 + T * 1.02 + X * 2.2 + 2. * (fog2 - .5)) * .62 + sin(z * 15. - T * 1.38 + X * 4.6 + 3. * fog) * .38;
-    for (int i = 0; i < 2; i++) { vec3 d = i == 0 ? drop0 : drop1; float r = length(vec2(X - d.x, (uv.y - d.y) * 4.2)), far = d.z * .115, k = exp(-pow((r - far) / .030, 2.)) * smoothstep(0., .25, d.z) * exp(-d.z * .75) * step(d.z, 6.); wave += 2.6 * k * sin((r - far) * 190.); glint += k * .30 * smoothstep(-.2, 1., sin((r - far) * 190.)); }
+    for (int i = 0; i < 2; i++) { vec3 d = i == 0 ? drop0 : drop1; float r = length(vec2(X - d.x, (uv.y - d.y) * 4.2)), far = d.z * .115, k = exp(-sq((r - far) / .030)) * smoothstep(0., .25, d.z) * exp(-d.z * .75) * step(d.z, 6.); wave += 2.6 * k * sin((r - far) * 190.); glint += k * .30 * smoothstep(-.2, 1., sin((r - far) * 190.)); }
     if (rain > .02) { vec2 g = vec2(X * 1.0, 1. / (deep + .16)) * vec2(12., 2.6), c = floor(g), h = hash(c + floor(T * .55 + hash(c).x) * 7.); float t = fract(T * .55 + hash(c).x), d = length((fract(g) - .25 - .5 * h) * vec2(1., 1.)), ring = smoothstep(.05, .0, abs(d - t * .30)) * (1. - t) * step(h.x, .25 + .7 * rain); glint -= ring * .24; }
     at.x += wave * (.0014 + deep * .044); at.y = SHORE + deep * 1.04 + wave * .0035; my = (at.y - SHORE) / ${LAND.toFixed(2)}; keep = .60 * exp(-deep * 15.) + .05; }
   vec2 q = vec2((at.x - .5) * wide / 1.7778 * .9091 + .5, my);
   float veil = smoothstep(.40, .72, fog * .6 + fog2 * .4);
   vec3 c = vec3(.938, .902, .832) * (1. + grain * .62);
   vec2 toSun = vec2(X, uv.y - sun.y); float far0 = length(toSun), way = atan(toSun.y, toSun.x);
-  c = mix(c, c * vec3(1.012, .955, .875), exp(-pow(far0 / .62, 2.)) * up);                       // a breath of warmth round the sun
+  c = mix(c, c * vec3(1.012, .955, .875), exp(-sq(far0 / .62)) * up);                       // a breath of warmth round the sun
   float ray = sin(way * 7. + T * .15 + 1.7 * sin(way * 3. - T * .10)) * .5 + sin(way * 13. - T * .12) * .3 + .2; c *= 1. + .052 * ray * up * smoothstep(.27, .36, far0) * exp(-far0 * 1.1) * (1. - .8 * cloud);      // light, fanning out slowly
   vec2 s = vec2((at.x - sun.x) * wide, at.y - sun.y) / .562 + .5;
   float red = s.x > 0. && s.x < 1. && s.y > 0. && s.y < 1. ? texture2D(seal, s).r : 0.;
   red *= smoothstep(SHORE + .012 + .10 * (fog2 - .5), SHORE + .135 + .13 * (fog - .5), at.y) * up * (1. - .12 * cloud); red *= 1. - .10 * smoothstep(.05, .16, grain);
-  if (lake) { red *= (.30 + .55 * smoothstep(-.35, .75, wave)) * exp(-deep * 6.5); glint += smoothstep(.55, 1., wave) * .22 * up * exp(-pow(X / (.10 + deep * 1.1), 2.)) * (1. - .7 * cloud); }
+  if (lake) { red *= (.30 + .55 * smoothstep(-.35, .75, wave)) * exp(-deep * 6.5); glint += smoothstep(.55, 1., wave) * .22 * up * exp(-sq(X / (.10 + deep * 1.1))) * (1. - .7 * cloud); }
   float rim = length(vec2((at.x - sun.x) * wide, at.y - sun.y)) - .2708, veil0 = smoothstep(SHORE + .012 + .10 * (fog2 - .5), SHORE + .135 + .13 * (fog - .5), at.y) * up * (lake ? .5 * exp(-deep * 6.5) : 1.);
   float corona = exp(-max(rim, 0.) * 17.) * (.80 + .20 * ray) * veil0 * (1. - .55 * cloud); c = mix(c, vec3(.985, .775, .395) * (1. + grain * .5), corona * mix(.40, .64, smoothstep(-.02, .0, rim)));                       // the sun behind the seal
   c = mix(c, mix(vec3(.020, .165, .365), vec3(.045, .320, .600), smoothstep(-.02, .95, s.y)) * (1. + grain * 1.1), clamp(red, 0., 1.));
@@ -56,7 +56,7 @@ void main() {
     float low = 1. - smoothstep(.0, .42, my), far = 1. - .45 * dust - .30 * snow, foot = smoothstep(-.012, .050 + .05 * (fog - .5), my);
     a1 = bleed(a1, spread, open - .00) * (1. - .62 * veil) * far * foot; a2 = bleed(a2, spread, open - .22) * (1. - .58 * veil * (.4 + .6 * low)) * mix(1., far, .7) * mix(.25, 1., foot); a3 = bleed(a3, spread, open - .44) * (1. - .55 * veil * low) * mix(.22, 1., foot); a4 = bleed(a4, spread, open - .66) * (1. - .30 * veil * low) * mix(.42, 1., foot);
     c *= mix(vec3(1.), vec3(.40, .445, .50), a1 * keep); c *= mix(vec3(1.), vec3(.27, .305, .36), a2 * keep); c *= mix(vec3(1.), vec3(.17, .19, .23), a3 * keep); c *= mix(vec3(1.), vec3(.10, .11, .135), a4 * keep);
-    c += (vec3(.955, .930, .875) - c) * exp(-pow((uv.y - SHORE - .012 - .02 * (fog2 - .5)) / .034, 2.)) * smoothstep(.36, .74, fog * .55 + fog2 * .45) * .74;       // mist lies on the water along the shore
+    c += (vec3(.955, .930, .875) - c) * exp(-sq((uv.y - SHORE - .012 - .02 * (fog2 - .5)) / .034)) * smoothstep(.36, .74, fog * .55 + fog2 * .45) * .74;       // mist lies on the water along the shore
   }
   if (lake) { float line = sin(26. * deep / (deep + .06) * 2.6 - T * .75 + 2.4 * sin(X * 1.3 + T * .16) + X * .7); c *= 1. - .065 * smoothstep(.93, 1., line) * smoothstep(.42, .70, fog) * smoothstep(.0, .03, deep); c += vec3(1., .84, .56) * glint * .55; c *= 1. - .035 * smoothstep(.0, .22, deep); }
   c = mix(c, c * vec3(1.01, .955, .83), dust * .7); c *= 1. - .07 * snow;
