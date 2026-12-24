@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>얼음 연못</title>
+<link rel="stylesheet" href="../common.css">
+<style>
+  :root { --ground: #eef3fb; --ink: #25376c; --soft: #6b7aa3; --red: #cf4a52; --hot: #cf4a52; --on: #fff; --glow: #f0a030; --face: Jua; --bold: 400; --halo: 0 0 calc(var(--u) * .8) rgba(255, 255, 255, .95), 0 0 calc(var(--u) * .3) #fff; }
+  body.dark { --ink: #f6f8ff; --soft: #b9c6e8; --red: #ffb3b8; --hot: #ffd36a; --on: #25376c; --glow: #ffd36a; --halo: 0 0 calc(var(--u) * .8) rgba(20, 30, 70, .9); }
+  #clock { letter-spacing: 0; } #date { font-weight: 400; } #agenda li:nth-child(n+6) { display: none; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #eef3fb; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more>
+<canvas id="scene"></canvas>
+<script src="../plan.js"></script>
+<script src="../agenda.js"></script>
+<script src="../full.js"></script>
+<script src="../common.js"></script>
+<script src="../art.js"></script>
+<script src="../newyear/zodiac/hand.js"></script>
+<script src="../newyear/table/parts.js"></script>
+<script src="kit.js"></script>
+<script>
+/* The pond behind the school has frozen over. The rabbit of Sehwa leads a long row of friends round it, others go the other way inside, and the lines their skates leave lie round the emblem of the school, which is cut into the ice. Seen from a little above: what is farther up is farther away */
+const CY = 612, RX = 540, RY = 232, OUT = .82, IN = .56;
+const iceP = program(FULL, `uniform sampler2D mark; uniform float wide, T, night; uniform vec3 day; varying vec2 uv;
+float h(vec2 a) { return fract(sin(dot(a, vec2(12.9898, 78.233))) * 43758.5453); } float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1.)), f.x), f.y); }
+void main() { vec2 p = vec2((uv.x - .5) * 1080. * wide, (1. - uv.y) * 1080.), q = (p - vec2(0., ${CY}.)) / vec2(${RX}., ${RY}.); float ang = atan(q.y, q.x), d = length(q) + .022 * sin(ang * 3. + .7) + .011 * sin(ang * 7. + 2.);
+  float lay = n2(p * vec2(.0030, .0052)) * .6 + n2(p * vec2(.011, .019) + 7.) * .4; vec3 snow = mix(vec3(.935, .955, .990), vec3(.996, .998, 1.), smoothstep(.2, .8, lay));
+  snow = mix(snow, vec3(1.), smoothstep(1.0, 1.03, d) * (1. - smoothstep(1.07, 1.16, d)) * .9); snow *= 1. - .07 * smoothstep(1.34, 1.14, d) * smoothstep(1.07, 1.16, d);
+  vec3 ice = mix(vec3(.760, .885, .972), vec3(.560, .760, .925), smoothstep(.1, 1., d + .25 * q.y)); ice += .055 * smoothstep(.55, 1., sin((p.x * .9 + p.y * 2.6) * .011 + n2(p * .008) * 3.)) * (1. - night * .6);
+  ice += .05 * exp(-pow((d - ${OUT}) / .03, 2.)) + .04 * exp(-pow((d - ${IN}) / .03, 2.));
+  vec2 e = q / .43 * .5 + .5; float m = e.x > 0. && e.x < 1. && e.y > 0. && e.y < 1. ? texture2D(mark, vec2(e.x, 1. - e.y)).r : 0.; ice = mix(ice, vec3(.985, .996, 1.), m * .86);
+  ice *= 1. - .20 * smoothstep(.93, 1., d) - .06 * (1. - smoothstep(.0, .05, 1. - d));
+  vec3 c = mix(ice, snow, smoothstep(.994, 1.004, d)); c = mix(c, vec3(.42, .55, .76), (1. - smoothstep(.0, .007, abs(d - 1.))) * .6);
+  c *= day; c += vec3(.16, .20, .30) * night * exp(-dot(q - vec2(.25, -.45), q - vec2(.25, -.45)) * 5.) * step(d, 1.);
+  gl_FragColor = vec4(c, 1.); }`, ["at"]);
+/* how far along a ring a skater is, in pixels on the screen: so they are never crowded where the ring turns */
+const TABLE = {}, ring = (r, far) => { const k = Math.round(r * 100); let t = TABLE[k]; if (!t) { t = TABLE[k] = [0]; for (let i = 1; i <= 360; i++) { const a = (i - .5) / 360 * TAU; t.push(t[i - 1] + r * Math.hypot(RX * Math.sin(a), RY * Math.cos(a)) * TAU / 360); } } const all = t[360], f = ((far % all) + all) % all; let lo = 0, hi = 360; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (t[m] <= f) lo = m; else hi = m; } return (lo + (f - t[lo]) / (t[hi] - t[lo])) / 360 * TAU; };
+const TRAIN = [-1, 7, 8, 9, 10, 11, 0], SOLO = [1, 2, 4, 6], FIRS = [["fir2", -838, 498, 1.0], ["fir1", -912, 566, 1.12], ["fir3", -752, 452, .8], ["fir1", 846, 500, .9], ["fir3", 920, 580, 1.04], ["fir2", 770, 470, .74], ["fir3", -182, 316, .6], ["fir2", 236, 306, .66], ["fir1", 898, 700, 1.2], ["fir2", -906, 760, 1.2]];
+const FLAKES = Array.from({ length: 46 }, () => [rnd(), rnd(), rnd(), rnd()]);
+Promise.all([picture(`../newyear/table/${FINE ? "table2" : "table"}.webp`), document.fonts ? document.fonts.load("100px Jua", "0123456789") : 0]).then(([sheet]) => {
+  const K = Kit(sheet); let drawn = "";
+  texture(drawEmblem(512, 5.2), 3);
+  const things = () => K.draw(COMMON.concat([
+    ["bench", [-1.1, -.9, 2.2, 1.0], 100, (a, px) => { for (const x of [-.78, .78]) pen(a, px, [[x - .05, -.42, 1], [x + .05, -.42, 1], [x + .07, .04, 1], [x - .07, .04, 1]], { fill: "#b98550", w: 3.6, seed: 3 }); pen(a, px, [[-1.0, -.50, 1], [1.0, -.50, 1], [1.0, -.36, 1], [-1.0, -.36, 1]], { fill: "#e0b377", w: 3.8, seed: 7 }); pen(a, px, [[-.96, -.82, 1], [.96, -.82, 1], [.96, -.64, 1], [-.96, -.64, 1]], { fill: "#e0b377", w: 3.8, seed: 9 }); for (const x of [-.7, .7]) pen(a, px, [[x, -.64], [x, -.5]], { open: true, w: 3.6 }); a.fillStyle = "#fff"; a.beginPath(); a.ellipse(0, -.84, .9, .07, 0, Math.PI, 0); a.fill(); }],
+  ]));
+
+  run(T => {
+    K.wide = canvas.width / canvas.height; const half = 540 * K.wide; if (drawn !== canvas.width + "x" + canvas.height) { drawn = canvas.width + "x" + canvas.height; K.load(); things(); } words(T > 2.2);
+    const n1 = smooth((wx.night - .53) / .30), day = [mix(1, .50, n1), mix(1, .56, n1), mix(1, .78, n1)].map(v => v * (1 - .06 * wx.cloud * (1 - n1))); K.day = day;
+    g.disable(g.BLEND); const u = use(iceP, QUAD, [2]); g.uniform1i(u.mark, 3); g.uniform1f(u.wide, K.wide); g.uniform1f(u.T, T % 3600); g.uniform1f(u.night, n1); g.uniform3fv(u.day, day); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    const at = (r, q) => { const v = r * Math.sin(q); return [r * Math.cos(q) * RX, CY + v * RY, .80 + .11 * (v + 1)]; }, all = [];
+    /* the lines of the skates: bright where a friend has just been */
+    const trail = (r, s0, dir) => { const pts = []; for (let m = 0; m <= 30; m++) pts.push(at(r, ring(r, s0 - dir * m * 20))); for (const [dy, c, w, a] of [[3.5, [.36, .55, .80], 3, .34], [1, [1, 1, 1], 4.2, 1]]) for (let m = 1; m <= 30; m++) { const p = pts[m - 1], n = pts[m]; K.line(p[0], p[1] + dy, n[0], n[1] + dy, w * p[2], c, Math.pow(1 - m / 31, 1.3) * a); } };
+    const lead = T * 96 + 900 - 500 * Math.exp(-T * .8), turnAt = (q, dir) => -dir * Math.sin(q) * .13;
+    TRAIN.forEach((i, j) => { const far = lead - j * 84 - (j ? 6 : 0), q = ring(OUT, far), [x, y, s] = at(OUT, q), hop = Math.pow(Math.max(0, Math.sin(T * 1.1 - j * .55)), 10) * 16, lean = turnAt(q, 1) + .03 * W(2.2, j), look = -Math.sin(q) * .8; if (j === 0 || j === 3 || j === 6) trail(OUT, far, 1);
+      all.push([y, () => { K.put("shade", x, y + 2, { k: s * (i < 0 ? .8 : 1) }); if (i < 0) { K.rabbit(x, y + 3, .34 * s, { ky: 1, a: 1 }); K.rabbit(x, y - hop, .36 * s, { turn: lean * .6, mood: hop > 4 || wrap(T, 7) < 2.2 ? 2 : wrap(T, 3.9) < .13 ? 1 : 0, gx: look, ear: W(.9) + hop * .1 }); }
+        else { const R = (i === 7 ? 56 : 50) * s; K.friend(i, x, y + 3, { R, ky: -.5, a: .17, turn: -lean }); K.friend(i, x, y - hop, { R, turn: lean, ky: 1 + .02 * W(2.2, j), mood: hop > 3 ? "glad" : wrap(T + j * 1.3, 4.6) < .14 ? "shut" : "plain", gx: look, gy: -.1 }); if (hop > 9 && j === 1) K.put("heart", x + R * .8, y - R * 2.5 - hop, { k: .7, l: 1 }); } }]); });
+    SOLO.forEach((i, j) => { const far = -T * 118 - j * 560 + 90 * Math.sin(T * .31 + j * 2), r = IN, q = ring(r, far), [x, y, s] = at(r, q), spin = wrap(T + j * 5.5, 22) < 1.6 ? wrap(T + j * 5.5, 22) / 1.6 : -1, lean = turnAt(q, -1) + .05 * W(1.8, j * 2), R = 50 * s, kx = spin >= 0 ? Math.cos(spin * TAU * 2) : 1, up = spin >= 0 ? 22 * Math.sin(spin * Math.PI) : 0; trail(r, far, -1);
+      all.push([y, () => { K.put("shade", x, y + 2, { k: s * (1 - up / 60) }); K.friend(i, x, y + 3, { R, ky: -.5, a: .17, kx }); K.friend(i, x, y - up, { R, turn: lean, kx, mood: spin >= 0 ? "glad" : wrap(T + j * 1.9, 5.2) < .14 ? "shut" : "plain", gx: kx * Math.sin(q) * .8 }); if (spin >= 0) for (let e = 0; e < 5; e++) K.put(e % 2 ? "sparky" : "sparkw", x + Math.cos(e * 1.26 + T * 3) * R * 1.3, y - R - up + Math.sin(e * 1.26 + T * 3) * R * .9, { k: .7, a: Math.sin(spin * Math.PI), l: 1 }); }]); });
+    /* the ice glints */ for (let i = 0; i < 14; i++) { const f = T * (.22 + .1 * chance(i, 1)) + chance(i, 2), z = f % 1, n = Math.floor(f), [x, y] = at(Math.sqrt(chance(i, 5 + n)) * .92, chance(i, 3 + n) * TAU); K.put(i % 3 ? "sparkw" : "sparky", x, y, { k: .55 + .5 * chance(i, 7), a: Math.sin(z * Math.PI) * .9, turn: z, l: 1 }); }
+    /* the school up the slope, firs, and those who would rather watch */
+    K.put("school", 26, 316, { k: .92 }); if (n1 > .02) K.put("lit", 26, 316, { k: .92, a: n1, l: 1 });
+    FIRS.forEach(([n, x, y, k], i) => all.push([y - 30, () => { K.put("shade", x, y, { k: k * .9 }); K.put(n, x, y, { k: k * 1.15, turn: .012 * W(.8, i * 1.7) }); }]));
+    all.push([560, () => { K.put("shade", 716, 566, { k: 1.1 }); K.put("snowman", 716, 566, { k: .86 }); }]);
+    all.push([640, () => { const bx = -Math.min(half - 150, 752); K.put("shade", bx, 652, { k: 1.9 }); K.put("bench", bx, 648, { k: 1 }); K.friend(5, bx - 44, 606, { R: 50, mood: wrap(T, 6) < 1 ? "glad" : "plain", gx: .6, turn: .02 * W(.7) }); K.friend(3, bx + 56, 604, { R: 46, mood: wrap(T + 2, 5.3) < .14 ? "shut" : wrap(T, 9) > 7.6 ? "glad" : "plain", gx: .7, turn: .03 * W(.9, 1) }); K.put("d_cocoa", bx + 6, 604, { k: .34 }); const z = wrap(T * .3, 1); K.put("steam", bx + 2, 572 - 18 * z, { k: .5, a: Math.sin(z * Math.PI) * .8, l: 1 }); }]);
+    all.sort((a, b) => a[0] - b[0]).forEach(q => q[1]());
+    for (const [a, b, q, r] of FLAKES) { const y = ((b + T * (.022 + .03 * q)) % 1) * 1120 - 20; K.put("dot", ((((a + .02 * Math.sin(T * (.3 + .3 * b) + q * 40)) % 1) + 1) % 1 - .5) * 2 * half, y, { k: .3 + .5 * q * q, a: (.5 + .4 * q) * (r < .35 + wx.snow ? 1 : 0), l: n1 > .5 ? 0 : 1 }); }
+    K.flush(); if (wx.snow > .01 || wx.rain > .01) drawFall(T, [1, 1, 1].map((v, i) => mix(1, [.86, .88, .93][i], n1)), [.52, .62, .74]);
+  });
+});
+</script>
+</body>
+</html>

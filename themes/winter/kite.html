@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>연 날리는 언덕</title>
+<link rel="stylesheet" href="../common.css">
+<style>
+  :root { --ground: #cfe5f6; --ink: #24366b; --soft: #5f7099; --red: #cf4a52; --hot: #cf4a52; --on: #fff; --glow: #f0a030; --face: Jua; --bold: 400; --halo: 0 0 calc(var(--u) * .9) rgba(255, 255, 255, .9), 0 0 calc(var(--u) * .3) rgba(255, 255, 255, .9); }
+  body.dark { --ink: #f6f8ff; --soft: #b9c6e8; --red: #ffb3b8; --hot: #ffd36a; --on: #24366b; --glow: #ffd36a; --halo: 0 0 calc(var(--u) * .8) rgba(14, 22, 60, .9); }
+  #clock { letter-spacing: 0; } #date { font-weight: 400; } #agenda li:nth-child(n+6) { display: none; }
+  #wind { position: absolute; left: 50%; top: calc(var(--u) * 88.4); width: calc(var(--u) * 44); margin-left: calc(var(--u) * -22); text-align: center; font-size: calc(var(--u) * 2.6); line-height: 1.4; color: var(--soft); text-shadow: var(--halo); transition: opacity 2.5s; white-space: nowrap; } #wind b { display: block; font-weight: 400; font-size: calc(var(--u) * 3.3); color: var(--ink); } .bare #wind { opacity: 0; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #eef3fb; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more>
+<canvas id="scene"></canvas>
+<div id="wind"></div>
+<script src="../plan.js"></script>
+<script src="../agenda.js"></script>
+<script src="../full.js"></script>
+<script src="../common.js"></script>
+<script src="../art.js"></script>
+<script src="../newyear/zodiac/hand.js"></script>
+<script src="../newyear/table/parts.js"></script>
+<script src="kit.js"></script>
+<script>
+/* Kites over the hill behind the school, as they are flown between the new year and the first full moon. The great shield kite of the rabbit carries the emblem of the school where such a kite has its round window; the friends fly small ones with long tails. The wind is the wind of the day: they lean and pull as it blows over Seoul */
+/* the wind over Seoul, asked every quarter of an hour; until it answers, a light west wind */
+let gale = null; const askWind = () => { fetch("https://api.open-meteo.com/v1/forecast?latitude=37.5&longitude=127.0&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FSeoul").then(r => r.json()).then(j => { const c = j.current; if (c && typeof c.wind_speed_10m === "number" && typeof c.wind_direction_10m === "number") gale = [c.wind_speed_10m, c.wind_direction_10m]; }).catch(() => {}); };
+if (location.protocol !== "file:") { askWind(); setInterval(askWind, 9e5); }
+const hill = x => 802 - 44 * Math.cos(x * .00165) + 6 * Math.sin(x * .006);
+const skyP = program(FULL, `uniform float wide, T, night, cloud, dust; uniform vec3 day; varying vec2 uv;
+void main() { vec2 p = vec2((uv.x - .5) * 1080. * wide, (1. - uv.y) * 1080.); float t = clamp(p.y / 740., 0., 1.);
+  vec3 sky = mix(vec3(.470, .715, .935), vec3(.760, .895, .985), smoothstep(0., .62, t)); sky = mix(sky, vec3(1., .945, .870), smoothstep(.56, 1., t)); sky = mix(sky, vec3(.800, .850, .900), cloud * .62); sky = mix(sky, vec3(.870, .840, .750), dust * .6);
+  vec2 s = p - vec2(-600., 590.); sky += vec3(1., .86, .62) * (exp(-dot(s, s) / 30000.) * .34 + exp(-dot(s, s) / 2600.) * .5) * (1. - cloud * .7);
+  vec3 c = mix(sky, mix(vec3(.070, .100, .255), vec3(.230, .300, .540), t), night);
+  float r1 = 652. + 34. * sin(p.x * .0021 + 1.) + 14. * sin(p.x * .0057 + .4), r2 = 716. + 28. * sin(p.x * .0017 + 4.) + 10. * sin(p.x * .0063 + 2.), r3 = 802. - 44. * cos(p.x * .00165) + 6. * sin(p.x * .006);
+  vec3 line = vec3(.50, .62, .82) * day;
+  c = mix(c, vec3(.800, .872, .965) * day, smoothstep(r1 - 1., r1 + 1., p.y)); c = mix(c, line, (1. - smoothstep(0., 2., abs(p.y - r1))) * .35);
+  c = mix(c, vec3(.895, .938, .988) * day, smoothstep(r2 - 1., r2 + 1., p.y)); c = mix(c, line, (1. - smoothstep(0., 2., abs(p.y - r2))) * .40);
+  c = mix(c, mix(vec3(.992, .996, 1.), vec3(.930, .955, .992), smoothstep(r3, r3 + 330., p.y) * .0 + .5 - .5 * cos(p.x * .004 + p.y * .01)) * day, smoothstep(r3 - 1., r3 + 1., p.y)); c = mix(c, line, (1. - smoothstep(0., 2.2, abs(p.y - r3))) * .55);
+  gl_FragColor = vec4(c, 1.); }`, ["at"]);
+/* who stands where; some fly a kite: [x of the kite, its height, colour] */
+const CROWD = [[8, -850], [9, -715, [-560, 452, 0]], [10, -585], [11, -455, [-300, 520, 1]], [0, -330], [7, -138], [1, 150], [2, 300, [430, 500, 2]], [3, 440], [4, 580, [690, 420, 3]], [5, 715], [6, 850]];
+const INKS = [["#ea625e", "#f6938c"], ["#f5c552", "#fbdf8e"], ["#6ea3e4", "#a5c8f2"], ["#fffaf0", "#e9eefb"]], TAILS = [[.92, .38, .37], [.96, .77, .32], [.43, .64, .90], [.96, .40, .42]];
+const STARS = Array.from({ length: 60 }, () => [rnd() * 2 - 1, rnd() * 600, rnd(), rnd() * TAU]), CLOUDS = [[-.72, 392, .9, 0], [.18, 96, .7, 1], [.66, 372, 1.05, 0], [-.30, 300, .6, 1]];
+Promise.all([picture(`../newyear/table/${FINE ? "table2" : "table"}.webp`), document.fonts ? document.fonts.load("100px Jua", "0123456789") : 0]).then(([sheet]) => {
+  const K = Kit(sheet), tag = $("wind"); let drawn = "", said = "";
+  const things = () => K.draw(COMMON.concat([
+    /* the shield kite: paper on five sticks, a band above, and the emblem where its window is */
+    ["shield", [-1.0, -1.25, 2.0, 2.5], 100, (a, px) => { const body = [[-.84, -1.10, 1], [.84, -1.10, 1], [.80, 0], [.84, 1.10, 1], [-.84, 1.10, 1], [-.80, 0]]; const l = pen(a, px, body, { fill: "#fffaf0", ink: null, wob: .004, seed: 3 }); inside(a, l, () => { a.fillStyle = "#2b3f7c"; a.fillRect(-1, -1.2, 2, .34); a.fillStyle = "#e2544f"; a.fillRect(-1, -.86, 2, .09); a.fillStyle = "#e2544f"; a.fillRect(-1, .92, 2, .3); a.strokeStyle = "#dccba6"; a.lineWidth = .028; for (const [x0, y0, x1, y1] of [[-.84, -1.1, .84, 1.1], [.84, -1.1, -.84, 1.1], [0, -1.1, 0, 1.1], [-.84, 0, .84, 0]]) { a.beginPath(); a.moveTo(x0, y0); a.lineTo(x1, y1); a.stroke(); } });
+      pen(a, px, body, { wob: .004, seed: 3, w: 4.4 }); pen(a, px, round(0, .02, .56, .56, 0, 14), { fill: "#fffdf6", w: 4, seed: 9, wob: .004 }); a.save(); a.translate(0, .02); a.scale(.46 / EMBLEM.r, .46 / EMBLEM.r); a.translate(-EMBLEM.x, -EMBLEM.y); a.fillStyle = "#2b3f7c"; a.beginPath(); a.arc(109.7, 57.6, 17.4, 0, TAU); a.fill(); a.fill(new Path2D(EMBLEM.book)); a.fill(new Path2D(EMBLEM.name)); a.restore(); }],
+    ...INKS.map(([c, light], i) => ["ray" + i, [-.78, -.86, 1.56, 1.76], 100, (a, px) => { const body = [[0, -.76, 1], [.66, -.06, 1], [0, .80, 1], [-.66, -.06, 1]]; const l = pen(a, px, body, { fill: c, ink: null, wob: .004, seed: 4 + i }); inside(a, l, () => { a.fillStyle = light; a.beginPath(); a.moveTo(0, -.8); a.lineTo(-.7, -.06); a.lineTo(0, .84); a.fill(); }); pen(a, px, [[0, -.74], [0, .78]], { open: true, w: 2.6, ink: "rgba(31,44,77,.35)", seed: 2 }); pen(a, px, body, { wob: .004, seed: 4 + i, w: 4.2 });
+      spot(a, -.17, -.12, .042, .05, INK); spot(a, .17, -.12, .042, .05, INK); pen(a, px, [[-.07, -.02], [0, .04], [.07, -.02]], { open: true, w: 3.2, seed: 8 }); spot(a, -.30, -.02, .075, .045, "rgba(240,110,120,.55)"); spot(a, .30, -.02, .075, .045, "rgba(240,110,120,.55)"); }]),
+    ...[0, 1].map(i => ["puff" + i, [-1.7, -.62, 3.4, 1.24], 100, a => { a.fillStyle = "#fff"; for (const [x, y, rx, ry] of i ? [[-.7, .1, .8, .34], [.1, -.12, .7, .44], [.85, .12, .7, .32], [0, .2, 1.4, .26]] : [[-.9, .12, .62, .30], [-.25, -.10, .62, .46], [.5, -.02, .7, .40], [1.05, .16, .5, .26], [0, .22, 1.5, .24]]) { a.beginPath(); a.ellipse(x, y, rx, ry, 0, 0, 7); a.fill(); } }]),
+    ["reel", [-.3, -.2, .6, .4], 100, (a, px) => { pen(a, px, [[-.22, -.10, 1], [.22, -.10, 1], [.22, .10, 1], [-.22, .10, 1]], { fill: "#d8a469", w: 3.4, seed: 2 }); pen(a, px, [[-.12, -.1], [-.12, .1]], { open: true, w: 2.6 }); pen(a, px, [[.12, -.1], [.12, .1]], { open: true, w: 2.6 }); }],
+  ]));
+  const arm = (i, x0, y0, x1, y1, R) => { const d = Math.hypot(x1 - x0, y1 - y0) || 1; K.put("a" + i, x0, y0, { turn: -Math.atan2(x1 - x0, y1 - y0), ky: d / 100, kx: R / 118 }); };
+  /* a string that hangs a little, a tail that the wind runs through */
+  const string = (x0, y0, x1, y1, sag, blow) => { let px = x0, py = y0; for (let m = 1; m <= 18; m++) { const t = m / 18, cx = (x0 + x1) / 2 + blow, cy = (y0 + y1) / 2 + sag, x = (1 - t) * (1 - t) * x0 + 2 * t * (1 - t) * cx + t * t * x1, y = (1 - t) * (1 - t) * y0 + 2 * t * (1 - t) * cy + t * t * y1; K.line(px, py, x, y, 1.8, [.20, .27, .47], .75); px = x; py = y; } };
+  const tail = (x, y, dir, n, step, c, w, seed, wind) => { let a0 = dir; for (let m = 0; m < n; m++) { const q = dir + (.55 + .08 * wind) * Math.sin(T * (3.2 + wind * .25) - m * .62 + seed) * Math.min(1, (m + 1) / 5), nx = x + Math.cos(q) * step, ny = y + Math.sin(q) * step; K.line(x, y, nx, ny, w * (1 - m / n * .55), c, 1); x = nx; y = ny; } };
+
+  run(T => {
+    K.wide = canvas.width / canvas.height; const half = 540 * K.wide, fit = Math.min(1, half / 960); if (drawn !== canvas.width + "x" + canvas.height) { drawn = canvas.width + "x" + canvas.height; K.load(); things(); } words(T > 2.4);
+    const n1 = smooth((wx.night - .53) / .30), day = [mix(1, .46, n1), mix(1, .53, n1), mix(1, .78, n1)].map(v => v * (1 - .05 * wx.cloud * (1 - n1))); K.day = day;
+    /* the wind of the day: how strong, and whether it comes from the west or the east */
+    const tryW = (Q.get("wind") || "").split(","), speed = tryW[0] ? +tryW[0] : gale ? gale[0] : 3.4, from = tryW[1] ? +tryW[1] : gale ? gale[1] : 285, blow = -Math.sin(from / 180 * Math.PI) >= 0 ? 1 : -1, wind = clamp(speed, .6, 11), gust = 1 + .18 * Math.sin(T * .37) + .10 * Math.sin(T * .91 + 2);
+    g.disable(g.BLEND); const u = use(skyP, QUAD, [2]); g.uniform1f(u.wide, K.wide); g.uniform1f(u.T, T % 3600); g.uniform1f(u.night, n1); g.uniform1f(u.cloud, wx.cloud); g.uniform1f(u.dust, wx.dust); g.uniform3fv(u.day, day); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    if (n1 > .02) for (const [x, y, s, f] of STARS) K.put("dot", x * half, y, { k: .14 + .22 * s, a: n1 * (1 - wx.cloud * .8) * (.5 + .4 * Math.sin(T * (.5 + s) + f)), l: 1 });
+    CLOUDS.forEach(([x, y, k, i], j) => K.put("puff" + i, (wrap(x + blow * T * (.0016 + .0006 * j) * wind / 3.4 + 1.3, 2.6) - 1.3) * half, y, { k: k * 1.25, a: mix(.92, .30, n1) * (1 - .3 * wx.dust), l: .25 }));
+    /* the school on the far hill */
+    K.put("school", 505 * fit, 674, { k: .46 }); if (n1 > .02) K.put("lit", 505 * fit, 674, { k: .46, a: n1, l: 1 }); [["fir1", 372, 686, .44], ["fir3", 632, 690, .42], ["fir2", 688, 700, .5], ["fir2", -640, 700, .5], ["fir3", -708, 708, .44], ["fir1", -372, 716, .4]].forEach(([n, x, y, k]) => K.put(n, x * fit, y, { k }));
+    /* the kites. The strings first, then the friends who hold them, then what flies */
+    const flying = [], rx = 0, ry = hill(0) + 8, RK = .46, hand = [rx + 104 * RK, ry - 292 * RK];
+    { const x = 34 + blow * (26 + 9 * wind) * gust + 26 * Math.sin(T * .43), y = 192 + 14 * Math.sin(T * .71 + 1) - 3 * wind, t = blow * (.06 + .012 * wind) + .07 * Math.sin(T * .52 + .6); flying.push({ kind: "shield", x, y, t, k: 1.02, from: hand, sag: 70, c: [.89, .33, .31] }); }
+    CROWD.forEach(([i, x0, kite], j) => { if (!kite) return; const x = x0 * fit, y = hill(x) + 8, R = 58, loop = j === 7 ? wrap(T, 23) / 2.6 : 9, lp = loop < 1 ? smooth(loop) : 0, kx = kite[0] * fit + blow * (30 + 12 * wind) * gust + 34 * Math.sin(T * (.5 + .07 * j) + j) + (lp ? 80 * Math.sin(lp * TAU) : 0), ky = kite[1] + 22 * Math.sin(T * (.8 + .05 * j) + j * 2) - 4 * wind + (lp ? 80 * (1 - Math.cos(lp * TAU)) : 0), t = blow * (.16 + .02 * wind) + .16 * Math.sin(T * (.9 + .06 * j) + j * 1.3) + (lp ? lp * TAU * blow : 0), side = kx > x ? 1 : -1;
+      flying.push({ kind: "ray" + kite[2], x: kx, y: ky, t, k: .86, from: [x + side * R * .78, y - R * 1.75], sag: 46, c: TAILS[kite[2]] }); });
+    for (const f of flying) string(f.from[0], f.from[1], f.x - Math.sin(f.t) * 10, f.y + 18 * f.k, f.sag / gust, -blow * 8 * wind);
+    CROWD.forEach(([i, x0, kite], j) => { const x = x0 * fit, y = hill(x) + 8, R = i === 7 ? 62 : 58, f = kite && flying.find(q => q.from[1] === y - 58 * 1.75), cheer = !kite && wrap(T * .8 + j * 1.9, 9) < 1.2, hop = cheer ? 16 * Math.abs(Math.sin(wrap(T * .8 + j * 1.9, 9) / 1.2 * Math.PI * 2)) : 0, look = f ? clamp((f.x - x) / 300, -1, 1) : clamp((flying[0].x - x) / 600, -1, 1) * .8;
+      K.put("shade", x, y + 3, { k: 1.1 }); if (f) { const side = f.x > x ? 1 : -1; arm(i, x + side * R * .62, y - R * 1.02, f.from[0], f.from[1] + 4, R); }
+      K.friend(i, x, y - hop, { R, mood: cheer || (f && wrap(T + j, 6) < 1.4) ? "glad" : wrap(T + j * 1.7, 4.7) < .14 ? "shut" : "plain", gx: look, gy: -.95, turn: .03 * W(.8, j) + look * .04, ky: 1 + .012 * W(1.6, j) }); if (hop > 10 && j % 2) K.put("heart", x + R * .7, y - R * 2.4 - hop, { k: .7, l: 1 }); });
+    /* the rabbit, an arm up to the string */
+    K.put("shade", rx, ry + 3, { k: 1.25 }); K.rabbit(rx, ry, RK, { gy: -.9, gx: clamp(flying[0].x / 200, -1, 1), mood: wrap(T, 3.9) < .13 ? 1 : wrap(T, 12) < 3 ? 2 : 0, ear: W(.9) + blow * .4 * wind / 4, turn: .02 * W(.6) }); K.put("rarm", rx + 50 * RK, ry - 168 * RK, { k: RK * .9, turn: .44 + .04 * Math.sin(T * 1.3) * gust }); K.put("reel", hand[0] + 4, hand[1] + 30, { k: .5, turn: .4 });
+    for (const f of flying) { const c = Math.cos(f.t), s = Math.sin(f.t), dir = Math.PI / 2 - blow * (.5 + .05 * wind) + f.t * .5; if (f.kind === "shield") { for (const e of [-1, 1]) tail(f.x + (e * 74 * c - 108 * s) * f.k, f.y + (e * 74 * s + 108 * c) * f.k, dir, 7, 15, f.c, 6, e * 2, wind); } else tail(f.x - 78 * s * f.k, f.y + 78 * c * f.k, dir, 16, 15, f.c, 6.5, f.x * .01, wind); K.put(f.kind, f.x, f.y, { k: f.k, turn: f.t, l: .25 + .25 * n1 }); }
+    K.flush(); if (wx.snow > .01 || wx.rain > .01) drawFall(T, [1, 1, 1].map((v, i) => mix(1, [.86, .88, .93][i], n1)), [.52, .62, .74]);
+    /* a word about the wind */
+    const names = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"], text = `<b>${names[Math.round(from / 45) % 8]}풍 ${Math.round(speed)}m/s</b>${speed < 1.5 ? "바람이 잔잔해서 연이 쉬어 가요" : speed < 6 ? "연 날리기 좋은 바람이에요" : speed < 10 ? "바람이 세요, 얼레를 꼭 잡으세요" : "바람이 아주 세요, 옷깃을 여미세요"}`; if (text !== said) { said = text; tag.innerHTML = text; }
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>털실 목도리</title>
+<link rel="stylesheet" href="../common.css">
+<style>
+  :root { --ground: #27386b; --ink: #25335f; --soft: #6c7494; --red: #c9413f; --hot: #c9413f; --on: #fffaf0; --glow: #e09a2c; --face: Jua; --bold: 400; }
+  #clock { letter-spacing: 0; } #date { font-weight: 400; } #agenda li:nth-child(n+6) { display: none; }
+  #when { top: calc(var(--u) * 5.4); left: calc(2vw + var(--u) * 3); } #month { top: calc(var(--u) * 6.2); left: calc(2vw + var(--u) * 38); } 
+  #hours { left: calc(2vw + var(--u) * 3); } #meal { right: calc(2vw + var(--u) * 3); } #hours, #meal { top: calc(var(--u) * 80.4); }
+  /* labels sewn on the cloth */
+  .tag { position: absolute; background: #f6efde; border-radius: calc(var(--u) * 1.3); box-shadow: 0 calc(var(--u) * .5) calc(var(--u) * 1.4) rgba(8, 14, 40, .5); transition: opacity 2.5s; } .bare .tag { opacity: 0; }
+  .tag::after { content: ""; position: absolute; left: calc(var(--u) * .8); top: calc(var(--u) * .8); right: calc(var(--u) * .8); bottom: calc(var(--u) * .8); border: calc(var(--u) * .24) dashed #c4b392; border-radius: calc(var(--u) * .8); }
+  #agenda { padding: calc(var(--u) * 2.2) calc(var(--u) * 3) calc(var(--u) * 2.2) calc(var(--u) * 1.6); right: 2vw; top: calc(var(--u) * 3); background: #f6efde; border-radius: calc(var(--u) * 1.3); box-shadow: 0 calc(var(--u) * .5) calc(var(--u) * 1.4) rgba(8, 14, 40, .5); } #agenda::after { content: ""; position: absolute; left: calc(var(--u) * .8); top: calc(var(--u) * .8); right: calc(var(--u) * .8); bottom: calc(var(--u) * .8); border: calc(var(--u) * .24) dashed #c4b392; border-radius: calc(var(--u) * .8); }
+  #t1 { left: 2vw; top: calc(var(--u) * 3); width: calc(var(--u) * 67); height: calc(var(--u) * 30.4); }
+  #t3 { left: 2vw; top: calc(var(--u) * 77.6); width: calc(var(--u) * 66); height: calc(var(--u) * 19.6); } #t4 { right: 2vw; top: calc(var(--u) * 77.6); width: calc(var(--u) * 68); height: calc(var(--u) * 19.6); }
+  #row, #today { position: absolute; color: var(--ink); white-space: nowrap; transition: opacity 2.5s; } .bare #row, .bare #today { opacity: 0; }
+  #row { left: 50%; top: calc(var(--u) * 41.4); height: calc(var(--u) * 5.6); line-height: calc(var(--u) * 5.6); padding: 0 calc(var(--u) * 2.4); margin-left: calc(var(--u) * -86); font-size: calc(var(--u) * 2.7); } #row b { font-weight: 400; font-size: calc(var(--u) * 3.2); margin-right: .6em; } #row::after, #today::after { left: calc(var(--u) * .5); top: calc(var(--u) * .5); right: calc(var(--u) * .5); bottom: calc(var(--u) * .5); border-width: calc(var(--u) * .18); }
+  #today { top: calc(var(--u) * 41.4); height: calc(var(--u) * 5.6); line-height: calc(var(--u) * 5.6); padding: 0 calc(var(--u) * 2.2); font-size: calc(var(--u) * 2.7); } #today b { font-weight: 400; font-size: calc(var(--u) * 3.2); color: var(--red); margin-left: .4em; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #27386b; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more>
+<canvas id="scene"></canvas>
+<div class="tag" id="t1"></div><div class="tag" id="t3"></div><div class="tag" id="t4"></div>
+<div class="tag" id="row"><b>날씨 목도리</b>하루에 한 줄, 그날 기온의 색으로 뜹니다</div><div class="tag" id="today"></div>
+<script src="../plan.js"></script>
+<script src="../agenda.js"></script>
+<script src="../full.js"></script>
+<script src="../common.js"></script>
+<script src="../art.js"></script>
+<script src="../newyear/pixel/parts.js"></script>
+<script>
+/* A winter that is knitted. The whole picture is one piece of knitting: every dot is a stitch. The rabbit of Sehwa knits a scarf from the wool of the sheep, one stripe a day from the 16th of January to the last day of February, in the colour of that day's temperature; it grows along the row of the animals of the years until it is round every neck.
+   The drawings are those of the walk through the months (newyear/pixel). Lengths are stitches: 180 of them make the height */
+const P = PARTS, GH = 180, FEET = 123, DAYS_ALL = 44, WIDE = 5, mix = (a, b, k) => a + (b - a) * k, hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255), chance = (x, y = 0) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }, wrap = (x, n) => ((x % n) + n) % n;
+const NAVY = "#27386b", DEEP = "#1f2d59", LICE = "#3f5390", CREAM = "#f4ead4", RED = "#cf4a45", GOLD = "#e8b44e", ROW = [8, 9, 10, 11, 0, 1, 2, 3, 4, 5, 6];
+/* the colours of the scarf, from a hard frost to a mild day */
+const WARMTH = [[-12, "#3a4fb0"], [-7, "#4f80d6"], [-3, "#8fbdf0"], [0, "#fbf3df"], [3, "#f9c85f"], [7, "#f08b46"], [12, "#dc4a44"]].map(([t, c]) => [t, hex(c)]);
+const warmth = t => { for (let i = 1; i < WARMTH.length; i++) if (t < (WARMTH[i - 1][0] + WARMTH[i][0]) / 2) return WARMTH[i - 1][1]; return WARMTH[WARMTH.length - 1][1]; };
+/* how warm the days were: asked once in a while; where nobody answers, a winter as winters are here */
+let temps = {}; const usual = i => -3.4 + 5.6 * i / 43 + 5.5 * (chance(i, 3) - .5) + 3 * Math.sin(i * .9);
+const askTemps = () => { fetch("https://api.open-meteo.com/v1/forecast?latitude=37.5&longitude=127.0&daily=temperature_2m_mean&past_days=61&forecast_days=1&timezone=Asia%2FSeoul").then(r => r.json()).then(j => { const d = j.daily; if (d && d.temperature_2m_mean) d.time.forEach((k, i) => { if (d.temperature_2m_mean[i] !== null) temps[k] = d.temperature_2m_mean[i]; }); }).catch(() => {}); };
+if (location.protocol !== "file:") { askTemps(); setInterval(askTemps, 6 * 36e5); }
+/* which day of the scarf it is, and how much of the day is over. Outside its season: as it will be in the middle of it */
+const season = () => { const d = now(), y = d.getMonth() < 6 ? d.getFullYear() : d.getFullYear() + 1, first = new Date(y, 0, 16), n = Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - first) / 864e5), part = (d.getHours() * 60 + d.getMinutes()) / 1440; return n >= 0 && n < DAYS_ALL ? { n, part, first, real: true } : { n: 26, part, first, real: false }; };
+const tempOf = (s, i) => { const k = key(new Date(s.first.getFullYear(), 0, 16 + i)); return s.real && temps[k] !== undefined ? temps[k] : usual(i); };
+
+const spriteP = program(`attribute vec2 at, to; attribute vec4 ink; uniform vec2 size; varying vec2 uv; varying vec4 c; void main() { uv = to; c = ink; gl_Position = vec4(at.x / size.x * 2. - 1., 1. - at.y / size.y * 2., 0., 1.); }`, `uniform sampler2D pic; varying vec2 uv; varying vec4 c; void main() { vec4 q = texture2D(pic, uv); gl_FragColor = vec4(q.rgb * c.rgb, q.a) * c.a; }`, ["at", "to", "ink"]);
+const clothP = program(FULL, `uniform sampler2D pic; varying vec2 uv; void main() { gl_FragColor = texture2D(pic, uv); }`, ["at"]);
+/* every dot of the small picture becomes a stitch: two strands that meet below, round and a little uneven */
+const knitP = program(FULL, `uniform sampler2D pic; uniform vec2 cells; uniform float made, soft, dim; varying vec2 uv; float h(vec2 a) { return fract(sin(dot(a, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() { vec2 p = vec2(uv.x, 1. - uv.y) * cells, c = floor(p), f = p - c; vec3 col = texture2D(pic, (vec2(c.x, cells.y - 1. - c.y) + .5) / cells).rgb;
+  float x = abs(f.x - .5), leg = mix(.37, .10, f.y), d = abs(x - leg), yarn = 1. - smoothstep(.14 - soft, .14 + soft, d), body = 1. - d * d * 16., twist = sin((f.y * 1.5 - x * 2.4 + h(c) * .4) * 12.566);
+  float light = mix(.46, .84 + .17 * body + .045 * twist, yarn) * (.93 + .14 * h(c)) * (1. - .10 * smoothstep(.55, 1., f.y) * step(x, .16));
+  float done = step(made, c.y), edge = (1. - smoothstep(0., 1.6, abs(c.y + .5 - made))) * step(made, cells.y);
+  vec3 bare = vec3(.085, .115, .245) * (.9 + .2 * step(.5, fract(p.y * .5)));
+  gl_FragColor = vec4(mix(col * light * dim, bare, done) + vec3(.9, .85, .7) * edge * .22, 1.); }`, ["at"]);
+
+/* small figures for the borders */
+const FLAKE = ["....#....", ".#..#..#.", "..#.#.#..", "...###...", "####.####", "...###...", "..#.#.#..", ".#..#..#.", "....#...."], HEART = [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."], FIR = ["...#...", "..###..", ".#####.", "..###..", ".#####.", "#######", "...#..."];
+/* what never moves: the ground of the cloth, its borders, the emblem in the middle. One dot of this picture is one stitch */
+function cloth(GW) {
+  const c = document.createElement("canvas"), a = c.getContext("2d"), cx = GW >> 1; c.width = GW; c.height = GH; const dot = (x, y, col, w = 1, h = 1) => { a.fillStyle = col; a.fillRect(x, y, w, h); }, stamp = (rows, x, y, col) => rows.forEach((r, v) => { for (let u = 0; u < r.length; u++) if (r[u] === "#") dot(x + u, y + v, col); });
+  dot(0, 0, NAVY, GW, GH); for (let y = 3; y < GH; y += 6) for (let x = wrap(cx, 6) - 6 + (y % 12 < 6 ? 0 : 3); x < GW; x += 6) dot(x, y, LICE);
+  /* a border of points above the row */
+  const band = (y0, h) => { dot(0, y0, DEEP, GW, h); dot(0, y0, CREAM, GW, 1); dot(0, y0 + h - 1, CREAM, GW, 1); };
+  band(60, 11); for (let x = 0; x < GW; x++) { const q = wrap(x - cx, 10), v = Math.abs(q - 5); dot(x, 62 + v, CREAM); dot(x, 63 + v, CREAM); if (q === 0) dot(x, 68, RED), dot(x - 1, 68, RED), dot(x, 67, RED), dot(x - 1, 67, RED); if (q === 5) dot(x, 62, GOLD), dot(x - 1, 62, GOLD); }
+  /* snow on which they stand */
+  for (let x = 0; x < GW; x++) { const top = FEET - 1 + Math.round(.9 * Math.sin((x - cx) * .21) + .6 * Math.sin((x - cx) * .083 + 1)); dot(x, top, CREAM, 1, 130 - top); if ((x - cx) % 7 === 0) dot(x, top + 3, "#d9dfee"); if ((x - cx) % 11 === 4) dot(x, top + 5, "#d9dfee"); }
+  /* a border of snowflakes, hearts between them */
+  band(130, 13); for (let x = wrap(cx, 22) - 22; x < GW + 22; x += 22) { stamp(FLAKE, x - 4, 132, CREAM); dot(x, 136, GOLD); stamp(HEART, x + 8, 134, RED); }
+  /* the emblem of the school, stitch for stitch */
+  { const R = 25, n = 16, e = document.createElement("canvas"), b = e.getContext("2d"), S = (R * 2 + 2) * n; e.width = e.height = S; b.translate(S / 2, S / 2); b.scale(R * n / EMBLEM.r, R * n / EMBLEM.r); b.translate(-EMBLEM.x, -EMBLEM.y); b.fillStyle = b.strokeStyle = "#fff"; b.lineWidth = 9; b.beginPath(); b.arc(EMBLEM.x, EMBLEM.y, 93, 0, TAU); b.stroke(); b.beginPath(); b.arc(109.7, 57.6, 17.4, 0, TAU); b.fill(); b.fill(new Path2D(EMBLEM.book));
+    const d = b.getImageData(0, 0, S, S).data, y0 = 31 - R - 1; dot(cx - R - 3, y0 - 2, NAVY, R * 2 + 6, R * 2 + 6); for (let v = 0; v < R * 2 + 2; v++) for (let u = 0; u < R * 2 + 2; u++) { let s = 0; for (let j = 2; j < n; j += 4) for (let i = 2; i < n; i += 4) s += d[((v * n + j) * S + u * n + i) * 4 + 3] > 127; if (s >= 8) dot(cx - R - 1 + u, y0 + v, CREAM); }
+    for (let i = 0; i < 28; i++) { const q = i / 28 * TAU; dot(Math.round(cx - .5 + Math.cos(q) * (R + 3.4)), Math.round(30.5 + Math.sin(q) * (R + 3.4)), i % 2 ? GOLD : RED); } }
+  const t = texture(c, 2, false, g.RGBA); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.NEAREST); return t;
+}
+
+picture("../newyear/pixel/dots.png").then(sheet => {
+  g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, sheet); for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, k, g.NEAREST); for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  const SPACE = 1400, data = new Float32Array(SPACE * 48), quads = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, quads); g.bufferData(g.ARRAY_BUFFER, data.byteLength, g.DYNAMIC_DRAW); let n = 0, GW = 320, was = 0, small = null, frame = null;
+  const flush = () => { if (!n) return; const u = use(spriteP, quads, [2, 2, 4]); g.bufferSubData(g.ARRAY_BUFFER, 0, data.subarray(0, n * 48)); g.uniform1i(u.pic, 0); g.uniform2f(u.size, GW, GH); g.drawArrays(g.TRIANGLES, 0, n * 6); n = 0; };
+  const WHITE = [1, 1, 1], NONE = {}, corner = (i, x, y, u, v, c, a) => { data[i] = x; data[i + 1] = y; data[i + 2] = u; data[i + 3] = v; data[i + 4] = c[0]; data[i + 5] = c[1]; data[i + 6] = c[2]; data[i + 7] = a; };
+  const box = (x0, y0, w, h, q, c, a, flip) => { if (n >= SPACE || x0 > GW || x0 + w < 0) return; const x1 = x0 + w, y1 = y0 + h, i = n * 48; let u0 = q[0] / SHEET.w, u1 = (q[0] + q[2]) / SHEET.w; const v0 = q[1] / SHEET.h, v1 = (q[1] + q[3]) / SHEET.h; if (flip) { const u = u0; u0 = u1; u1 = u; } corner(i, x0, y0, u0, v0, c, a); corner(i + 8, x1, y0, u1, v0, c, a); corner(i + 16, x0, y1, u0, v1, c, a); data.copyWithin(i + 24, i + 8, i + 24); corner(i + 40, x1, y1, u1, v1, c, a); n++; };
+  const put = (name, x, y, o = NONE) => { const q = P[name]; if (!q) return; box(Math.round(o.flip ? x - (q[4] + q[2]) : x + q[4]), Math.round(y + q[5]), q[2], q[3], q, o.c || WHITE, 1, o.flip); }, bar = (x, y, w, h, c) => box(Math.round(x), Math.round(y), w, h, [P.px[0] + 1, P.px[1] + 1, 1, 1], c, 1);
+  const CR = hex(CREAM), RD = hex(RED), GD = hex(GOLD), DK = hex("#1f2d59"), tag = $("today"); let said = "";
+
+  run(T => {
+    /* the small picture has as many stitches across as the window is wide */
+    const wide = Math.max(300, Math.round(GH * canvas.width / canvas.height / 2) * 2); if (wide !== was) { was = wide; GW = wide; cloth(GW); if (small) g.deleteTexture(small); small = g.createTexture(); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, small); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, GW, GH, 0, g.RGBA, g.UNSIGNED_BYTE, null); for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, k, g.NEAREST); for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE); if (!frame) frame = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, frame); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, small, 0); }
+    words(T > 3.2); const cx = GW >> 1, s = season(), xr = cx + 84, len = (s.n + 1) * WIDE, left = xr - len, night = smooth((wx.night - .53) / .30), beat = Math.floor(T * 2.5);
+    g.bindFramebuffer(g.FRAMEBUFFER, frame); g.viewport(0, 0, GW, GH); g.disable(g.BLEND); let u = use(clothP, QUAD, [2]); g.uniform1i(u.pic, 2); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    /* snow, a stitch at a time; a light runs along the upper border */
+    for (let i = 0; i < 70 + 90 * wx.snow; i++) { const x = Math.floor(chance(i, 1) * GW), sp = 1.6 + 3.4 * chance(i, 2), y = 72 + Math.floor(wrap(chance(i, 3) * 50 + T * sp, 50)), sway = Math.round(Math.sin(T * .5 + i) * 1.2); if (y < FEET - 4) bar(x + sway, y, 1, 1, i % 4 ? CR : [.72, .80, .95]); }
+    { const k = wrap(Math.floor(T * 5), Math.ceil(GW / 10) + 6) - 3, x = wrap(cx, 10) - 10 + k * 10 - 5; bar(x - 1, 62, 2, 1, CR); bar(x - 1, 61, 2, 1, GD); bar(x - 2, 62, 1, 1, GD); bar(x + 1, 62, 1, 1, GD); }
+    for (let x = wrap(cx, 22) - 22, i = 0; x < GW + 22; x += 22, i++) if ((beat + i * 3) % 9 === 0) { bar(x, 136, 1, 1, CR); bar(x - 1, 136, 1, 1, GD); bar(x + 1, 136, 1, 1, GD); bar(x, 135, 1, 1, GD); bar(x, 137, 1, 1, GD); }
+    /* the row of the animals. Those the scarf has reached are warm and glad, the others shiver and wait */
+    const at = j => xr - 13 - j * 19.6, warm = j => left <= at(j) - 9;
+    ROW.forEach((k, j0) => { const j = ROW.length - 1 - j0, i = ROW[j], x = at(j), w = warm(j), hop = w && wrap(T * .9 - j * .35, 7) < .5 ? Math.round(3 * Math.sin(wrap(T * .9 - j * .35, 7) / .5 * Math.PI)) : 0, cold = !w && wrap(T * 1.3 + j * 2.1, 4) < 1.6, shake = cold ? (Math.floor(T * 11) % 2 ? 1 : 0) : 0, blink = wrap(T + j * 1.7, 4.3) < .14, mood = hop ? "g" : blink || cold ? "s" : "";
+      put("a" + i + "_0" + mood, x + shake, FEET - hop); if (!w && wrap(T * .45 + j * .37, 3) < 1.1) { const z = wrap(T * .45 + j * .37, 3) / 1.1; put("puff" + Math.min(2, Math.floor(z * 3)), x + 13 + z * 4, FEET - 17 - z * 6); } if (hop > 1) put("heart", x + 4, FEET - 36 - hop); });
+    /* the scarf: a stripe for every day; the stripe of today grows with the hours */
+    const top = x => FEET - 12 + Math.round(.8 * Math.sin(x * .085 - T * 1.1)), HIGH = 8;
+    for (let d = 0; d <= s.n; d++) { const x0 = xr - (s.n - d + 1) * WIDE, c = warmth(tempOf(s, d)), dark = c.map(v => v * .8), today = d === s.n, done = today ? Math.floor(s.part * WIDE * HIGH) : WIDE * HIGH; for (let u2 = 0; u2 < WIDE; u2++) { const x = x0 + u2, y = top(x); if (x < -1 || x > GW) continue; const full = today ? Math.min(HIGH, Math.max(0, done - u2 * HIGH)) : HIGH; if (!full && !(today && u2 * HIGH === done)) continue; if (full) { bar(x, y + HIGH - full - 1, 1, full + 2, DK); bar(x, y + HIGH - full, 1, full, u2 === 0 ? dark : c); if (u2 === 2 && full > 5) bar(x, y + 2, 1, 4, c.map(v => Math.min(1, v * 1.08 + .04))); }
+        if (today && Math.floor(done / HIGH) === u2 && full < HIGH && Math.floor(T * 2) % 2) bar(x, y + HIGH - full - 1, 1, 1, CR); } }
+    { const y = top(left); bar(left - 1, y - 1, 1, HIGH + 2, DK); for (let i = 0; i < 4; i++) { const sw = Math.floor(T * 1.5 + i) % 4 === 0 ? 1 : 0; bar(left - 4 - sw, y + i * 2, 3 + sw, 1, warmth(tempOf(s, 0))); } }
+    /* the rabbit knits: two needles that cross, and the thread that comes from the sheep */
+    const click = Math.floor(T * 3) % 2, rx = xr + 15, sx = Math.min(GW - 16, xr + 48), ty = top(xr);
+    for (let i = 0; i < 12; i++) { bar(xr - 2 + i, ty + (click ? 7 - Math.round(i * .8) : -2 + Math.round(i * .8)), 1, 1, GD); bar(xr - 2 + i, ty + (click ? -3 + Math.round(i * .7) : 6 - Math.round(i * .7)), 1, 1, [.98, .86, .55]); }
+    for (let x = xr + 6; x < sx - 6; x++) { const y = FEET - 3 + Math.round(1.4 * Math.sin(x * .5 - T * 3) * Math.min(1, (x - xr - 6) / 6)); if (x > rx + 9 || x < rx - 12) bar(x, y, 1, 1, CR); }
+    put("f0" + (wrap(T, 3.7) < .14 ? "s" : click && wrap(T, 9) < 2 ? "g" : ""), rx, FEET, { flip: true }); put("a7_0" + (wrap(T + 1, 5.1) < .14 ? "s" : wrap(T, 11) > 9.6 ? "g" : ""), sx, FEET - (wrap(T, 11) > 9.6 ? Math.round(2 * Math.abs(Math.sin(T * 6))) : 0), { flip: true });
+    { const bx = sx - 17 + Math.round(Math.sin(T * .8)), by = FEET - 5; for (let v = -3; v <= 3; v++) for (let w = -3; w <= 3; w++) if (v * v + w * w <= 10) bar(bx + w, by + v, 1, 1, (w + v + Math.floor(T * 2)) % 3 === 0 ? [.84, .80, .70] : CR); }
+    flush();
+    /* onto the window: stitches. At first the piece is knitted before your eyes */
+    g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, canvas.width, canvas.height); g.disable(g.BLEND); u = use(knitP, QUAD, [2]); g.uniform1i(u.pic, 1); g.uniform2f(u.cells, GW, GH); g.uniform1f(u.made, T < 3.4 ? GH * smooth(T / 3.2) : GH + 9); g.uniform1f(u.soft, Math.max(.035, .75 * GH / canvas.height)); g.uniform1f(u.dim, mix(1, .84, night)); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    /* the small label beside the needles */
+    const t = ahead && ahead.current && s.real ? ahead.current.temperature_2m : tempOf(s, s.n), text = `${s.n + 1}번째 줄 <b>${String(Math.round(t)).replace("-", "−")}°</b>`; if (text !== said) { said = text; tag.innerHTML = text; } tag.style.right = `calc(50% - ${(xr - cx - 5) / GH * 100 * (innerWidth / innerHeight < 1.73 ? 56.25 / 100 * innerWidth / innerHeight : 1)}vh)`;
+  });
+});
+</script>
+</body>
+</html>
