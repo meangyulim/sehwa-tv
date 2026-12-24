@@ -3,43 +3,102 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>새해 시안 2, 한지와 먹</title>
+<title>새해, 한지와 먹</title>
 <link rel="stylesheet" href="../common.css">
 <style>
-  :root { --ground: #ece3d1; --ink: #23262b; --soft: #6d675d; --red: #b9541c; --on: #f6efe1; --face: "Gowun Batang"; }
-  body.dark { --ink: #f4ead7; --soft: #c5b9a5; --red: #f0a45c; --on: #2a2622; }
+  :root { --ground: #ece3d1; --ink: #23262b; --soft: #625c52; --red: #b04a17; --on: #f6efe1; --glow: #d9842b; --face: "Gowun Batang"; }
+  body.dark { --ink: #f4ead7; --soft: #cabfab; --red: #f0a45c; --on: #2a2622; --glow: #f0a45c; }
   #clock { letter-spacing: -.045em; }
   #month, #agenda { font-weight: 400; } #date { letter-spacing: -.01em; }
 </style>
 </head>
-<body>
+<body data-more>
 <canvas id="scene"></canvas>
 <script src="../plan.js"></script>
 <script src="../agenda.js"></script>
 <script src="../common.js"></script>
 <script>
-/* Ink on mulberry paper. The sun is a great seal of gold and persimmon with the school emblem cut into it, and it rises out of the mist between the mountains.
-   The mountains were painted beforehand (ink.py); mist, light and the wild geese are laid over them here. */
-const inkP = program(FULL, `uniform sampler2D paper, seal, m1, m2, m3, m4, mist; uniform float T, wide, up, open, night, cloud, dust, snow; uniform vec2 sun; varying vec2 uv;
+/* Ink on mulberry paper. The sun is a great seal of gold and persimmon with the school emblem cut into it; it rises out of the mist between the mountains and lies mirrored in a lake.
+   The lake is bare paper, as in the old paintings, and carries the words. A plum branch reaches in from the left and lets go of a petal now and then, a boat crosses, geese pass, and a greeting is written.
+   The mountains, the branch and the greeting were painted beforehand (ink.py); water, mist, light and movement are laid over them here. */
+const SHORE = .264, LAND = .775;
+const inkP = program(FULL, `uniform sampler2D paper, seal, m1, m2, m3, m4, mist; uniform float T, wide, up, open, night, cloud, dust, snow, rain; uniform vec2 sun; varying vec2 uv;
+const float SHORE = ${SHORE.toFixed(3)};
 float bleed(float a, float n, float k) { return a * smoothstep(n * .85, n * .85 + .3, k * 1.25); }                    // the ink spreads through the paper
+vec2 hash(vec2 p) { return fract(sin(vec2(dot(p, vec2(12.99, 78.23)), dot(p, vec2(39.35, 11.14)))) * 4375.85); }
 void main() {
-  vec2 q = vec2((uv.x - .5) * wide / 1.7778 * .9091 + .5, uv.y);
+  float X = (uv.x - .5) * wide, deep = SHORE - uv.y, wave = 0., keep = 1., glint = 0.; vec2 at = vec2(uv.x, uv.y); bool lake = deep > 0.;
   float grain = texture2D(paper, vec2(uv.x * wide, uv.y) * 1.0547).r - .514, slow = sin(T * .07);
-  float fog = texture2D(mist, vec2(uv.x * .55 + T * .0032, uv.y * 1.15 - T * .0004)).r, fog2 = texture2D(mist, vec2(uv.x * .9 - T * .0021 + .37, uv.y * 1.9 + .21)).r, spread = texture2D(mist, uv * vec2(1.7, 1.) + .13).r;
+  float fog = texture2D(mist, vec2(uv.x * .55 + T * .0042, uv.y * 1.15 - T * .0005)).r, fog2 = texture2D(mist, vec2(uv.x * .9 - T * .0029 + .37, uv.y * 1.9 + .21)).r, spread = texture2D(mist, uv * vec2(1.7, 1.) + .13).r;
+  float my = (uv.y - SHORE) / ${LAND.toFixed(2)};
+  if (lake) {                                                // everything above the shore once more, upside down, drawn sideways by the ripples
+    float z = 1. / (deep + .050); wave = sin(z * 7.5 + T * .52 + X * 2.2 + 2. * (fog2 - .5)) * .62 + sin(z * 15. - T * .74 + X * 4.6 + 3. * fog) * .38;
+    if (rain > .02) { vec2 g = vec2(X * 1.0, 1. / (deep + .16)) * vec2(12., 2.6), c = floor(g), h = hash(c + floor(T * .55 + hash(c).x) * 7.); float t = fract(T * .55 + hash(c).x), d = length((fract(g) - .25 - .5 * h) * vec2(1., 1.)), ring = smoothstep(.05, .0, abs(d - t * .30)) * (1. - t) * step(h.x, .25 + .7 * rain); glint -= ring * .24; }
+    at.x += wave * (.0009 + deep * .030); at.y = SHORE + deep * 1.04 + wave * .0035; my = (at.y - SHORE) / ${LAND.toFixed(2)}; keep = .60 * exp(-deep * 15.) + .05; }
+  vec2 q = vec2((at.x - .5) * wide / 1.7778 * .9091 + .5, my);
   float veil = smoothstep(.40, .72, fog * .6 + fog2 * .4);
   vec3 c = vec3(.938, .902, .832) * (1. + grain * .62);
-  c = mix(c, c * vec3(1.012, .955, .875), exp(-pow(length(vec2((uv.x - sun.x) * wide, uv.y - sun.y)) / .62, 2.)) * up);                       // a breath of warmth round the sun
-  vec2 s = vec2((uv.x - sun.x) * wide, uv.y - sun.y) / .585 + .5;
+  vec2 toSun = vec2(X, uv.y - sun.y); float far0 = length(toSun), way = atan(toSun.y, toSun.x);
+  c = mix(c, c * vec3(1.012, .955, .875), exp(-pow(far0 / .62, 2.)) * up);                       // a breath of warmth round the sun
+  float ray = sin(way * 7. + T * .045 + 1.7 * sin(way * 3. - T * .031)) * .5 + sin(way * 13. - T * .037) * .3 + .2; c *= 1. + .040 * ray * up * smoothstep(.27, .36, far0) * exp(-far0 * 1.1) * (1. - .8 * cloud);      // light, fanning out slowly
+  vec2 s = vec2((at.x - sun.x) * wide, at.y - sun.y) / .562 + .5;
   float red = s.x > 0. && s.x < 1. && s.y > 0. && s.y < 1. ? texture2D(seal, s).r : 0.;
-  red *= smoothstep(.135 + .13 * (fog2 - .5), .30 + .16 * (fog - .5), uv.y) * up * (1. - .12 * cloud); red *= 1. - .10 * smoothstep(.05, .16, grain);
+  red *= smoothstep(SHORE + .012 + .10 * (fog2 - .5), SHORE + .135 + .13 * (fog - .5), at.y) * up * (1. - .12 * cloud); red *= 1. - .10 * smoothstep(.05, .16, grain);
+  if (lake) { red *= (.30 + .55 * smoothstep(-.35, .75, wave)) * exp(-deep * 6.5); glint += smoothstep(.55, 1., wave) * .22 * up * exp(-pow(X / (.10 + deep * 1.1), 2.)) * (1. - .7 * cloud); }
   c = mix(c, mix(vec3(.850, .375, .135), vec3(.930, .665, .215), smoothstep(-.02, .90, s.y)) * (1. + grain * .60), clamp(red, 0., 1.));
-  float a1 = texture2D(m1, q + vec2(slow * .0016, 0.)).r, a2 = texture2D(m2, q + vec2(slow * .0032, 0.)).r, a3 = texture2D(m3, q + vec2(slow * .0056, 0.)).r, a4 = texture2D(m4, q + vec2(slow * .0090, 0.)).r;
-  float low = 1. - smoothstep(.0, .42, uv.y), far = 1. - .45 * dust - .30 * snow;
-  a1 = bleed(a1, spread, open - .00) * (1. - .62 * veil) * far; a2 = bleed(a2, spread, open - .22) * (1. - .58 * veil * (.4 + .6 * low)) * mix(1., far, .7); a3 = bleed(a3, spread, open - .44) * (1. - .50 * veil * low); a4 = bleed(a4, spread, open - .66) * (1. - .34 * veil * low);
-  c *= mix(vec3(1.), vec3(.40, .445, .50), a1); c *= mix(vec3(1.), vec3(.27, .305, .36), a2); c *= mix(vec3(1.), vec3(.17, .19, .23), a3); c *= mix(vec3(1.), vec3(.10, .11, .135), a4);
-  c = mix(c, c * vec3(1.01, .955, .83), dust * .7); c *= 1. - .07 * snow; c *= mix(vec3(1.), mix(vec3(.235, .245, .310), vec3(1.0, .90, .74), exp(-pow(length(vec2((uv.x - sun.x) * wide, uv.y - sun.y)), 2.) * 5.) * (.35 + .65 * up)), night);          // after sunset the paper is lit from behind, like a lantern
+  if (my < .62) {
+    float a1 = texture2D(m1, q + vec2(slow * .0016, 0.)).r, a2 = texture2D(m2, q + vec2(slow * .0032, 0.)).r, a3 = texture2D(m3, q + vec2(slow * .0050, 0.)).r, a4 = texture2D(m4, q).r;
+    float low = 1. - smoothstep(.0, .42, my), far = 1. - .45 * dust - .30 * snow, foot = smoothstep(-.012, .050 + .05 * (fog - .5), my);
+    a1 = bleed(a1, spread, open - .00) * (1. - .62 * veil) * far * foot; a2 = bleed(a2, spread, open - .22) * (1. - .58 * veil * (.4 + .6 * low)) * mix(1., far, .7) * mix(.25, 1., foot); a3 = bleed(a3, spread, open - .44) * (1. - .55 * veil * low) * mix(.22, 1., foot); a4 = bleed(a4, spread, open - .66) * (1. - .30 * veil * low) * mix(.42, 1., foot);
+    c *= mix(vec3(1.), vec3(.40, .445, .50), a1 * keep); c *= mix(vec3(1.), vec3(.27, .305, .36), a2 * keep); c *= mix(vec3(1.), vec3(.17, .19, .23), a3 * keep); c *= mix(vec3(1.), vec3(.10, .11, .135), a4 * keep);
+    c += (vec3(.955, .930, .875) - c) * exp(-pow((uv.y - SHORE - .012 - .02 * (fog2 - .5)) / .034, 2.)) * smoothstep(.36, .74, fog * .55 + fog2 * .45) * .74;       // mist lies on the water along the shore
+  }
+  if (lake) { float line = sin(26. * deep / (deep + .06) * 2.6 - T * .28 + 2.4 * sin(X * 1.3 + T * .06) + X * .7); c *= 1. - .065 * smoothstep(.93, 1., line) * smoothstep(.42, .70, fog) * smoothstep(.0, .03, deep); c += vec3(1., .84, .56) * glint * .55; c *= 1. - .035 * smoothstep(.0, .22, deep); }
+  c = mix(c, c * vec3(1.01, .955, .83), dust * .7); c *= 1. - .07 * snow;
+  c *= mix(vec3(1.), mix(vec3(.235, .245, .310), vec3(1.0, .90, .74), max(exp(-far0 * far0 * 5.), lake ? red * .75 : 0.) * (.35 + .65 * up)), night);          // after sunset the paper is lit from behind, like a lantern
   gl_FragColor = vec4(c, 1.);
 }`, ["at"]);
+
+/* pictures laid over the scene: middle, half size, and how they are used. Ink turns to light after sunset */
+const BOX = new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), box = buffer(BOX);
+const branchP = program(`attribute vec2 at; uniform vec4 place; uniform float wide, T; varying vec2 uv; varying float bend;
+void main() { uv = at; vec2 p = place.xy + at * place.zw; float k = at.x * at.x; p += vec2(.0010 * sin(T * .43 + 1.), .0065 * sin(T * .31) + .0028 * sin(T * .83 + 2.)) * k; bend = k; gl_Position = vec4(p.x / wide * 2. - 1., p.y * 2. - 1., 0., 1.); }`,
+  `uniform sampler2D plum, mist; uniform float T, night, open, snow; varying vec2 uv; varying float bend; void main() { vec2 w = uv + bend * vec2(sin(uv.y * 9. + T * .9), sin(uv.x * 11. + T * .7)) * .0009; vec3 p = texture2D(plum, w).rgb; float s = texture2D(mist, uv * .7).r;
+  float a = smoothstep(uv.x * .8 + s * .3 - .1, uv.x * .8 + s * .3 + .15, open * 1.4), b = smoothstep(uv.x * .5 + s * .6, uv.x * .5 + s * .6 + .3, open * 1.7 - .55); float ink = p.r * .93 * a, bloom = p.g * b, star = p.b * b;
+  vec3 c = mix(vec3(.10, .105, .125), vec3(.70, .60, .46) * .30, night); vec4 o = vec4(c, 1.) * ink; vec3 rose = mix(vec3(.835, .300, .270), vec3(.955, .800, .745), 1. - smoothstep(.25, .95, p.g)); rose *= mix(1., .62, night); o = mix(o, vec4(rose, 1.), clamp(bloom * 1.9, 0., .97)); o = mix(o, vec4(vec3(1., .93, .74) * mix(1., .85, night), 1.), star * .95 * step(.02, bloom + star)); gl_FragColor = o; }`, ["at"]);
+const wordP = program(`attribute vec2 at; uniform vec4 place; uniform float wide; varying vec2 uv; void main() { uv = at; vec2 p = place.xy + at * place.zw; gl_Position = vec4(p.x / wide * 2. - 1., p.y * 2. - 1., 0., 1.); }`,
+  `uniform sampler2D words; uniform float write, stamp, fade, night; varying vec2 uv; void main() { vec3 p = texture2D(words, uv).rgb; float a = p.r * smoothstep(p.g - .012, p.g + .012, write * 1.03) * fade, s = p.b * stamp * fade; vec4 o = vec4(mix(vec3(.11, .115, .135), vec3(.955, .905, .815), night), 1.) * a * .94; gl_FragColor = mix(o, vec4(vec3(.735, .210, .125) * mix(1., 1.12, night), 1.), s); }`, ["at"]);
+/* the boat: eight positions of the pole */
+const POSES = 12, boat = (() => {
+  const S = 256, c = document.createElement("canvas"), a = c.getContext("2d"); c.width = S * POSES; c.height = S; a.fillStyle = "#000"; a.fillRect(0, 0, c.width, S); a.lineCap = a.lineJoin = "round";
+  for (let n = 0; n < POSES; n++) {
+    const k = n / POSES * TAU, push = Math.sin(k), g = v => `rgb(${v},${v},${v})`; a.save(); a.translate(n * S, 0); a.beginPath(); a.rect(0, 0, S, S); a.clip(); a.translate(118, 206);
+    a.strokeStyle = g(200); a.lineWidth = 3.2; a.beginPath(); a.moveTo(-83 + push * 9, -118); a.lineTo(-52 - push * 17, 26); a.stroke();                                                   // the pole
+    a.fillStyle = g(228); a.beginPath(); a.moveTo(-104, -17); a.quadraticCurveTo(-88, -3, -66, 0); a.quadraticCurveTo(0, 7, 66, -1); a.quadraticCurveTo(92, -5, 112, -22); a.quadraticCurveTo(98, 5, 76, 13); a.quadraticCurveTo(0, 23, -68, 13); a.quadraticCurveTo(-94, 6, -104, -17); a.fill();      // the hull
+    a.fillStyle = g(150); a.beginPath(); a.moveTo(-8, 1); a.quadraticCurveTo(-6, -37, 26, -38); a.quadraticCurveTo(58, -37, 60, 0); a.quadraticCurveTo(26, 5, -8, 1); a.fill();                   // a roof of reed
+    a.strokeStyle = g(225); a.lineWidth = 2.2; for (let i = 0; i < 9; i++) { const x = -6 + i * 8.1, h = 36 * Math.sqrt(Math.max(0, 1 - Math.pow((x - 26) / 35, 2))); a.beginPath(); a.moveTo(x, 1); a.lineTo(x + (26 - x) * .06, -h - 1); a.stroke(); } a.lineWidth = 3; a.beginPath(); a.moveTo(-9, 1); a.quadraticCurveTo(-6, -38, 26, -39); a.quadraticCurveTo(58, -38, 61, 0); a.stroke();
+    const b = push * 5; a.fillStyle = g(214); a.beginPath(); a.moveTo(-76, 2); a.quadraticCurveTo(-79, -34, -70 + b, -53); a.quadraticCurveTo(-60 + b, -60, -52 + b, -50); a.quadraticCurveTo(-46, -26, -50, 2); a.closePath(); a.fill();      // the boatman, his coat
+    a.strokeStyle = g(214); a.lineWidth = 7; a.beginPath(); a.moveTo(-58 + b, -48); a.quadraticCurveTo(-52 + b, -44, -69 - push * 1.5, -60); a.moveTo(-66 + b, -44); a.quadraticCurveTo(-54, -30, -63 - push * 7, -28); a.stroke(); a.fillStyle = g(190); a.beginPath(); a.arc(-59 + b * 1.3, -61, 7, 0, TAU); a.fill();
+    a.fillStyle = g(240); a.beginPath(); a.moveTo(-84 + b * 1.3, -62); a.quadraticCurveTo(-68 + b * 1.3, -71, -60 + b * 1.3, -84); a.quadraticCurveTo(-52 + b * 1.3, -71, -36 + b * 1.3, -63); a.quadraticCurveTo(-60 + b * 1.3, -58, -84 + b * 1.3, -62); a.fill();       // his hat
+    a.strokeStyle = g(200); a.lineWidth = 2.6; a.beginPath(); a.moveTo(88, -8); a.quadraticCurveTo(92, -36, 103, -42); a.stroke(); a.fillStyle = g(200); a.beginPath(); a.ellipse(103, -33, 5.5, 7.5, 0, 0, TAU); a.fill();                       // a lantern at the bow
+    a.restore();
+  }
+  return c;
+})();
+const boatP = program(`attribute vec2 at; uniform vec4 place; uniform float wide, frame, down; varying vec2 uv, l; void main() { l = at; uv = vec2((frame + mix(.01, .99, at.x)) / ${POSES}., at.y); vec2 p = place.xy + vec2(at.x - .46, down > .5 ? (.195 - at.y) * .92 : at.y - .195) * place.zw; gl_Position = vec4(p.x / wide * 2. - 1., p.y * 2. - 1., 0., 1.); }`,
+  `uniform sampler2D boat; uniform float T, down, night, see; varying vec2 uv, l; void main() { vec2 w = uv; if (down > .5) w.x += sin(l.y * 60. + T * 1.3) * .0032 * (.3 + l.y) ; float a = texture2D(boat, w).r * see; if (down > .5) a *= .42 * (1. - l.y * .9); gl_FragColor = vec4(mix(vec3(.125, .13, .15), vec3(.05, .05, .06), night), 1.) * a; }`, ["at"]);
+/* the wake, and the lights after sunset: lantern, pavilion */
+const softP = program(`attribute vec2 at; uniform vec4 place; uniform float wide; varying vec2 uv; void main() { uv = at * 2. - 1.; vec2 p = place.xy + uv * place.zw; gl_Position = vec4(p.x / wide * 2. - 1., p.y * 2. - 1., 0., 1.); }`,
+  `uniform vec4 ink; uniform float T, kind; varying vec2 uv; void main() { float d = length(uv), a; if (kind > .5) { float x = uv.x * .5 + .5; a = smoothstep(.10, .0, abs(abs(uv.y) - (1. - x) * .8 + .03 * sin(x * 26. + T * 1.4))) * x * x * smoothstep(1., .93, x); a += smoothstep(.09, .0, abs(uv.y - .1 * sin(x * 17. + T))) * x * x * .6 * smoothstep(1., .93, x); } else a = pow(max(0., 1. - d), 2.2); gl_FragColor = vec4(ink.rgb * a, ink.a * a); }`, ["at"]);
+/* petals: they let go at the branch, sail to the right, and rest on the water for a while */
+const PETALS = 15, petalB = (() => { const f = []; for (let i = 0; i < PETALS; i++) { const q = [rnd(), rnd(), rnd(), i / PETALS]; for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 0], [0, 1], [1, 1]]) f.push(x, y, ...q); } return buffer(new Float32Array(f)); })();
+const petalP = program(`attribute vec2 corner; attribute vec4 q; uniform float T, wide; varying vec2 uv; varying float a, tone;
+void main() { float life = 34. + 14. * q.y, t = fract(T / life + q.w), n = floor(T / life + q.w); vec2 h = fract(sin(vec2(n + q.x * 9., n * 1.7 + q.z * 7.)) * 437.58); float fall = min(t / .74, 1.), rest = smoothstep(.74, .78, t);
+  vec2 p = vec2(.05 + .42 * h.x, .50 + .13 * h.y); float ground = .232 - .150 * q.z * q.z; p.y = mix(p.y, ground, fall * (.72 + .28 * fall)); p.x = mix(p.x, .70 + .28 * q.x, fall * (1.25 - .25 * fall)) + .030 * sin(fall * 13. + q.z * 6.) * fall * (1. - fall) * 3. + .10 * max(0., t - .74);      // the water between the words is theirs
+ 
+  float turn = T * (.5 + .5 * q.x) * (1. - rest) + q.y * 6.28 + n, lean = mix(cos(T * (.7 + .5 * q.z) + q.x * 6.), .42, rest); vec2 c = (corner - .5) * vec2(1., .72 * (abs(lean) * .85 + .15)); c = vec2(c.x * cos(turn) - c.y * sin(turn), c.x * sin(turn) + c.y * cos(turn)); if (true) c.y *= mix(1., .5, rest);
+  float s = .0135 + .0065 * q.z; a = smoothstep(0., .05, t) * smoothstep(1., .92, t); tone = .5 + .5 * lean; uv = corner * 2. - 1.; p += c * s * 1.5; gl_Position = vec4(p.x / wide * 2. - 1., p.y * 2. - 1., 0., 1.); }`,
+  "uniform float night; varying vec2 uv; varying float a, tone; void main() { float y = uv.y / (.62 + .30 * uv.x - .22 * uv.x * uv.x), d = uv.x * uv.x + y * y, k = smoothstep(1., .72, d) * a; vec3 c = mix(vec3(.80, .33, .30), vec3(.945, .70, .645), tone) * (1. - .22 * smoothstep(.2, .9, d)); gl_FragColor = vec4(c * mix(1., .62, night), 1.) * k * .93; }", ["corner", "q"]);
 /* wild geese, a few strokes each: positions of the wings, painted once */
 const FLAPS = 10, geese = (() => {
   const S = 128, c = document.createElement("canvas"), a = c.getContext("2d"); c.width = S * FLAPS; c.height = S; a.fillStyle = "#000"; a.fillRect(0, 0, c.width, S); a.fillStyle = "#fff";
@@ -52,7 +111,7 @@ const FLAPS = 10, geese = (() => {
   return c;
 })();
 const birdP = program(`attribute vec2 corner; attribute vec4 q; uniform float T, wide, go; varying vec2 uv; varying float a;
-void main() { float x = -.06 + go * 1.2 - q.x * .20, y = .512 + q.y * .052 + .035 * go + .010 * sin(go * 7. + q.x * 5.) + .003 * sin(T * .5 + q.w * 40.), s = .0125 + .0035 * q.z;
+void main() { float x = -.06 + go * 1.2 - q.x * .20, y = .545 + q.y * .046 + .030 * go + .010 * sin(go * 7. + q.x * 5.) + .003 * sin(T * .5 + q.w * 40.), s = .0125 + .0035 * q.z;
   float n = floor(mod((T * (.80 + .12 * q.w) + q.w * 7.) * ${FLAPS}., ${FLAPS}.));
   uv = (vec2(n, 0.) + corner) / vec2(${FLAPS}., 1.); a = smoothstep(-.06, .03, x) * smoothstep(1.06, .97, x) * (.62 + .3 * q.z); gl_Position = vec4((x + (corner.x - .5) * s * 2. / wide) * 2. - 1., (y + (corner.y - .5) * s * 2.) * 2. - 1., 0., 1.); }`,
   "uniform sampler2D bird; varying vec2 uv; varying float a; void main() { float b = texture2D(bird, uv).r * a; gl_FragColor = vec4(vec3(.12, .13, .16) * b, b); }", ["corner", "q"]);
@@ -60,14 +119,29 @@ void main() { float x = -.06 + go * 1.2 - q.x * .20, y = .512 + q.y * .052 + .03
 const FLOCK = [[0, 0, 1, .1], [.13, .34, .8, .35], [.12, -.30, .9, .62], [.27, .66, .6, .8], [.25, -.63, .8, .22], [.42, .92, .7, .5], [.37, -1.0, .6, .93], [.55, 1.24, .4, .41], [.50, -1.3, .5, .05], [.70, 1.5, .3, .7], [.90, 1.72, .3, .3]], birdB = buffer(new Float32Array(FLOCK.flatMap(q => [[0, 0], [1, 0], [0, 1], [1, 0], [0, 1], [1, 1]].flatMap(c => [...c, ...q]))));
 
 (async () => {
-  const [paper, sun, m1, m2, m3, m4, mist] = await Promise.all(["paper", "sun", "m1", "m2", "m3", "m4", "mist"].map(n => picture(`ink/${n}.webp`)));
+  const [paper, sun, m1, m2, m3, m4, mist, plum, old, fresh] = await Promise.all(["paper", "sun", "m1", "m2", "m3", "m4", "mist", "plum", "old", "new"].map(n => picture(`ink/${n}.webp`)));
   const S = 1024, c = document.createElement("canvas"), a = c.getContext("2d"); c.width = c.height = S; a.fillStyle = "#000"; a.fillRect(0, 0, S, S); a.drawImage(sun, 0, 0, S, S);      // the emblem is cut out of the seal, so the paper shows
   a.globalCompositeOperation = "multiply"; const e = document.createElement("canvas"), b = e.getContext("2d"); e.width = e.height = S; b.filter = "invert(1)"; b.drawImage(drawEmblem(S, 4.4), S * .035, S * .035, S * .93, S * .93); b.filter = "none"; b.globalCompositeOperation = "destination-over"; b.fillStyle = "#fff"; b.fillRect(0, 0, S, S); a.drawImage(e, 0, 0);
-  texture(paper, 0, true); texture(c, 1); texture(m1, 2); texture(m2, 3); texture(m3, 4); texture(m4, 5); texture(mist, 6, true); texture(geese, 7);
+  const NAMES = ["paper", "seal", "m1", "m2", "m3", "m4", "mist"]; [paper, c, m1, m2, m3, m4, mist].forEach((p, i) => texture(p, i, i === 0 || i === 6));
+  texture(geese, 7); texture(boat, 8); texture(plum, 9, false, g.RGB); const YEARS = [texture(old, 10, false, g.RGB), texture(fresh, 11, false, g.RGB)];
+  const lay = (q, place, more) => { const u = use(q, box, [2]); g.uniform4fv(u.place, place); g.uniform1f(u.wide, wide()); if (u.T) g.uniform1f(u.T, T); if (u.night) g.uniform1f(u.night, wx.night); more(u); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }, wide = () => canvas.width / canvas.height;
   run(T => {
-    const wide = canvas.width / canvas.height, k = clamp((T - 2) / 46), rise = 1 - Math.pow(1 - k, 2.6), y = .185 + .335 * rise - .05 * (.5 - .5 * Math.cos((T - 48) / 240 * TAU)) * k;
-    g.disable(g.BLEND); let u = use(inkP, QUAD, [2]); ["paper", "seal", "m1", "m2", "m3", "m4", "mist"].forEach((n, i) => g.uniform1i(u[n], i)); g.uniform1f(u.T, T); g.uniform1f(u.wide, wide); g.uniform1f(u.up, smooth((T - 1) / 9)); g.uniform1f(u.open, T / 7); g.uniform1f(u.night, wx.night); g.uniform1f(u.cloud, wx.cloud); g.uniform1f(u.dust, wx.dust); g.uniform1f(u.snow, wx.snow); g.uniform2f(u.sun, .5, y); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
-    const go = (T + 40) % 118 / 84; if (go < 1.1) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); u = use(birdP, birdB, [2, 4]); g.uniform1i(u.bird, 7); g.uniform1f(u.T, T); g.uniform1f(u.wide, wide); g.uniform1f(u.go, go); g.drawArrays(g.TRIANGLES, 0, FLOCK.length * 6); }
+    const w = wide(), k = clamp((T - 2) / 46), rise = 1 - Math.pow(1 - k, 2.6), y = .29 + .280 * rise - .035 * (.5 - .5 * Math.cos((T - 48) / 240 * TAU)) * k, up = smooth((T - 1) / 9);
+    g.disable(g.BLEND); let u = use(inkP, QUAD, [2]); NAMES.forEach((n, i) => g.uniform1i(u[n], i)); for (const [n, v] of Object.entries({ T, wide: w, up, open: T / 7, night: wx.night, cloud: wx.cloud, dust: wx.dust, snow: wx.snow, rain: wx.rain })) g.uniform1f(u[n], v); g.uniform2f(u.sun, .5, y); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    /* the boat needs three minutes from side to side, a little faster with every push of the pole */
+    const way = T + 64, trip = way % 210 / 186, beat = way / 7.2, bx = -.15 + (w + .3) * (trip + .0022 * Math.sin(beat * TAU)), by = SHORE - .012 + .0011 * Math.sin(T * .8), size = .118;
+    if (trip < 1) {
+      const frame = Math.floor((beat % 1) * POSES), see = 1 - .25 * wx.dust; lay(softP, [bx - .115, by - .004, .125, .0075], u => { g.uniform1f(u.kind, 1); g.uniform4f(u.ink, .30, .31, .34, .34); });
+      for (const down of [1, 0]) lay(boatP, [bx, by, size, size], u => { g.uniform1i(u.boat, 8); g.uniform1f(u.frame, frame); g.uniform1f(u.down, down); g.uniform1f(u.see, see); });
+    }
+    const go = (T + 40) % 118 / 84; if (go < 1.1) { u = use(birdP, birdB, [2, 4]); g.uniform1i(u.bird, 7); g.uniform1f(u.T, T); g.uniform1f(u.wide, w); g.uniform1f(u.go, go); g.drawArrays(g.TRIANGLES, 0, FLOCK.length * 6); }
+    lay(branchP, [-.004, .305, .66, .4217], u => { g.uniform1i(u.plum, 9); g.uniform1i(u.mist, 6); g.uniform1f(u.open, clamp((T - 5) / 12)); g.uniform1f(u.snow, wx.snow); });
+    u = use(petalP, petalB, [2, 4]); g.uniform1f(u.T, T); g.uniform1f(u.wide, w); g.uniform1f(u.night, wx.night); if (T > 16) g.drawArrays(g.TRIANGLES, 0, PETALS * 6);
+    /* the greeting: written in fourteen seconds, there for a minute and a half, then gone for a while */
+    const s = (T + 112) % 150, year = now().getMonth() === 11 ? 0 : 1; if (s < 118) lay(wordP, [w - .470, .238, .182, .4125], u => { g.uniform1i(u.words, 10 + year); g.uniform1f(u.write, clamp(s / 14)); g.uniform1f(u.stamp, smooth((s - 15.5) / .7)); g.uniform1f(u.fade, 1 - smooth((s - 110) / 7)); });
+    if (wx.night > .02) { g.blendFunc(g.ONE, g.ONE); const n = wx.night, warm = (x, y, r, k, sq = 1) => lay(softP, [x, y, r, r * sq], u => { g.uniform1f(u.kind, 0); g.uniform4f(u.ink, k * n, k * .60 * n, k * .24 * n, 0); }), breath = 1 + .06 * Math.sin(T * 1.7) + .05 * Math.sin(T * 2.9), px = w / 2 + (.333 - .5) / .9091 * 1.7778, py = SHORE + LAND * .078;
+      warm(px, py, .060, .85 * breath); warm(px, 2 * SHORE - py, .045, .30, 1.5); if (trip < 1) { warm(bx + .0476, by + .0153, .046, .95 * breath); warm(bx + .0476, by - .020, .036, .38, 1.6); } }
     drawFall(T, [1, .99, .96], [.33, .36, .40]);
   });
 })();

@@ -5,17 +5,23 @@ const START = Date.now(), SET = Q.get("now") ? new Date(Q.get("now")).getTime() 
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 /* ── the frame ── */
-document.body.insertAdjacentHTML("beforeend", '<div id="when"><div id="clock"></div><div id="date"></div><div id="sky"></div></div><div id="month"></div><ol id="agenda"></ol>');
-const DAYS = "일월화수목금토"; let shownDay = "";
+/* a theme with room for it says <body data-more>: lunar date and solar term, days left, the hours ahead, and the school lunch */
+const MORE = "more" in document.body.dataset;
+document.body.insertAdjacentHTML("beforeend", '<div id="when"><div id="clock"></div><div id="date"></div><div id="sky"></div></div><div id="month"></div><ol id="agenda"></ol>' + (MORE ? '<div id="hours"><p></p><ol></ol></div><div id="meal"><p></p><div></div></div>' : ""));
+const DAYS = "일월화수목금토", apart = (a, b) => Math.round((new Date(b + "T12:00") - new Date(a + "T12:00")) / 864e5); let shownDay = "", said = "", ahead = null, aheadAt = 0, meals = null;
+function moonDay(d, k) {                                      // 음력과 절기
+  let s = ""; try { const p = new Intl.DateTimeFormat("en-u-ca-dangi", { month: "numeric", day: "numeric" }).formatToParts(d), q = n => (p.find(a => a.type === n) || {}).value; if (new Intl.DateTimeFormat("en-u-ca-dangi").resolvedOptions().calendar === "dangi" && +q("month") && +q("day")) s = `음력 ${+q("month")}월 ${+q("day")}일`; } catch (e) {}
+  const t = TERMS.find(a => a[0] >= k); if (t) { const n = apart(k, t[0]); s += (s ? ", " : "") + (n ? `${t[1]}까지 ${n}일` : `오늘 ${t[1]}`); } return s;
+}
 function tell() {
-  const d = now(), text = `${d.getHours()}:${pad(d.getMinutes())}`; if ($("clock").textContent !== text) $("clock").textContent = text;
+  const d = now(), text = `${d.getHours()}:${pad(d.getMinutes())}`; if (said !== text) { $("clock").innerHTML = [...text].map((c, i) => said.length === text.length && said[i] !== c ? `<span class="turn" data-was="${said[i]}">${c}</span>` : `<span>${c}</span>`).join(""); said = text; if (MORE) { sayHours(); sayMeal(); } }
   const k = key(d); if (k === shownDay) return; shownDay = k;
-  $("date").textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${DAYS[d.getDay()]}요일`;
+  $("date").textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${DAYS[d.getDay()]}요일`; if (MORE) $("date").insertAdjacentHTML("beforeend", `<small>${moonDay(d, k)}</small>`);
   const y = d.getFullYear(), m = d.getMonth(), first = new Date(y, m, 1).getDay(), last = new Date(y, m + 1, 0).getDate(); let s = [...DAYS].map((q, i) => `<i${i ? "" : ' class="red"'}>${q}</i>`).join("") + "<span></span>".repeat(first);
   for (let n = 1; n <= last; n++) s += `<span class="${n === d.getDate() ? "today" : n < d.getDate() ? "gone" : ""}${(first + n - 1) % 7 === 0 || HOLIDAYS.includes(`${y}-${pad(m + 1)}-${pad(n)}`) ? " red" : ""}">${n}</span>`;
   $("month").innerHTML = s;
   const say = q => { const [yy, mm, dd] = q.split("-").map(Number); return `${mm}.${dd} ${DAYS[new Date(yy, mm - 1, dd).getDay()]}`; };
-  $("agenda").innerHTML = AGENDA.filter(a => a[1] >= k).slice(0, 6).map(([a, b, name]) => `<li class="${a <= k ? "now" : ""}"><span class="d">${a === b ? (a === k ? "오늘" : say(a)) : `${say(a)} – ${a.slice(5, 7) === b.slice(5, 7) ? say(b).split(".")[1] : say(b)}`}</span><span>${name}</span></li>`).join("");
+  $("agenda").innerHTML = AGENDA.filter(a => a[1] >= k).slice(0, 6).map(([a, b, name]) => `<li class="${a <= k ? "now" : ""}"><span class="d">${a === b ? (a === k ? "오늘" : say(a)) : `${say(a)} – ${a.slice(5, 7) === b.slice(5, 7) ? say(b).split(".")[1] : say(b)}`}</span><span>${name}</span>${MORE ? `<span class="left">${a <= k ? (b === k || a === b ? "" : `${apart(k, b)}일 남음`) : apart(k, a) === 1 ? "내일" : "D-" + apart(k, a)}</span>` : ""}</li>`).join("");
 }
 tell(); setInterval(tell, 1000);
 
@@ -23,18 +29,45 @@ tell(); setInterval(tell, 1000);
 const wx = { snow: 0, rain: 0, cloud: .2, dust: 0, night: 0 }, sky = { snow: 0, rain: 0, cloud: .2, dust: 0, rise: 7.75, set: 17.35 };
 const SKY = [[[0], "맑음"], [[1, 2], "구름 조금"], [[3], "흐림"], [[45, 48], "안개"], [[51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82], "비"], [[71, 73, 75, 77, 85, 86], "눈"], [[95, 96, 99], "천둥번개"]];
 /* two services, asked apart: one that fails or is late never hides the other. What was heard last stays for three hours */
-const heard = { air: ["", 0], dust: ["", 0] }, sayDay = () => $("sky").textContent = ["air", "dust"].map(n => Date.now() - heard[n][1] < 108e5 ? heard[n][0] : "").filter(q => q).join(", ");
+const TRY = Q.get("wx"), heard = { air: ["", 0], dust: ["", 0] }, sayDay = () => TRY || ($("sky").textContent = ["air", "dust"].map(n => Date.now() - heard[n][1] < 108e5 ? heard[n][0] : "").filter(q => q).join(", "));
 const hour = q => +q.slice(11, 13) + q.slice(14, 16) / 60, SERVICES = {
-  air: ["https://api.open-meteo.com/v1/forecast?latitude=37.5&longitude=127.0&current=temperature_2m,rain,showers,snowfall,weather_code,cloud_cover&daily=sunrise,sunset&timezone=Asia%2FSeoul&forecast_days=1", a => {
-    const c = a.current, w = (SKY.find(q => q[0].includes(c.weather_code)) || [0, ""])[1]; sky.snow = w === "눈" ? .5 + clamp(c.snowfall / 1.5) * .5 : 0; sky.rain = w === "비" || w === "천둥번개" ? .4 + clamp((c.rain + c.showers) / 4) * .6 : 0; sky.cloud = c.cloud_cover / 100; sky.rise = hour(a.daily.sunrise[0]); sky.set = hour(a.daily.sunset[0]);
+  air: ["https://api.open-meteo.com/v1/forecast?latitude=37.5&longitude=127.0&current=temperature_2m,rain,showers,snowfall,weather_code,cloud_cover&hourly=temperature_2m,weather_code,precipitation_probability&daily=sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=7", a => {
+    const c = a.current, w = (SKY.find(q => q[0].includes(c.weather_code)) || [0, ""])[1]; if (!TRY) { sky.snow = w === "눈" ? .5 + clamp(c.snowfall / 1.5) * .5 : 0; sky.rain = w === "비" || w === "천둥번개" ? .4 + clamp((c.rain + c.showers) / 4) * .6 : 0; sky.cloud = c.cloud_cover / 100; } sky.rise = hour(a.daily.sunrise[0]); sky.set = hour(a.daily.sunset[0]);
+    if (MORE && a.hourly) { ahead = a; aheadAt = Date.now(); sayHours(); sayMeal(); }
     return `${String(Math.round(c.temperature_2m)).replace("-", "−")}° ${w}`; }],
   dust: ["https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.5&longitude=127.0&current=pm10,pm2_5&timezone=Asia%2FSeoul", b => {
-    const p = b.current; if (p.pm2_5 == null || p.pm10 == null) throw 0; sky.dust = clamp((p.pm2_5 - 35) / 60); return "미세먼지 " + (p.pm2_5 > 75 || p.pm10 > 150 ? "매우 나쁨" : p.pm2_5 > 35 || p.pm10 > 80 ? "나쁨" : p.pm2_5 > 15 || p.pm10 > 30 ? "보통" : "좋음"); }],
+    const p = b.current; if (p.pm2_5 == null || p.pm10 == null) throw 0; if (!TRY) sky.dust = clamp((p.pm2_5 - 35) / 60); return "미세먼지 " + (p.pm2_5 > 75 || p.pm10 > 150 ? "매우 나쁨" : p.pm2_5 > 35 || p.pm10 > 80 ? "나쁨" : p.pm2_5 > 15 || p.pm10 > 30 ? "보통" : "좋음"); }],
 };
+/* the hours and the days ahead */
+const degree = t => String(Math.round(t)).replace("-", "−") + "°", kind = (c, night) => c === 0 ? (night ? "moon" : "sun") : c <= 2 ? (night ? "moonish" : "sunny") : c === 3 ? "cloud" : c === 45 || c === 48 ? "fog" : [71, 73, 75, 77, 85, 86].includes(c) ? "snow" : c >= 95 ? "storm" : "rain";
+const CLOUD = '<path class="ink" d="M9 30.5C4.6 30.6 2.6 27.6 3.4 24.6C4.1 21.9 6.8 20.7 9.3 21.2C9.6 16.4 13.4 13 18 13.2C22 13.3 25 15.7 26.1 19.2C30 18.2 34.2 20.7 34.4 24.7C34.6 28.3 31.8 30.6 28.4 30.6C22 31 15.4 30.3 9 30.5Z"/>', SUN = (x, y, q) => `<circle class="sun" cx="${x}" cy="${y}" r="${q}"/>`, MOON = (x, y) => `<path class="moon" transform="translate(${x} ${y})" d="M3.5 -9.5A10 10 0 1 0 9.5 4.6A8.2 8.2 0 0 1 3.5 -9.5Z"/>`, UNDER = f => `<g transform="translate(0 -5)">${CLOUD}</g>` + f;
+const ICONS = { sun: SUN(19, 20, 9.6), sunny: SUN(25, 14.5, 7.6) + `<g transform="translate(-1 3) scale(.96)">${CLOUD}</g>`, moon: MOON(18, 20), moonish: MOON(26, 14) + `<g transform="translate(-1 3) scale(.96)">${CLOUD}</g>`, cloud: CLOUD, fog: '<path class="line" d="M5 14C12 12 20 16 33 13M4 21C14 19 22 23 34 20M7 28C15 26 22 30 31 27"/>', rain: UNDER('<path class="line" d="M11 29.5L9 36M19 29.5L17 36M27 29.5L25 36"/>'), snow: UNDER('<path class="dots" d="M10 31v.1M18.5 30.6v.1M27 31v.1M14 36v.1M23 36v.1"/>'), storm: UNDER('<path class="line" d="M20 27L16 32H21L17.5 37"/>') };
+const icon = n => `<svg viewBox="0 0 38 38" aria-hidden="true">${ICONS[n]}</svg>`, wet = (c, p) => p >= 30 && (c >= 51 || p >= 50) ? `<em>${p}%</em>` : "<em></em>", clockOf = q => { const h = hour(q), a = Math.floor(h); return `${a}:${pad(Math.round((h - a) * 60))}`; };
+function sayHours() {
+  const box = $("hours"); if (!ahead || Date.now() - aheadAt > 108e5) { box.classList.remove("on"); return; }
+  const h = ahead.hourly, D = ahead.daily, d = now(), k = key(d), t = D.time ? Math.max(0, D.time.indexOf(k)) : 0, from = h.time.findIndex(q => q > `${k}T${pad(d.getHours())}:59`); if (from < 0) { box.classList.remove("on"); return; }
+  let s = ""; for (let i = from + (+h.time[from].slice(11, 13) % 2), n = 0; n < 8 && i < h.time.length; i += 2, n++) { const o = +h.time[i].slice(11, 13), c = h.weather_code[i]; s += `<li>${o === 0 ? "자정" : o === 12 ? "정오" : o + "시"}${icon(kind(c, o < sky.rise - .5 || o > sky.set + .5))}<b>${degree(h.temperature_2m[i])}</b>${wet(c, h.precipitation_probability[i])}</li>`; }
+  box.querySelector("p").innerHTML = `<b>오늘 날씨</b> 최고 ${degree(D.temperature_2m_max[t])}, 최저 ${degree(D.temperature_2m_min[t])}, 해돋이 ${clockOf(D.sunrise[t])}, 해넘이 ${clockOf(D.sunset[t])}`; box.querySelector("ol").innerHTML = s; box.classList.add("on");
+}
+/* today's lunch until half past one, then supper if there is one, then the next lunch. In the holidays: the days ahead */
+function sayMeal() {
+  const box = $("meal"), d = now(), k = key(d).replace(/-/g, ""), at = d.getHours() * 100 + d.getMinutes(), q = (meals || []).find(m => m.day > k || m.day === k && (m.kind === "2" ? at < 1330 : m.kind === "3" ? at < 1900 : at < 830)); let title = "", body = "";
+  if (q && apart(key(d), q.day.replace(/(....)(..)(..)/, "$1-$2-$3")) <= 4) { const n = apart(key(d), q.day.replace(/(....)(..)(..)/, "$1-$2-$3")); title = `<b>${n === 0 ? "오늘" : n === 1 ? "내일" : DAYS[(d.getDay() + n) % 7] + "요일"} ${q.kind === "2" ? "점심" : q.kind === "3" ? "저녁" : "아침"} 급식</b>`; body = `<div class="dishes">${q.dishes.map(a => `<span></span>`).join(" ")}</div>`; }
+  else if (ahead && ahead.daily.time && Date.now() - aheadAt < 108e5) { const D = ahead.daily; title = "<b>주간 날씨</b>"; body = "<ol>"; for (let i = 0, n = 0; i < D.time.length && n < 6; i++) if (D.time[i] > key(d)) { n++; const w = new Date(D.time[i] + "T12:00"), c = D.weather_code[i]; body += `<li${w.getDay() === 0 || HOLIDAYS.includes(D.time[i]) ? ' class="red"' : ""}>${n === 1 ? "내일" : DAYS[w.getDay()]}${icon(kind(c))}<b>${degree(D.temperature_2m_max[i])}</b><i>${degree(D.temperature_2m_min[i])}</i></li>`; } body += "</ol>"; }
+  box.querySelector("p").innerHTML = title; const to = box.querySelector("div"); if (to.dataset.now !== title + (q ? q.dishes.join() : body)) { to.innerHTML = body; to.dataset.now = title + (q ? q.dishes.join() : body); if (q) to.querySelectorAll(".dishes span").forEach((e, i) => e.textContent = q.dishes[i] + (i < q.dishes.length - 1 ? "," : "")); } box.classList.toggle("on", !!title);
+}
+/* 급식: 나이스 교육정보 개방 포털 */
+async function askMeals() {
+  let next = 6 * 36e5; try { const d = now(), to = new Date(d.getTime() + 8 * 864e5), day = q => key(q).replace(/-/g, ""), r = await fetch(`https://open.neis.go.kr/hub/mealServiceDietInfo?Type=json&ATPT_OFCDC_SC_CODE=B10&SD_SCHUL_CODE=7010198&MLSV_FROM_YMD=${day(d)}&MLSV_TO_YMD=${day(to)}`).then(r => r.json()), rows = r.mealServiceDietInfo ? r.mealServiceDietInfo[1].row : [];
+    if (!r.mealServiceDietInfo && !(r.RESULT && r.RESULT.CODE === "INFO-200")) throw 0;                              // INFO-200: no meals in these days
+    meals = rows.map(m => ({ day: m.MLSV_YMD, kind: m.MMEAL_SC_CODE, dishes: m.DDISH_NM.split(/<br\s*\/?>/).map(q => q.replace(/\s*\([\d.\s]*\)\s*$/, "").trim()).filter(q => q) })).filter(m => m.dishes.length).sort((a, b) => a.day + a.kind < b.day + b.kind ? -1 : 1); sayMeal();
+  } catch (e) { next = 5 * 60000; } setTimeout(askMeals, next);
+}
 function ask(n) { const [url, read] = SERVICES[n]; let done = false; const again = ms => { if (!done) { done = true; setTimeout(() => ask(n), ms); } }; setTimeout(() => again(1000), 20000);
   fetch(url).then(r => r.json()).then(a => { heard[n] = [read(a), Date.now()]; sayDay(); again(15 * 60000); }).catch(() => { sayDay(); again(60000); }); }
-if (Q.get("wx")) { const w = Q.get("wx"); Object.assign(sky, { clear: { cloud: 0 }, cloud: { cloud: 1 }, snow: { snow: .8, cloud: .8 }, rain: { rain: .8, cloud: .9 }, dust: { dust: 1, cloud: .4 } }[w]); $("sky").textContent = { clear: "2° 맑음, 미세먼지 좋음", cloud: "1° 흐림, 미세먼지 보통", snow: "−3° 눈, 미세먼지 좋음", rain: "4° 비, 미세먼지 좋음", dust: "3° 구름 조금, 미세먼지 나쁨" }[w] || ""; }
-else for (const n in SERVICES) ask(n);
+if (TRY) { const w = TRY; Object.assign(sky, { clear: { cloud: 0 }, cloud: { cloud: 1 }, snow: { snow: .8, cloud: .8 }, rain: { rain: .8, cloud: .9 }, dust: { dust: 1, cloud: .4 } }[w]); $("sky").textContent = { clear: "2° 맑음, 미세먼지 좋음", cloud: "1° 흐림, 미세먼지 보통", snow: "−3° 눈, 미세먼지 좋음", rain: "4° 비, 미세먼지 좋음", dust: "3° 구름 조금, 미세먼지 나쁨" }[w] || ""; }
+if (location.protocol !== "about:" && (!TRY || MORE)) for (const n in SERVICES) ask(n);
+if (MORE && location.protocol !== "about:") askMeals();
 let tried;                                                   // the preview may ask for another weather: undefined outside the preview, null: as it is
 function follow(k) {
   const d = now(), h = d.getHours() + d.getMinutes() / 60; sky.night = 1 - smooth((h - sky.rise + .7) / 1.2) * smooth((sky.set + .7 - h) / 1.2);
@@ -58,8 +91,8 @@ const buffer = data => { const b = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER
 /* parts: [buffer, how many numbers each input takes from it] */
 function use(q, b, parts) { g.useProgram(q.p); g.bindBuffer(g.ARRAY_BUFFER, b); const all = parts.reduce((a, c) => a + c) * 4; let at = 0; for (let i = 0; i < 6; i++) if (i < parts.length) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, parts[i], g.FLOAT, false, all, at); at += parts[i] * 4; } else g.disableVertexAttribArray(i); return q.u; }
 const FULL = "attribute vec2 at; varying vec2 uv; void main() { uv = at; gl_Position = vec4(at * 2. - 1., 0., 1.); }", QUAD = g && buffer(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]));
-function texture(img, unit, wrap) {
-  const t = g.createTexture(); g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.LUMINANCE, g.LUMINANCE, g.UNSIGNED_BYTE, img);
+function texture(img, unit, wrap, form = g.LUMINANCE) {
+  const t = g.createTexture(); g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true); g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texImage2D(g.TEXTURE_2D, 0, form, form, g.UNSIGNED_BYTE, img);
   for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, wrap ? g.REPEAT : g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, wrap ? g.REPEAT : g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); return t;
 }
 const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });

@@ -22,6 +22,23 @@ body.settled, .settled #sky, .settled #month i, .settled #month .red, .settled #
 #agenda li { display: grid; grid-template-columns: calc(var(--u) * 19) auto; column-gap: calc(var(--u) * 2.2); white-space: nowrap; }
 #agenda .d { text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
 #agenda .now { font-weight: 700; } #agenda .now .d { color: var(--red); }
+/* the figures of the clock turn like ink that dries */
+#clock span { position: relative; display: inline-block; }
+#clock .turn { animation: turn-in 1.6s ease both; } #clock .turn::before { content: attr(data-was); position: absolute; left: 0; top: 0; animation: turn-out 1.6s ease both; }
+@keyframes turn-in { from { color: transparent; } to { color: var(--ink); } } @keyframes turn-out { from { color: var(--ink); } to { color: transparent; } }
+/* with data-more: more to know */
+#date small { display: block; font-size: calc(var(--u) * 2.4); line-height: 1.4; font-weight: 400; letter-spacing: 0; color: var(--soft); }
+[data-more] #agenda li { grid-template-columns: calc(var(--u) * 19) auto calc(var(--u) * 10.4); column-gap: calc(var(--u) * 1.8); } #agenda .left { text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; } #agenda .now .left { color: var(--red); }
+#hours, #meal { position: absolute; top: calc(var(--u) * 80.6); font-size: calc(var(--u) * 2.5); line-height: 1.3; opacity: 0; transition: opacity 2s; text-shadow: var(--halo, none); } #hours.on, #meal.on { opacity: 1; }
+#hours { left: 3.2vw; } #meal { right: 3.2vw; width: calc(var(--u) * 62); }
+#hours p, #meal p { color: var(--soft); white-space: nowrap; } #hours p b, #meal p b { color: var(--ink); margin-right: .5em; }
+#hours ol, #meal ol { display: grid; grid-template-columns: repeat(8, calc(var(--u) * 7.6)); list-style: none; margin-top: calc(var(--u) * .8); margin-left: calc(var(--u) * -1.6); text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#meal ol { grid-template-columns: repeat(6, 1fr); margin-left: 0; }
+#hours li, #meal li { color: var(--soft); font-size: calc(var(--u) * 2.3); line-height: 1.2; } #meal li.red { color: var(--red); }
+#hours svg, #meal svg { display: block; width: calc(var(--u) * 5); height: calc(var(--u) * 5); margin: calc(var(--u) * .1) auto; }
+#hours li b, #meal li b { color: var(--ink); font-size: calc(var(--u) * 2.7); } #hours em { display: block; font-style: normal; font-size: calc(var(--u) * 1.9); line-height: 1; height: 0; color: var(--red); } #meal li i { font-style: normal; color: var(--soft); margin-left: .35em; }
+#meal .dishes { margin-top: calc(var(--u) * .8); font-size: calc(var(--u) * 3); line-height: 1.38; } #meal .dishes span { white-space: nowrap; }
+svg .ink { fill: var(--ink); opacity: .72; } svg .sun { fill: var(--glow, var(--red)); } svg .moon { fill: var(--glow, var(--red)); } svg .line { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } svg .dots { fill: none; stroke: var(--ink); stroke-width: 3.6; stroke-linecap: round; }
 /* the buttons, large enough for a remote control across the room */
 #look { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 4.6); display: flex; justify-content: center; align-items: center; transition: opacity .5s; font-family: Pretendard, sans-serif; font-size: calc(var(--u) * 2.8); font-weight: 700; }
 body.idle #look { opacity: 0; pointer-events: none; }
