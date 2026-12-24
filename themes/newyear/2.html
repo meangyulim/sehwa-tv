@@ -6,8 +6,8 @@
 <title>새해, 한지와 먹</title>
 <link rel="stylesheet" href="../common.css">
 <style>
-  :root { --ground: #ece3d1; --ink: #23262b; --soft: #625c52; --red: #b04a17; --on: #f6efe1; --glow: #d9842b; --face: "Gowun Batang"; }
-  body.dark { --ink: #f4ead7; --soft: #cabfab; --red: #f0a45c; --on: #2a2622; --glow: #f0a45c; }
+  :root { --ground: #ece3d1; --ink: #23262b; --soft: #625c52; --red: #b5402a; --hot: #0b4585; --on: #f6efe1; --glow: #d9942b; --face: "Gowun Batang"; }
+  body.dark { --ink: #f4ead7; --soft: #cabfab; --red: #ef9a80; --hot: #9cc4f4; --on: #17263c; --glow: #f0b45c; }
   #clock { letter-spacing: -.045em; }
   #month, #agenda { font-weight: 400; } #date { letter-spacing: -.01em; }
 </style>
@@ -16,9 +16,10 @@
 <canvas id="scene"></canvas>
 <script src="../plan.js"></script>
 <script src="../agenda.js"></script>
+<script src="../full.js"></script>
 <script src="../common.js"></script>
 <script>
-/* Ink on mulberry paper. The sun is a great seal of gold and persimmon with the school emblem cut into it; it rises out of the mist between the mountains and lies mirrored in a lake.
+/* Ink on mulberry paper. The emblem is a great seal in the blue of the school (#00438c), as if dyed with indigo, with the first sun of the year burning gold behind it; it rises out of the mist between the mountains and lies mirrored in a lake.
    The lake is bare paper, as in the old paintings, and carries the words. A plum branch reaches in from the left and lets go of a petal now and then, a boat crosses, geese pass, and a greeting is written.
    The mountains, the branch and the greeting were painted beforehand (ink.py); water, mist, light and movement are laid over them here. */
 const SHORE = .264, LAND = .775;
@@ -45,7 +46,10 @@ void main() {
   float red = s.x > 0. && s.x < 1. && s.y > 0. && s.y < 1. ? texture2D(seal, s).r : 0.;
   red *= smoothstep(SHORE + .012 + .10 * (fog2 - .5), SHORE + .135 + .13 * (fog - .5), at.y) * up * (1. - .12 * cloud); red *= 1. - .10 * smoothstep(.05, .16, grain);
   if (lake) { red *= (.30 + .55 * smoothstep(-.35, .75, wave)) * exp(-deep * 6.5); glint += smoothstep(.55, 1., wave) * .22 * up * exp(-pow(X / (.10 + deep * 1.1), 2.)) * (1. - .7 * cloud); }
-  c = mix(c, mix(vec3(.850, .375, .135), vec3(.930, .665, .215), smoothstep(-.02, .90, s.y)) * (1. + grain * .60), clamp(red, 0., 1.));
+  float rim = length(vec2((at.x - sun.x) * wide, at.y - sun.y)) - .2708, veil0 = smoothstep(SHORE + .012 + .10 * (fog2 - .5), SHORE + .135 + .13 * (fog - .5), at.y) * up * (lake ? .5 * exp(-deep * 6.5) : 1.);
+  float corona = exp(-max(rim, 0.) * 17.) * (.80 + .20 * ray) * veil0 * (1. - .55 * cloud); c = mix(c, vec3(.985, .775, .395) * (1. + grain * .5), corona * mix(.40, .64, smoothstep(-.02, .0, rim)));                       // the sun behind the seal
+  c = mix(c, mix(vec3(.020, .165, .365), vec3(.045, .320, .600), smoothstep(-.02, .95, s.y)) * (1. + grain * 1.1), clamp(red, 0., 1.));
+  c = mix(c, vec3(.930, .735, .370) * (1. + grain * 1.6 + .12 * sin(way * 2. + T * .12)), smoothstep(.0044, .0026, abs(rim)) * veil0 * .95);                       // a thread of gold leaf round it
   if (my < .62) {
     float a1 = texture2D(m1, q + vec2(slow * .0016, 0.)).r, a2 = texture2D(m2, q + vec2(slow * .0032, 0.)).r, a3 = texture2D(m3, q + vec2(slow * .0050, 0.)).r, a4 = texture2D(m4, q).r;
     float low = 1. - smoothstep(.0, .42, my), far = 1. - .45 * dust - .30 * snow, foot = smoothstep(-.012, .050 + .05 * (fog - .5), my);

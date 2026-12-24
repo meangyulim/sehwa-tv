@@ -119,7 +119,7 @@ void main() { float near = .35 + .65 * q.z * q.z; vec2 at, s; if (q.w > much) { 
   for (const [much, wet, ink] of [[wx.snow, 0, snowInk], [wx.rain, 1, rainInk]]) if (much > .01) { const u = use(fallP, fallB, [2, 4]); g.uniform1f(u.T, T); g.uniform1f(u.wide, canvas.width / canvas.height); g.uniform1f(u.much, much); g.uniform1f(u.wet, wet); g.uniform3fv(u.ink, ink); g.drawArrays(g.TRIANGLES, 0, FALL * 6); }
 }
 /* draw(T): one picture, T in seconds. A slow set gets a coarser picture behind the text, never a halting one */
-let grain = 1, frames = 0, T = 0; const TVSET = /Tizen|SMART-?TV|Web0S|webOS|NetCast|HbbTV|BRAVIA|GoogleTV|Android TV|\bAFT[A-Z]|CrKey|VIDAA/i.test(navigator.userAgent);      // the chip of a television: Full HD is enough behind the words
+let grain = 1, frames = 0, T = 0; const TVSET = TV;      // the chip of a television: Full HD is enough behind the words
 function run(draw) {
   const fit = () => { const k = Math.min(devicePixelRatio || 1, (TVSET ? 1080 : 2160) / innerHeight) * grain; canvas.width = Math.round(canvas.clientWidth * k); canvas.height = Math.round(canvas.clientHeight * k); };
   const show = () => { g.viewport(0, 0, canvas.width, canvas.height); draw(T); frames++; }; fit(); follow(1); setTimeout(() => document.body.classList.add("settled"), 1000);
@@ -132,19 +132,29 @@ function run(draw) {
   canvas.addEventListener("webglcontextlost", e => e.preventDefault()); canvas.addEventListener("webglcontextrestored", () => location.reload());
 }
 
-/* ── the buttons: there only while the pointer or a key moves. In the preview the arrows change the draft (left, right) and the weather (up, down); OK or Back returns to the list ── */
-const hall = (() => { try { return top.document; } catch (e) { return document; } })(), ROOT = location.pathname.replace(/themes\/.*/, ""), full = () => { if (hall.fullscreenElement) hall.exitFullscreen(); else if (hall.documentElement.requestFullscreen) hall.documentElement.requestFullscreen().catch(() => {}); };
+/* ── the menu, made for a remote control. OK: full screen, and once there, the menu. The arrows open it and move from button to button, OK presses, Back closes it (in the preview: returns to the list).
+   With the pointer of the remote, or a mouse, the same large buttons can be aimed at. It leaves by itself ── */
+const ROOT = location.pathname.replace(/themes\/.*/, "");
 {
-  const bar = document.createElement("div"), button = (label, act) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { act(b); b.blur(); }; bar.append(b); return b; }; bar.id = "look"; document.body.append(bar);
-  const list = () => location.href = ROOT + "preview/", fullButton = () => { if (!hall.fullscreenEnabled) return; const b = button("", full), say = () => b.textContent = hall.fullscreenElement ? "전체 화면 끄기" : "전체 화면"; hall.addEventListener("fullscreenchange", say); say(); };
-  if (Q.has("preview")) {
+  const bar = document.createElement("div"), looking = Q.has("preview"), button = (label, act) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { act(b); show(); }; bar.append(b); return b; }; bar.id = "look"; document.body.append(bar);
+  const list = () => location.href = ROOT + "preview/", fullButton = () => { if (!TV && !hall.fullscreenEnabled) return; const b = button("", full), say = () => { try { b.textContent = isFull() ? "전체 화면 끄기" : "전체 화면"; } catch (e) {} }; for (const n of ["fullscreenchange", "webkitfullscreenchange"]) hall.addEventListener(n, say); say(); return b; };
+  let hide, x = null, y, first; const open = () => !document.body.classList.contains("idle"), close = () => { document.body.classList.add("idle"); if (bar.contains(document.activeElement)) document.activeElement.blur(); }, show = (ms = 7000) => { document.body.classList.remove("idle"); clearTimeout(hide); hide = setTimeout(close, ms); };
+  if (looking) {
     const theme = PLAN.find(p => (p.drafts || []).some(d => location.pathname.endsWith(d[0]))), all = theme.drafts, here = all.findIndex(d => location.pathname.endsWith(d[0])), LOOKS = [["지금 날씨", null], ["눈 오는 날", { snow: .85, cloud: .7 }], ["비 오는 날", { rain: .8, cloud: .9 }], ["해 진 뒤", { night: 1 }]];
     let look = clamp(+Q.get("look") || 0, 0, 3) | 0; const go = n => location.href = ROOT + all[(here + n + all.length) % all.length][0] + "?preview&look=" + look; tried = LOOKS[look][1];
-    if (all.length > 1) button("이전", () => go(-1)); const b = document.createElement("b"); b.textContent = `${all[here][1]}, ${all[here][2]}`; bar.append(b); if (all.length > 1) button("다음", () => go(1));
-    const air = button(LOOKS[look][0], () => turn(1)), turn = n => { look = (look + n + 4) % 4; tried = LOOKS[look][1]; air.textContent = LOOKS[look][0]; }; air.className = "air"; button("목록", list);
-    addEventListener("keydown", e => { const at = document.activeElement && document.activeElement.tagName === "BUTTON", k = e.key; if (k === "ArrowLeft") go(-1); else if (k === "ArrowRight") go(1); else if (k === "ArrowUp" || k === "ArrowDown") turn(k === "ArrowUp" ? -1 : 1); else if (["Escape", "Backspace", "XF86Back", "GoBack"].includes(k) || e.keyCode === 10009 || k === "Enter" && !at) list(); else return; e.preventDefault(); });
-  } else { fullButton(); button("다른 화면 보기", list); addEventListener("keydown", e => { if (e.key.toLowerCase() === "f") full(); }); addEventListener("dblclick", full); }
-  let hide, x = null, y; const show = ms => { document.body.classList.remove("idle"); clearTimeout(hide); hide = setTimeout(() => document.body.classList.add("idle"), ms); };
-  addEventListener("mousemove", e => { if (x !== null && (x !== e.screenX || y !== e.screenY)) show(4000); x = e.screenX; y = e.screenY; }); addEventListener("keydown", () => show(4000)); addEventListener("click", () => show(4000)); if (Q.has("preview")) show(6000); else document.body.classList.add("idle");
+    const b = document.createElement("b"); b.textContent = `${all[here][1]}, ${all[here][2]}`; bar.append(b); if (all.length > 1) { button("이전", () => go(-1)); first = button("다음", () => go(1)); }
+    const air = button("날씨: " + LOOKS[look][0], () => { look = (look + 1) % 4; tried = LOOKS[look][1]; air.textContent = "날씨: " + LOOKS[look][0]; }); air.className = "air"; fullButton(); button("목록", list);
+  } else { first = fullButton(); first = button("다른 화면 보기", list) && first || bar.lastChild; }
+  const pick = n => { const all = [...bar.querySelectorAll("button")], at = all.indexOf(document.activeElement); (at < 0 ? first : all[(at + n + all.length) % all.length]).focus(); };
+  addEventListener("keydown", e => {
+    const k = e.key, on = bar.contains(document.activeElement) && open(); if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(k)) { pick(on ? (k === "ArrowLeft" || k === "ArrowUp" ? -1 : 1) : 0); show(); }
+    else if (k === "Enter") { if (on) { show(); return; } if (!isFull()) full(); else { show(); first.focus(); } }      // on a button the browser presses it itself
+    else if (["Escape", "Backspace", "XF86Back", "GoBack"].includes(k) || e.keyCode === 10009) { if (looking) list(); else if (open()) close(); else return; }
+    else if (k.toLowerCase() === "f") full(); else return; e.preventDefault();
+  });
+  addEventListener("mousemove", e => { if (x !== null && (x !== e.screenX || y !== e.screenY)) show(TV ? 7000 : 4000); x = e.screenX; y = e.screenY; }); addEventListener("click", e => { if (bar.contains(e.target) || TV && !isFull()) return; show(); if (TV) first.focus(); }); if (!TV && !looking) addEventListener("dblclick", full);
+  if (looking) { show(9000); first && first.focus(); } else document.body.classList.add("idle");
+  if (TV && !looking) setTimeout(() => { if (isFull()) return; const d = document.createElement("div"); d.id = "hint"; d.textContent = "리모컨 확인 버튼을 누르면 전체 화면이 됩니다"; document.body.append(d); setTimeout(() => d.classList.add("on"), 50); const off = () => { d.classList.remove("on"); setTimeout(() => d.remove(), 900); }; setTimeout(off, 9000); hall.addEventListener("fullscreenchange", off); }, 2500);
 }
 const awake = () => { if (navigator.wakeLock && document.visibilityState === "visible") navigator.wakeLock.request("screen").catch(() => {}); }; document.addEventListener("visibilitychange", awake); awake();
