@@ -1,0 +1,17 @@
+/* 한 해의 화면. from–to: 월-일. page: 그 기간에 저절로 뜨는 화면(정해지기 전에는 비워 둔다). drafts: 미리보기에서 고를 시안 */
+const PLAN = [
+  { id: "newyear", name: "새해 해돋이", from: "12-26", to: "01-15", style: "떠오르는 해", tint: ["#160f1f", "#e8662c", "#ffd58a"], page: "",
+    drafts: [["themes/newyear/1.html", "시안 1", "빛의 입자"], ["themes/newyear/2.html", "시안 2", "한지와 먹"], ["themes/newyear/3.html", "시안 3", "떠오르는 숫자"]] },
+  { id: "winter", name: "한겨울", from: "01-16", to: "02-28", style: "털실로 짠 니트", tint: ["#e9edf2", "#9fb4c9", "#c23b3b"], page: "" },
+  { id: "blossom", name: "벚꽃", from: "03-01", to: "04-30", style: "종이를 오려 겹친 콜라주", tint: ["#fbe9ec", "#f3a6b8", "#6f8f6a"], page: "" },
+  { id: "green", name: "신록, 감사의 달", from: "05-01", to: "05-31", style: "손글씨와 낙서가 있는 노트", tint: ["#f4f1e4", "#7fae5c", "#e4573d"], page: "" },
+  { id: "rain", name: "장마", from: "06-01", to: "07-10", style: "유리창에 맺힌 빗방울", tint: ["#33424f", "#7f9bab", "#d8e4e8"], page: "" },
+  { id: "sea", name: "한여름 바다", from: "07-11", to: "08-31", style: "밝은 청록 물결", tint: ["#d9f2ee", "#7cc9c7", "#1c7f92"], page: "" },
+  { id: "moon", name: "한가위 달", from: "09-01", to: "09-30", style: "한지와 먹", tint: ["#efe6d2", "#d9b24c", "#38343a"], page: "" },
+  { id: "hangul", name: "한글날, 단풍", from: "10-01", to: "10-31", style: "글자가 주인공인 화면", tint: ["#f6efe2", "#c8452b", "#e2a02f"], page: "" },
+  { id: "lights", name: "늦가을, 첫눈", from: "11-01", to: "11-30", style: "어둠 속 작은 빛", tint: ["#11151f", "#f0b45a", "#8b93a8"], page: "" },
+  { id: "christmas", name: "크리스마스", from: "12-01", to: "12-25", style: "기호로 그린 트리", tint: ["#0b0f17", "#2f8f4e", "#a9d0ff"], page: "themes/christmas/index.html", drafts: [["themes/christmas/index.html", "지금 화면", "기호로 그린 트리"]] },
+];
+const themeOf = (d = new Date()) => { const k = String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); return PLAN.find(p => p.from <= p.to ? k >= p.from && k <= p.to : k >= p.from || k <= p.to); };
+/* the screen of the day. Where a season has none yet, the one before it stays */
+const pageOf = d => { let i = PLAN.indexOf(themeOf(d)); for (let n = PLAN.length; n--; i = (i || PLAN.length) - 1) if (PLAN[i].page) return PLAN[i].page; };

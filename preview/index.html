@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>화면 미리보기</title>
+<style>
+  @font-face { font-family: Pretendard; font-weight: 500; src: url(../themes/fonts/pretendard-medium.woff2) format("woff2"); }
+  @font-face { font-family: Pretendard; font-weight: 700; src: url(../themes/fonts/pretendard-bold.woff2) format("woff2"); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #14181f; color: #f2f3f0; }
+  body { font: 500 2.5vh/1.3 Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; word-break: keep-all; overflow: hidden; padding: 5.6vh 3.2vw 0; }
+  a { color: inherit; text-decoration: none; outline: none; }
+  header { display: flex; justify-content: space-between; align-items: center; height: 6.6vh; }
+  h1 { font-size: 4.4vh; line-height: 1; letter-spacing: -.02em; } h1 span { font-size: 2.6vh; font-weight: 500; letter-spacing: 0; color: #a7adb8; margin-left: 1.2em; }
+  header a { font-weight: 700; padding: 1.5vh 2.8vh; background: #2a313d; border-radius: 1.2vh; }
+  header a:hover, header a:focus { background: #ffcf4a; color: #14181f; }
+  #drafts { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 1.7vw; margin-top: 3.6vh; }
+  .pic { display: block; position: relative; overflow: hidden; border-radius: 1vh; background: #222834; }
+  .pic img, .pic svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pic::after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 1vh; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); }
+  #drafts .pic { padding-top: 56.25%; }
+  #drafts p { margin-top: 1.3vh; font-size: 2.8vh; } #drafts b { margin-right: .5em; } #drafts span { color: #c3c8d0; }
+  h2 { font-size: 2.8vh; line-height: 4vh; margin: 4.4vh 0 1.9vh; white-space: nowrap; overflow: hidden; } h2 span { font-weight: 500; color: #c3c8d0; margin-left: .9em; }
+  #year { display: grid; grid-template-columns: repeat(9, 1fr); column-gap: 1.1vw; }
+  #year .pic { padding-top: 142%; }
+  #year p { margin-top: 1vh; line-height: 1.32; white-space: nowrap; } #year b { display: block; font-size: 2.5vh; } #year p span { font-size: 2.05vh; color: #c3c8d0; }
+  a:hover .pic, a:focus .pic { box-shadow: 0 0 0 .55vh #ffcf4a; } a:hover b, a:focus b { color: #ffcf4a; }
+  @media (max-aspect-ratio: 4/3) {
+    body { overflow: auto; font-size: 16px; padding: 20px 16px 40px; } header { height: auto; flex-wrap: wrap; } h1 { font-size: 26px; margin: 6px 12px 10px 0; } h1 span { display: block; font-size: 16px; margin: 8px 0 0; line-height: 1.4; } header a { padding: 11px 16px; border-radius: 9px; }
+    #drafts { grid-template-columns: 1fr; row-gap: 20px; margin-top: 14px; } #drafts p { font-size: 17px; margin-top: 9px; } h2 { font-size: 18px; line-height: 1.4; margin: 30px 0 12px; white-space: normal; } h2 span { display: block; margin: 3px 0 0; font-size: 16px; min-height: 2.8em; }
+    #year { grid-template-columns: repeat(3, 1fr); gap: 18px 10px; } #year b { font-size: 16px; } #year p span { font-size: 14px; white-space: normal; } #year p { margin-top: 7px; white-space: normal; } .pic, .pic::after { border-radius: 8px; }
+  }
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1><a id="now" href="../">지금 화면으로</a></header>
+<div id="drafts"></div>
+<h2><b>한 해의 화면</b><span id="say"></span></h2>
+<div id="year"></div>
+<script src="../themes/plan.js"></script>
+<script src="posters.js"></script>
+<script>
+/* Everything on one screen: the drafts to choose from, and below them the whole year. Works with the arrows and OK of a remote control, with its pointer, and with a finger */
+const $ = id => document.getElementById(id), day = q => { const [m, d] = q.split("-").map(Number); return `${m}월 ${d}일`; }, span = p => `${day(p.from)} – ${day(p.to)}`, months = p => { const a = +p.from.slice(0, 2), b = +p.to.slice(0, 2); return a === b ? a + "월" : `${a}–${b}월`; };
+const next = PLAN.find(p => p.drafts && p.drafts.length > 1 && !p.page) || PLAN.find(p => p.drafts && p.drafts.length > 1), image = f => `img/${f.replace(/^themes\/|\/?(index)?\.html$/g, "").replace("/", "-")}.jpg`;
+$("title").innerHTML = `${next.name} 시안<span>${span(next)}</span>`;
+$("drafts").innerHTML = next.drafts.map(([f, n, style]) => `<a href="../${f}?preview"><div class="pic"><img src="${image(f)}" alt=""></div><p><b>${n}</b><span>${style}</span></p></a>`).join("");
+const year = PLAN.filter(p => p !== next); $("year").innerHTML = year.map((p, i) => `<a data-i="${i}" ${p.page ? `href="../${p.page}?preview"` : 'tabindex="0"'}><div class="pic">${p.page ? `<img src="${image(p.page)}" alt="">` : POSTERS[p.id]}</div><p><b>${months(p)}</b><span>${p.name}</span></p></a>`).join("");
+const tell = e => { const a = e.target.closest && e.target.closest("[data-i]"); if (a) { const p = year[a.dataset.i]; $("say").textContent = `${p.name}, ${span(p)}. ${p.style}${p.page ? "" : " (예정)"}`; } };
+$("say").textContent = "그림은 방향을 보여 주는 스케치이고, 때가 되면 시안으로 만듭니다"; addEventListener("focusin", tell); addEventListener("mouseover", tell);
+$("now").onclick = e => { try { if (parent !== window && parent.home) { e.preventDefault(); parent.home(); } } catch (q) {} };
+/* the arrows go to the nearest picture in that direction */
+const all = [...document.querySelectorAll("a")], at = a => { const r = (a.querySelector(".pic") || a).getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; };
+addEventListener("keydown", e => {
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], here = document.activeElement; if (!d) return; e.preventDefault(); if (!all.includes(here)) { all[1].focus(); return; }
+  const [x, y] = at(here); let best = null, least = 1e9; for (const a of all) if (a !== here) { const [X, Y] = at(a), go = (X - x) * d[0] + (Y - y) * d[1], off = Math.abs((X - x) * d[1]) + Math.abs((Y - y) * d[0]); if (go > 20 && (d[1] || off < 60)) { const far = d[1] ? go * 3 + off : go; if (far < least) { least = far; best = a; } } } if (best) best.focus();
+});
+all[1].focus({ preventScroll: true });
+</script>
+</body>
+</html>

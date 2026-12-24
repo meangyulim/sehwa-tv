@@ -1,4 +1,4 @@
-const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1920,height:1080}});let e=0;p.on('pageerror',x=>{e++;console.log(x.message)});await p.goto('file://'+__dirname+'/../../index.html');
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1920,height:1080}});let e=0;p.on('pageerror',x=>{e++;console.log(x.message)});await p.goto('file://'+__dirname+'/../../themes/christmas/index.html');
 const st=l=>p.evaluate(l=>l+': opacity '+(+getComputedStyle($('full')).opacity).toFixed(2)+' cursor '+getComputedStyle(document.body).cursor+' fs '+!!document.fullscreenElement+' sign '+JSON.stringify($('full').textContent)+' paused '+paused,l);
 await p.waitForTimeout(600);console.log(await st('start'));
 await p.mouse.move(600,500);await p.mouse.move(700,520,{steps:4});await p.waitForTimeout(700);console.log(await st('moving'));await p.screenshot({path:__dirname+'/../out/b1.png'});

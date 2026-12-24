@@ -1,4 +1,4 @@
-# builds ../index.html (the TV screen) from ../wallpaper/index.html (the PC wallpaper, never changed) and the parts in this folder
+# builds ../themes/christmas/index.html (the Christmas screen of the TV) from ../wallpaper/index.html (the PC wallpaper, never changed) and the parts in this folder
 # run: python3 tv/build.py && node --check tv/out/chk.js
 import os,re
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
@@ -176,14 +176,17 @@ r('  const dt = Math.min(.1, (now - last) / 1000); last = now;','''  if (held) r
   const dt = Math.min(.1, (now - last) / 1000); last = now;''')
 r('  else if (e.key.toLowerCase() === "v") { reel = !reel; layout(); draw(); }','''  else if (e.key.toLowerCase() === "f") full();''')
 r('/* ───────────── Wallpaper Engine settings','''/* ───────────── full screen, keeping the display awake ───────────── */
-function full() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }
+const hall = (() => { try { return top.document; } catch (e) { return document; } })();      // the whole address goes full screen, so it stays so when the season changes
+function full() { if (hall.fullscreenElement) hall.exitFullscreen(); else if (hall.documentElement.requestFullscreen) hall.documentElement.requestFullscreen().catch(() => {}); }
 addEventListener("dblclick", full);
 /* the full-screen sign: four corners, there only while the mouse is moving */
-{ const sign = $("full"), show = () => { sign.textContent = document.fullscreenElement ? "┘  └\\n┐  ┌" : "┌  ┐\\n└  ┘"; };
+{ const sign = $("full"), show = () => { sign.textContent = hall.fullscreenElement ? "┘  └\\n┐  ┌" : "┌  ┐\\n└  ┘"; };
   sign.addEventListener("mousedown", e => e.preventDefault());       // never takes the keyboard
   sign.addEventListener("click", full); sign.addEventListener("dblclick", e => e.stopPropagation());
-  document.addEventListener("fullscreenchange", show); show();
-  if (!document.fullscreenEnabled) sign.remove(); }
+  hall.addEventListener("fullscreenchange", show); show();
+  if (!hall.fullscreenEnabled) sign.remove(); }
+/* the sign of the other screens of the year: a small sheet of pictures */
+if (location.protocol !== "file:" && !window.wallpaperRegisterAudioListener) { const sign = document.createElement("a"); sign.id = "others"; sign.href = "../../preview/"; sign.setAttribute("aria-label", "Other screens"); sign.textContent = "┌┬┐\\n└┴┘"; $("full").after(sign); }
 let idle, seenX = null, seenY; addEventListener("mousemove", e => { if (seenX !== null && (e.screenX !== seenX || e.screenY !== seenY)) { document.body.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add("idle"), 2500); } seenX = e.screenX; seenY = e.screenY; });
 document.body.classList.add("idle");
 const awake = () => { if (navigator.wakeLock && document.visibilityState === "visible") navigator.wakeLock.request("screen").catch(() => {}); };
@@ -192,10 +195,13 @@ document.addEventListener("visibilitychange", awake); awake();
 /* ───────────── Wallpaper Engine settings''')
 r('  </div>\n</div>\n\n<script id="py"','  </div>\n  <div id="full" role="button" aria-label="Full screen"></div>\n</div>\n\n<script id="py"')
 r('  body.idle { cursor:none; }\n','''  body.idle { cursor:none; }
-  #full { position:absolute; right:1.6%; bottom:2.4%; padding:.1em .55em; font-size:clamp(15px,2.3vh,46px); font-weight:700; line-height:1.42; white-space:pre; color:#dfe8fb;
+  #full { position:absolute; right:1.6%; bottom:2.4%; padding:.1em .55em; font-size:2.3vh; font-size:clamp(15px,2.3vh,46px); font-weight:700; line-height:1.42; white-space:pre; color:#dfe8fb;
           background:rgba(9,14,26,.62); text-shadow:0 0 .5em rgba(120,170,255,.75); cursor:pointer; opacity:.8; transition:opacity .35s, color .2s; }
   #full:hover { opacity:1; color:#ffd766; text-shadow:0 0 .6em rgba(255,200,90,.9); }
   body.idle #full { opacity:0; pointer-events:none; }
+  #others { position:absolute; right:7.2%; bottom:2.4%; padding:.1em .55em; font-size:2.3vh; font-size:clamp(15px,2.3vh,46px); font-weight:700; line-height:1.42; white-space:pre; color:#dfe8fb; text-decoration:none; outline:none; opacity:.8; transition:opacity .6s; cursor:pointer; }
+  #others:hover, #others:focus { opacity:1; color:#ffd766; text-shadow:0 0 .6em rgba(255,200,90,.9); }
+  body.idle #others { opacity:0; pointer-events:none; }
 ''')
 r('  ctx.clearRect(0, 0, canvas.width, canvas.height);\n  if (forest) ctx.drawImage(backdrop, 0, 0);\n','  let chars;\n  if (!tv) { ctx.clearRect(0, 0, canvas.width, canvas.height); if (forest) ctx.drawImage(backdrop, 0, 0); }\n')
 r('nowT = clockNow; drawWood(ctx); for (const i of lifted) ctx.clearRect(i % cols * cw, (i / cols | 0) * ch, cw, ch); }','nowT = clockNow; chars = paintFrame() + backdropChars + emblemChars; }')
@@ -268,5 +274,5 @@ r('let work = 12, beat','let noted = 0, heavy = 0, easy = 0, patience = 100, wor
 r('"● running · " + (fpsCap > FPS ? 60 : 30) + " fps"','"● running · " + (lean || TVSET ? Math.min(fpsCap, Math.round(1000 / Math.max(1, slow || 33))) + (lean ? " fps · gl" : " fps · 2d") : (fpsCap > FPS ? 60 : 30) + " fps")')
 r('layout(); draw();\nrequestAnimationFrame(now','if (TVSET && !/[?&]2d\\b/.test(location.search)) goLean();\nlayout(); draw();\nrequestAnimationFrame(now')
 os.makedirs('out',exist_ok=True)
-open('../index.html','w').write(s); print(len(s))
+os.makedirs('../themes/christmas',exist_ok=True); open('../themes/christmas/index.html','w').write(s); print(len(s))
 open('out/chk.js','w').write(re.findall(r'<script>(.*?)</script>',s,re.S)[-1])

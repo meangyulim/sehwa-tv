@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>새해 시안 1, 빛의 입자</title>
+<link rel="stylesheet" href="../common.css">
+<style>
+  :root { --ground: #07070f; --ink: #fff3e2; --soft: #c9b2a4; --red: #ff9a6b; --on: #1a0d0a; --halo: 0 0 .7em rgba(7, 7, 15, .85); }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<script src="../plan.js"></script>
+<script src="../agenda.js"></script>
+<script src="../common.js"></script>
+<script>
+/* A sea of light. The sun comes up out of it as a cloud of grains, and once it stands high the grains find together and become the school emblem.
+   One round takes about three minutes. */
+const ROUND = 170, HORIZON = .27, SUN = 24000, ROW = 440, ROWS = 132;
+
+/* where every grain belongs in the sun and in the emblem. Both sets are halved again and again, across and upright, so that each grain has a short way to go */
+function homes() {
+  const S = 700, d = drawEmblem(S, 4.2).getContext("2d").getImageData(0, 0, S, S).data, sun = [], emb = [];
+  for (let i = 0; i < SUN; i++) { const r = Math.sqrt((i + .5) / SUN) * .915, a = i * 2.39996323; sun.push([Math.cos(a) * r, Math.sin(a) * r]); }
+  while (emb.length < SUN) { const x = rnd(), y = rnd(); if (d[((y * S | 0) * S + (x * S | 0)) * 4] > 127 && (y > .69 && y < .85 && x > .3 && x < .7 || rnd() < .62)) emb.push([x * 2 - 1, 1 - y * 2]); }
+  const out = [], pair = (a, b, k) => { if (a.length === 1) { out.push(a[0][0], a[0][1], b[0][0], b[0][1], rnd(), rnd(), rnd(), rnd()); return; } const by = (p, q) => p[k] - q[k], m = a.length >> 1; a.sort(by); b.sort(by); pair(a.slice(0, m), b.slice(0, m), 1 - k); pair(a.slice(m), b.slice(m), 1 - k); };
+  pair(sun, emb, 0); return new Float32Array(out);
+}
+const heavenP = program(FULL, `uniform vec3 sun; uniform float T, up, day, cloud, dust, wide, body; varying vec2 uv;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  float y = (uv.y - ${HORIZON}) / ${(1 - HORIZON).toFixed(2)}, low = exp(-max(y, 0.) * 3.4), d = length(vec2((uv.x - sun.x) * wide, uv.y - sun.y));
+  vec3 c = mix(vec3(.022, .024, .058), vec3(.05, .062, .13), day);
+  c += low * mix(vec3(.13, .040, .050), vec3(.25, .095, .070), day) * (.35 + .65 * up) * exp(-pow((uv.x - sun.x) * 1.45, 2.));
+  c += low * low * low * vec3(.36, .15, .045) * (.3 + .7 * up) * exp(-pow((uv.x - sun.x) * 2.1, 2.));
+  c += vec3(.62, .225, .045) * up * exp(-d * 3.4) * .62 * (1. - .45 * cloud);
+  float r = d / .2727; c += body * (vec3(.62, .19, .025) * smoothstep(1.02, .90, r) * (.42 + .58 * (1. - r * r)) + vec3(.42, .20, .05) * exp(-r * r * 3.2));
+  if (y < 0.) c = c * vec3(.12, .13, .22) * (1. + y * 1.2) + vec3(.004, .006, .018);
+  c = mix(c, vec3(dot(c, vec3(.33))) * vec3(1.15, 1., .86) + .012, dust * .55);
+  gl_FragColor = vec4(c + (hash(gl_FragCoord.xy + fract(T)) - .5) / 128., 1.);
+}`, ["at"]);
+const seaP = program(`attribute vec4 q; uniform float T, wide, tall, up, day, wind; uniform vec3 sun; varying vec4 colour;
+float swell(vec2 p) { return .50 * sin(p.x * .62 + p.y * .9 - T * .34) + .30 * sin(p.x * -1.13 + p.y * 1.7 - T * .47 + 1.3) + .17 * sin(p.x * 2.6 + p.y * 2.2 - T * .71) + .09 * sin(p.x * 5.1 - p.y * 3.4 + T * .9); }
+void main() {
+  float z = 1. / (.075 + .925 * q.y * q.y), x = q.x * wide * .62 * z, h = swell(vec2(x, z * 1.25)), e = swell(vec2(x, z * 1.25 + .12)) - h;
+  vec2 p = vec2(.5 + x / z / wide, ${HORIZON} - (.345 - .055 * h) / z + .022);
+  float near = 1. / z, path = exp(-pow((p.x - sun.x) * wide / (.05 + .36 * near), 2.)), glint = pow(max(0., sin(q.z * 90. + T * (.5 + q.w * 1.3) + x * 2.)), 14.), face = clamp(.5 + e * 3.2, 0., 1.);
+  vec3 deep = mix(vec3(.13, .17, .42), vec3(.24, .30, .60), day), fire = mix(vec3(1., .42, .16), vec3(1., .80, .50), clamp(path * .8 + glint * .5, 0., 1.));
+  float a = (.10 + .95 * face * face) * (.30 + .70 * near); vec3 c = deep * a * 2.3 + fire * path * up * (.18 + .75 * face + 1.6 * glint) + vec3(.9, .55, .42) * glint * .28 * up;
+  float far = smoothstep(.0, .10, q.y); colour = vec4(c * far, 1.); gl_Position = vec4(p * 2. - 1., 0., 1.); gl_PointSize = max(1.3, (1.2 + 1.9 * near + 1.9 * glint * path) * tall / 1080.);
+}`, "varying vec4 colour; void main() { vec2 p = gl_PointCoord * 2. - 1.; float a = smoothstep(1., .35, length(p)); gl_FragColor = vec4(colour.rgb * a, 1.); }", ["q"]);
+const sunP = program(`attribute vec4 home; attribute vec4 q; uniform float T, wide, tall, form, fade, lost, size; uniform vec3 sun; varying vec4 colour;
+void main() {
+  float d = q.x * .5, k = clamp((form - d) / .5, 0., 1.); k = k * k * k * (k * (k * 6. - 15.) + 10.); float m = 4. * k * (1. - k), r = length(home.xy);
+  vec2 s = home.xy, e = home.zw; float turn = T * .016 * (1.3 - r); s = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * s;
+  float boil = sin(s.x * 7. + T * .42 + 2. * sin(s.y * 5. - T * .3)) * sin(s.y * 8. - T * .36 + 1.6 * sin(s.x * 6. + T * .22));
+  s *= 1. + .018 * boil; if (q.w > .93) s *= 1. + (q.w - .93) * 14. * (.18 + .12 * sin(T * .3 + q.y * 40.));                              // a few grains leave the rim
+  vec2 p = mix(s, e, k) + m * (.10 + .16 * q.z) * vec2(sin(q.y * 6.28 + e.y * 4. + T * .25), cos(q.z * 6.28 + s.x * 4. - T * .2));
+  p += .0035 * vec2(sin(T * .8 + q.y * 60.), cos(T * .7 + q.z * 60.));
+  float l = clamp((lost - q.x * .55) / .45, 0., 1.); p += l * l * vec2(.25 * sin(q.y * 20. + l * 3.), -1.25 - q.z * .5);
+  vec2 at = vec2(sun.x + p.x * size / wide, sun.y + p.y * size); float under = at.y - ${HORIZON} + .012;
+  float heat = 1. - r * r, band = exp(-pow((e.x + e.y * .5 - mod(T * .16, 5.) + 2.2) * 2.6, 2.)), wink = pow(max(0., sin(T * (.7 + q.y) + q.z * 50.)), 24.);
+  vec3 ember = mix(vec3(1., .30, .09), mix(vec3(1., .56, .20), vec3(1., .84, .55), smoothstep(.35, 1., heat)), smoothstep(0., .5, heat)) * (.66 + .34 * boil + .30 * heat);
+  vec3 gold = mix(vec3(.98, .70, .40), vec3(1., .93, .78), clamp(.30 + .35 * sin(e.x * 3. - e.y * 5. - T * .5) + band, 0., 1.)) * (.74 + .5 * band);
+  vec3 c = mix(ember, gold, k) + vec3(1., .85, .6) * (wink * .9 + m * .15);
+  float a = fade * (1. - smoothstep(.35, 1., l)) * smoothstep(-.004, .012, under) * (q.w > .93 && k < .5 ? .5 : 1.);
+  colour = vec4(c * a, 1.); gl_Position = a < .01 ? vec4(2.) : vec4(at * 2. - 1., 0., 1.); gl_PointSize = (1.9 + 1.1 * q.z + 2.4 * wink) * tall / 1080.;
+}`, "varying vec4 colour; void main() { vec2 p = gl_PointCoord * 2. - 1.; float a = smoothstep(1., .3, length(p)); gl_FragColor = vec4(colour.rgb * a, 1.); }", ["home", "q"]);
+const starP = program("attribute vec4 q; uniform float T, tall, far; varying float a; void main() { a = far * (.25 + .75 * q.z * q.z) * (.65 + .35 * sin(T * (.4 + q.w) + q.x * 90.)) * smoothstep(.0, .35, q.y); gl_Position = vec4(q.x * 2. - 1., q.y * 1.4 - .4, 0., 1.); gl_PointSize = (1.4 + 1.8 * q.z * q.z) * tall / 1080.; }", "varying float a; void main() { gl_FragColor = vec4(vec3(1., .9, .85) * a * smoothstep(1., .2, length(gl_PointCoord * 2. - 1.)), 1.); }", ["q"]);
+
+const seaB = (() => { const f = new Float32Array(ROW * ROWS * 4); for (let r = 0, i = 0; r < ROWS; r++) for (let c = 0; c < ROW; c++) { f[i++] = (c + (r % 2) * .5 + rnd() * .35) / ROW * 2 - 1; f[i++] = (r + .5) / ROWS; f[i++] = rnd(); f[i++] = rnd(); } return buffer(f); })();
+const sunB = buffer(homes()), starB = buffer(new Float32Array(Array.from({ length: 420 * 4 }, rnd)));
+const calm = k => { k = clamp(k); return k * k * k * (k * (k * 6 - 15) + 10); };
+run(T => {
+  const s = (T + 26) % ROUND, up = smooth(s / 14) * (1 - smooth((s - ROUND + 12) / 11)), lift = calm(s / 62), size = .298, x = .5, y = HORIZON - .14 + lift * .438 + .006 * Math.sin(T * .3) * lift, wide = canvas.width / canvas.height, day = 1 - wx.night;
+  const form = clamp((s - 50) / 26) , lost = clamp((s - ROUND + 26) / 24), sun = [x, y, 0], glow = up * (1 - .35 * smooth(form)) * (1 - .8 * smooth(lost * 1.2));
+  g.disable(g.BLEND); let u = use(heavenP, QUAD, [2]); g.uniform3fv(u.sun, sun); g.uniform1f(u.T, T); g.uniform1f(u.up, glow); g.uniform1f(u.body, up * (1 - smooth((s - 48) / 20))); g.uniform1f(u.day, day); g.uniform1f(u.cloud, wx.cloud); g.uniform1f(u.dust, wx.dust); g.uniform1f(u.wide, wide); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE);
+  u = use(starP, starB, [4]); g.uniform1f(u.T, T); g.uniform1f(u.tall, canvas.height); g.uniform1f(u.far, (1 - .75 * wx.cloud) * (.85 - .5 * day)); g.drawArrays(g.POINTS, 0, 420);
+  u = use(seaP, seaB, [4]); g.uniform1f(u.T, T); g.uniform1f(u.wide, wide); g.uniform1f(u.tall, canvas.height); g.uniform1f(u.up, glow * (.55 + .45 * lift)); g.uniform1f(u.day, day); g.uniform3fv(u.sun, sun); g.drawArrays(g.POINTS, 0, ROW * ROWS);
+  u = use(sunP, sunB, [4, 4]); g.uniform1f(u.T, T); g.uniform1f(u.wide, wide); g.uniform1f(u.tall, canvas.height); g.uniform1f(u.form, form); g.uniform1f(u.fade, up); g.uniform1f(u.lost, lost); g.uniform1f(u.size, size); g.uniform3fv(u.sun, sun); g.drawArrays(g.POINTS, 0, SUN);
+  drawFall(T, [.95, .88, .84], [.62, .58, .66]);
+});
+</script>
+</body>
+</html>

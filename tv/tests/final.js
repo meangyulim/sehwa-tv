@@ -1,5 +1,5 @@
 // node final.js keys|loop|soak|live|shot
-const {chromium}=require('playwright');const U='file://'+__dirname+'/../../index.html',k=process.argv[2];(async()=>{const b=await chromium.launch({args:['--js-flags=--expose-gc']});let e=0;
+const {chromium}=require('playwright');const U='file://'+__dirname+'/../../themes/christmas/index.html',k=process.argv[2];(async()=>{const b=await chromium.launch({args:['--js-flags=--expose-gc']});let e=0;
 const mk=async(w,h,x='',s=1)=>{const p=await b.newPage({viewport:{width:w,height:h},deviceScaleFactor:s});p.on('pageerror',x=>{e++;console.log('ERR',x.message)});p.on('request',r=>r.url().startsWith('http')&&console.log('NET',r.url()));await p.goto(U+x);return p};
 if(k==='keys'){const p=await mk(1280,720,'#3A25');const st=()=>p.evaluate(()=>[draft,look,face,plan,reel,paused,snowSpeed.toFixed(1),$('status').textContent].join());const a=await st();console.log(a);for(const x of ['1','5','l','a','c','s','z','v','ArrowRight','ArrowLeft']){await p.keyboard.press(x);await p.waitForTimeout(60);const q=await st();if(q!==a)console.log('CHANGED',x,q)}
  for(const x of ['ArrowUp','ArrowDown','Space','Space','r']){await p.keyboard.press(x);await p.waitForTimeout(80);console.log(x,await st())}

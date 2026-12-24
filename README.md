@@ -1,3 +1,9 @@
 # animated-3d-ascii-christmas-tree
 
-https://meangyulim.github.io/animated-3d-ascii-christmas-tree/
+https://meangyulim.github.io/animated-3d-ascii-christmas-tree/ : the screen of the season, changing by itself with the date
+https://meangyulim.github.io/animated-3d-ascii-christmas-tree/preview/ : drafts and the plan of the year
+
+- `index.html`: the frame that picks the screen of the day from `themes/plan.js`
+- `themes/plan.js`: the year. `page` is the screen shown in that period, `drafts` are those to choose from
+- `themes/agenda.js`: the school calendar shown on the screens
+- `themes/christmas/index.html`: built by `python3 tv/build.py` from `wallpaper/index.html` (never changed) and the parts in `tv/`
