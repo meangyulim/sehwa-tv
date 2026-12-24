@@ -1,7 +1,7 @@
-# animated-3d-ascii-christmas-tree
+# sehwa-tv
 
-https://meangyulim.github.io/animated-3d-ascii-christmas-tree/ : the screen of the season, changing by itself with the date
-https://meangyulim.github.io/animated-3d-ascii-christmas-tree/preview/ : drafts and the plan of the year
+https://meangyulim.github.io/sehwa-tv/ : the screen of the season, changing by itself with the date
+https://meangyulim.github.io/sehwa-tv/preview/ : drafts and the plan of the year
 
 - `index.html`: the frame that picks the screen of the day from `themes/plan.js`
 - `themes/plan.js`: the year. `page` is the screen shown in that period, `drafts` are those that can be chosen with the remote control; a choice is kept in that browser alone
