@@ -21,6 +21,10 @@
   .pic::after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 1vh; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); }
   #drafts .pic { padding-top: 56.25%; }
   #drafts p { margin-top: 1.5vh; font-size: 3vh; } #drafts b { margin-right: .5em; } #drafts span { font-weight: 700; } #drafts i { position: absolute; right: 1vh; top: 1vh; padding: .7vh 1.5vh; border-radius: .8vh; background: #fff; color: #14181f; font: 700 2.1vh/1.3 Pretendard, "Malgun Gothic", sans-serif; } #drafts small { display: block; margin-top: .7vh; font-size: 2.2vh; line-height: 1.42; color: #c3c8d0; white-space: pre-line; }
+  /* more than five: two rows, and what the chosen one is about stands beside them */
+  #about { display: none; } .many { display: flex; justify-content: space-between; margin-top: 3.4vh; } .many #drafts { width: 70.4vw; margin-top: 0; row-gap: 2.2vh; } .many #drafts small { display: none; } .many #drafts p { margin-top: 1vh; font-size: 2.7vh; line-height: 1.3; white-space: nowrap; }
+  .many #about { display: flex; flex-direction: column; justify-content: center; width: 20.4vw; height: 41vh; padding: 0 0 0 1.6vw; border-left: .3vh solid #2a313d; } #about em { font-style: normal; font-size: 2.4vh; color: #ffcf4a; } #about b { display: block; font-size: 4vh; line-height: 1.25; margin-top: .6vh; } #about p { margin-top: 2vh; font-size: 2.7vh; line-height: 1.5; white-space: pre-line; } #about small { display: block; margin-top: 2.6vh; font-size: 2.2vh; line-height: 1.5; color: #a7adb8; }
+  .many ~ h2 { margin: 3.6vh 0 1.5vh; } .many ~ #year .pic { padding-top: 112%; }
   h2 { font-size: 2.8vh; line-height: 4vh; margin: 6.4vh 0 1.9vh; white-space: nowrap; overflow: hidden; } h2 span { font-weight: 500; color: #c3c8d0; margin-left: .9em; }
   #year { display: grid; grid-template-columns: repeat(10, 1fr); column-gap: 1vw; }
   #year .pic { padding-top: 142%; }
@@ -28,14 +32,15 @@
   a:hover .pic, a:focus .pic { box-shadow: 0 0 0 .55vh #ffcf4a; } a:hover b, a:focus b { color: #ffcf4a; }
   @media (max-aspect-ratio: 4/3) {
     body { overflow: auto; font-size: 16px; padding: 20px 16px 40px; } header { height: auto; flex-wrap: wrap; } h1 { font-size: 26px; margin: 6px 12px 10px 0; } h1 span { display: block; font-size: 16px; margin: 8px 0 0; line-height: 1.4; } header a, header button { padding: 11px 16px; border-radius: 9px; font-size: 16px; margin: 0 8px 0 0; }
-    #drafts { grid-template-columns: 1fr; row-gap: 24px; margin-top: 14px; } #drafts p { font-size: 18px; margin-top: 9px; } #drafts small { font-size: 15px; margin-top: 3px; } #drafts i { font-size: 14px; padding: 5px 10px; right: 8px; top: 8px; border-radius: 6px; } h2 { font-size: 18px; line-height: 1.4; margin: 30px 0 12px; white-space: normal; } h2 span { display: block; margin: 3px 0 0; font-size: 16px; min-height: 2.8em; }
+    .many { display: block; margin-top: 0; } .many #about { display: none; } .many #drafts { width: auto; margin-top: 14px; } .many #drafts small { display: block; } .many ~ h2 { margin: 30px 0 12px; } .many ~ #year .pic { padding-top: 142%; }
+    #drafts, .many #drafts { grid-template-columns: 1fr; row-gap: 24px; margin-top: 14px; } #drafts p, .many #drafts p { font-size: 18px; margin-top: 9px; white-space: normal; } #drafts small { font-size: 15px; margin-top: 3px; } #drafts i { font-size: 14px; padding: 5px 10px; right: 8px; top: 8px; border-radius: 6px; } h2 { font-size: 18px; line-height: 1.4; margin: 30px 0 12px; white-space: normal; } h2 span { display: block; margin: 3px 0 0; font-size: 16px; min-height: 2.8em; }
     #year { grid-template-columns: repeat(3, 1fr); gap: 18px 10px; } #year b { font-size: 16px; } #year p span { font-size: 14px; white-space: normal; } #year p { margin-top: 7px; white-space: normal; } .pic, .pic::after { border-radius: 8px; }
   }
 </style>
 </head>
 <body>
 <header><h1 id="title"></h1><nav><button id="wide">전체 화면</button><a id="now" href="../">지금 화면으로</a></nav></header>
-<div id="drafts"></div>
+<div id="choose"><div id="drafts"></div><div id="about"></div></div>
 <h2><b>한 해의 화면</b><span id="say"></span></h2>
 <div id="year"></div>
 <script src="../themes/plan.js"></script>
@@ -45,8 +50,9 @@
 /* Everything on one screen: the drafts to choose from, and below them the whole year. Works with the arrows and OK of a remote control, with its pointer, and with a finger */
 const $ = id => document.getElementById(id), day = q => { const [m, d] = q.split("-").map(Number); return `${m}월 ${d}일`; }, span = p => `${day(p.from)} – ${day(p.to)}`, months = p => { const a = +p.from.slice(0, 2), b = +p.to.slice(0, 2); return a === b ? a + "월" : `${a}–${b}월`; };
 const next = PLAN.find(p => p.drafts && p.drafts.length > 1 && !p.page) || PLAN.find(p => p.drafts && p.drafts.length > 1), image = f => `img/${f.replace(/^themes\/|\/?(index)?\.html$/g, "").replace("/", "-")}.jpg`, set = screenOf(next);
-$("title").innerHTML = `${next.name} 화면 고르기<span>${span(next)}, 지금은 ${(next.drafts.find(d => d[0] === set) || [])[2] || "아직 없음"}</span>`; $("drafts").style.setProperty("--n", next.drafts.length);
-$("drafts").innerHTML = next.drafts.map(([f, n, style, more]) => `<a href="../${f}?preview"><div class="pic"><img src="${image(f)}" alt="">${f === set ? "<i>정해진 화면</i>" : ""}</div><p>${n ? `<b>${n}</b>` : ""}<span>${style}</span>${more ? `<small>${more}</small>` : ""}</p></a>`).join("");
+$("title").innerHTML = `${next.name} 화면 고르기<span>${span(next)}, 지금은 ${(next.drafts.find(d => d[0] === set) || [])[2] || "아직 없음"}</span>`; const many = next.drafts.length > 5; $("choose").className = many ? "many" : ""; $("drafts").style.setProperty("--n", many ? Math.ceil(next.drafts.length / 2) : next.drafts.length);
+$("drafts").innerHTML = next.drafts.map(([f, n, style, more], i) => `<a data-d="${i}" href="../${f}?preview"><div class="pic"><img src="${image(f)}" alt="">${f === set ? "<i>정해진 화면</i>" : ""}</div><p>${n ? `<b>${n}</b>` : ""}<span>${style}</span>${more ? `<small>${more}</small>` : ""}</p></a>`).join("");
+const about = e => { const a = e.target.closest && e.target.closest("[data-d]"); if (!a) return; const [f, n, style, more] = next.drafts[a.dataset.d]; $("about").innerHTML = `${n ? `<em>${n}</em>` : ""}<b>${style}</b><p>${more || ""}</p><small>${f === set ? "지금 정해진 화면입니다" : "확인을 누르면 크게 보고<br>정할 수 있습니다"}</small>`; }; addEventListener("focusin", about); addEventListener("mouseover", about);
 const year = PLAN; $("year").innerHTML = year.map((p, i) => `<a data-i="${i}" ${p.page ? `href="../${screenOf(p)}?preview"` : 'tabindex="0"'}><div class="pic">${p.page ? `<img src="${image(screenOf(p))}" alt="">` : POSTERS[p.id]}</div><p><b>${months(p)}</b><span>${p.name}</span></p></a>`).join("");
 const tell = e => { const a = e.target.closest && e.target.closest("[data-i]"); if (a) { const p = year[a.dataset.i]; $("say").textContent = `${p.name}, ${span(p)}. ${p.style}${p.page ? "" : " (예정)"}`; } };
 $("say").textContent = "그림은 방향을 보여 주는 스케치이고, 때가 되면 시안으로 만듭니다"; addEventListener("focusin", tell); addEventListener("mouseover", tell);

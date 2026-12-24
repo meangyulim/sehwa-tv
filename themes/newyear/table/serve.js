@@ -1,0 +1,39 @@
+/* What happens at the counter. Plates go round on the belt, from right to left; the rabbit fills the bowls that come empty with the soup of the new year, and each guest who has finished one is a year older; the pouches are luck, to be taken by whoever gets hold of one. A guest watches a dish come, takes it off, eats, piles up the plate, rests, and after a few of them says thank you and makes room for another animal.
+   All in seconds, and in pixels of a Full HD picture: x from the middle, y downwards. The same seed always gives the same evening */
+const PACE = 46, GAP = 240, BELT = 803, SHELF = 717, POT = { x: 122, y: 676 }, SEATS = [-822, -574, -322, 352, 598, 838], NAMES = ["pudding", "salmon", "bean", "omelet", "gyul", "shrimp", "mandu", "cake", "kim", "apple", "topoki", "egg", "mochi", "yak", "tuna", "cocoa", "dango"], BITES = { salmon: 2, tuna: 2, egg: 2, gyul: 3, bean: 3, mochi: 1, apple: 3, yak: 3, kim: 1, dango: 3, shrimp: 3 }, HOLD = "hold", STAR = 7;
+const HOW = { salmon: HOLD, tuna: HOLD, egg: HOLD, gyul: HOLD, bean: HOLD, mochi: HOLD, apple: HOLD, yak: HOLD, kim: HOLD, dango: HOLD, shrimp: HOLD, pudding: "spoon", cake: "spoon", omelet: "spoon", mandu: "spoon", topoki: "spoon", cocoa: "drink", tteok: "drink", luck: "hail", luck2: "hail" }, MANY = { salmon: 2, tuna: 2, egg: 2, gyul: 3, bean: 2, mochi: 3, apple: 2, yak: 3, kim: 4, dango: 2, shrimp: 2 };
+/* where the pieces lie on a plate: [x, y, turn, size], as in food.js */
+const LIES = { salmon: [[-.27, -.12, -.10, .98], [.25, -.05, -.10, .98]], tuna: [[-.27, -.12, -.10, .98], [.25, -.05, -.10, .98]], egg: [[-.27, -.12, -.10, .98], [.25, -.05, -.10, .98]], gyul: [[-.25, -.12, 0, 1.04], [.25, -.11, .1, 1.04], [.0, -.45, -.05, 1.04]], bean: [[-.07, -.33, -.18, 1.04], [.05, -.09, .10, 1.04]], mochi: [[-.27, -.12, 0, 1.08], [.27, -.10, 0, 1.08], [0, -.36, 0, 1.02]], apple: [[-.30, -.16, -.06, .98], [.22, -.08, .06, .98]], yak: [[-.25, -.10, 0, 1.12], [.25, -.09, .1, 1.12], [0, -.33, 0, 1.12]], kim: [[-.42, -.16, 0, 1.02], [-.14, -.15, 0, 1.02], [.14, -.14, 0, 1.02], [.42, -.12, 0, 1.02]], dango: [[-.18, -.13, 1.36, .98], [.02, -.24, 1.36, .98]], shrimp: [[-.17, -.30, -.42, .98], [.13, -.26, .34, .98]] };
+const CHEEK = [[.72, -.04], [.80, -.04], [.76, -.02], [.74, .0], [.78, -.04], null, [.80, .06], null, [.76, -.02], [.66, -.10], [.78, .06], [.78, .0]];
+function Serve(seed, half) {
+  let s = seed % 2147483646 + 1; const rnd = () => { s = s * 16807 % 2147483647; return s / 2147483647; }, pick = a => a[Math.floor(rnd() * a.length)], S = { t: 0, slots: [], seats: [], said: [], rabbit: { pour: null, hello: -9, gx: 0, gy: 0 } }, STEP = 1 / 30, left = -half - 130;
+  /* the order of the dishes: every fifth is a bowl to be filled, luck now and then, and one that nobody would eat */
+  let bag = [], next = 0, made = 0; const draw = () => { if (!bag.length) { bag = NAMES.slice(); for (let i = bag.length; i-- > 1;) { const j = Math.floor(rnd() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } } return bag.pop(); };
+  const kind = n => { const q = n % 10; return q === 1 || q === 6 ? "bowl" : q === 3 ? (n % 20 === 3 ? "luck" : "luck2") : q === 8 ? "tteok" : n % 30 === 5 ? "lamb" : n % 30 === 20 ? "doze" : draw(); };
+  const add = () => { const x = left + 20 + made * GAP - PACE * S.t; const k = kind(made); S.slots.push({ n: made, x, k: k === "bowl" && x < POT.x - 60 ? "tteok" : k, rim: Math.floor(rnd() * 5), for: null, since: -9 }); made++; }; while (left + 20 + made * GAP < half + 150) add();
+  const sit = (x, i, t) => ({ x, i, y: 0, state: "come", since: t, wait: 1.2 + rnd() * 5, ate: 0, pile: [], gx: 0, gy: 0, dish: null, age: 0, max: 2 + Math.floor(rnd() * 3), id: Math.floor(rnd() * 1e6), blink: rnd() * 4 }), first = [4, 0, 2, STAR, 11, 10]; SEATS.forEach((x, n) => S.seats.push(sit(x, first[n], .5 + n * .16)));
+  const say = (what, g, o) => S.said.push(Object.assign({ what, g, t: S.t, x: g ? g.x : 0 }, o)), go = (g, state) => { g.state = state; g.since = S.t; }, gone = [1, 3, 5, 6, 8, 9];
+  S.step = () => {
+    S.t += STEP; const t = S.t; for (const q of S.slots) q.x -= PACE * STEP; while (S.slots.length && S.slots[0].x < left) S.slots.shift(); while (left + 20 + made * GAP - PACE * t < half + 150) add(); if (S.said.length && t - S.said[0].t > 6) S.said.shift();
+    /* the rabbit */
+    const r = S.rabbit; if (!r.pour) { const q = S.slots.find(q => q.k === "bowl" && q.x < POT.x + 74 && q.x > POT.x + 30); if (q) r.pour = { q, t }; } else { const a = t - r.pour.t; if (a > 1.55 && r.pour.q.k === "bowl") { r.pour.q.k = "tteok"; r.pour.q.since = t; } if (a > 2.7) r.pour = null; }
+    for (const g of S.seats) { const a = t - g.since;
+      if (g.state === "come") { if (a > 1.1) go(g, "rest"); }
+      else if (g.state === "rest") { if (a > g.wait) { if (g.ate >= g.max && g.i !== STAR) { go(g, "bye"); say("bye", g); } else if (g.pile.length > 3) go(g, "clear"); else { const all = S.slots.filter(q => !q.for && HOW[q.k] && q.x > g.x + 90 && q.x < g.x + 400), want = all.find(q => q.k === "tteok" && !g.soup || /luck/.test(q.k) && !g.luck) || (all.length && rnd() < .02 ? pick(all) : null); if (want) { want.for = g; g.dish = want; go(g, "watch"); } } } }
+      else if (g.state === "watch") { if (g.dish.x < g.x + 26) { g.food = g.dish.k; g.rim = g.dish.rim; g.dish.gone = t; g.from = g.dish.x; go(g, "take"); g.dish.k = "gap"; g.dish = null; } }
+      else if (g.state === "take") { if (a > .7) { const how = HOW[g.food]; g.stage = 0; g.left = MANY[g.food] || 1; go(g, how); if (how === "hail") say("luckw", g); } }
+      /* one bite after the other: up, open, bite, chew */
+      else if (g.state === HOLD) { const n = BITES[g.food], one = .45 + n * 1.5, k = Math.floor(a / one); if (k >= MANY[g.food]) go(g, "done"); else { g.left = MANY[g.food] - k; const q = a - k * one; g.stage = clamp(Math.floor((q - .45 + 1.18) / 1.5), 0, n); g.phase = q < .45 ? -1 : (q - .45) % 1.5; g.up = q; g.k = k; } }
+      else if (g.state === "spoon") { const k = Math.floor(a / 2.3); if (k >= 3) go(g, "done"); else { g.phase = a - k * 2.3; g.stage = k + (g.phase > .45 ? 1 : 0); g.k = k; } }
+      else if (g.state === "drink") { if (a > .5 && !g.slurp) { g.slurp = true; say("slurp", g); } if (a > 6.6) { g.slurp = false; go(g, "done"); } }
+      else if (g.state === "hail") { if (a > 2.9) { g.luck = g.food; g.food = null; g.ate += .5; g.pile.push("plate" + g.rim); g.wait = 4 + rnd() * 6; go(g, "rest"); } }
+      /* the plates go back on the belt, where there is room */
+      else if (g.state === "clear") { const q = S.slots.find(q => q.k === "gap" && Math.abs(q.x - g.x - 88) < 3); if (q) { q.k = "pile"; q.pile = g.pile; q.since = t; g.pile = []; } if (q || a > 12) { g.wait = 2 + rnd() * 4; go(g, "rest"); } }
+      else if (g.state === "done") { if (a > 1.9) { g.wait = 3.5 + rnd() * 7; go(g, "rest"); } }
+      else if (g.state === "bye") { if (a > 2.6) { const n = S.seats.indexOf(g), i = gone.splice(Math.floor(rnd() * Math.min(3, gone.length)), 1)[0]; gone.push(g.i); S.seats[n] = sit(g.x, i, t + 1.2 + rnd() * 2); S.rabbit.hello = S.seats[n].since; } }
+      if (g.state === "done" && g.done !== g.since) { g.done = g.since; g.ate++; if (g.food === "tteok") { g.soup = true; g.age++; say("age", g); } else say(["yum", "good", "heart", "note"][Math.floor(rnd() * 4)], g); g.pile.push(g.food === "tteok" ? "bowl" : g.food === "cocoa" ? "mug" : "plate" + g.rim); g.food = null; }
+      /* where it looks */
+      let gx = .35 * Math.sin(t * .37 + g.id), gy = .15; const q = g.dish; if (q) { const dx = q.x - g.x, d = Math.hypot(dx, 170); gx = dx / d; gy = .75; } else if (g.state === "take" || g.state === "spoon") { gx = 0; gy = .6; } else if (r.pour && g.state === "rest") { const dx = POT.x - g.x, d = Math.hypot(dx, 60); gx = dx / d * .8; gy = .2; } g.gx += (gx - g.gx) * .10; g.gy += (gy - g.gy) * .10; }
+  };
+  return S;
+}
