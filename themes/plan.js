@@ -1,7 +1,7 @@
-/* 한 해의 화면. from–to: 월-일. page: 그 기간에 저절로 뜨는 화면(정해지기 전에는 비워 둔다). drafts: 미리보기에서 고를 시안 [화면, 이름, 제목, 한 줄 설명] */
+/* 한 해의 화면. from–to: 월-일. page: 그 기간에 저절로 뜨는 화면(정해지기 전에는 비워 둔다). drafts: 리모컨으로 고를 수 있는 화면 [화면, 이름, 제목, 짧은 설명] */
 const PLAN = [
   { id: "newyear", name: "새해", from: "12-26", to: "01-15", style: "한지와 먹", tint: ["#160f1f", "#e8662c", "#ffd58a"], page: "themes/newyear/2.html",
-    drafts: [["themes/newyear/dot.html", "작품 1", "점", "수많은 점이 모여 숫양이 되고\n뿔이 교표를 감쌉니다"], ["themes/newyear/line.html", "작품 2", "선", "한 번에 그은 붉은 붓 자국이\n양의 몸이 됩니다"], ["themes/newyear/plane.html", "작품 3", "면", "잠든 붉은 양이 산이 되고\n양 떼가 그 등을 넘습니다"], ["themes/newyear/light.html", "작품 4", "빛", "매달린 색유리를 지난 빛이\n벽에 붉은 양을 그립니다"], ["themes/newyear/2.html", "지금 화면", "한지와 먹"]] },
+    drafts: [["themes/newyear/dot.html", "작품 1", "점", "수많은 점이 모여 숫양이 되고\n뿔이 교표를 감쌉니다"], ["themes/newyear/line.html", "작품 2", "선", "한 번에 그은 붉은 붓 자국이\n양의 몸이 됩니다"], ["themes/newyear/plane.html", "작품 3", "면", "잠든 붉은 양이 산이 되고\n양 떼가 그 등을 넘습니다"], ["themes/newyear/light.html", "작품 4", "빛", "매달린 색유리를 지난 빛이\n벽에 붉은 양을 그립니다"], ["themes/newyear/2.html", "", "한지와 먹", "먹으로 그린 산과 물 위로\n교표가 해처럼 떠오릅니다"]] },
   { id: "winter", name: "한겨울", from: "01-16", to: "02-28", style: "털실로 짠 니트", tint: ["#e9edf2", "#9fb4c9", "#c23b3b"], page: "" },
   { id: "blossom", name: "벚꽃", from: "03-01", to: "04-30", style: "종이를 오려 겹친 콜라주", tint: ["#fbe9ec", "#f3a6b8", "#6f8f6a"], page: "" },
   { id: "green", name: "신록, 감사의 달", from: "05-01", to: "05-31", style: "손글씨와 낙서가 있는 노트", tint: ["#f4f1e4", "#7fae5c", "#e4573d"], page: "" },
@@ -13,5 +13,8 @@ const PLAN = [
   { id: "christmas", name: "크리스마스", from: "12-01", to: "12-25", style: "기호로 그린 트리", tint: ["#0b0f17", "#2f8f4e", "#a9d0ff"], page: "themes/christmas/index.html", drafts: [["themes/christmas/index.html", "지금 화면", "기호로 그린 트리"]] },
 ];
 const themeOf = (d = new Date()) => { const k = String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); return PLAN.find(p => p.from <= p.to ? k >= p.from && k <= p.to : k >= p.from || k <= p.to); };
+/* the screen of a season: the one chosen with the remote control, else `page`. The choice is kept in that browser alone; it ends when the plan gets another `page` */
+const screenOf = p => { try { const [page, was] = JSON.parse(localStorage.getItem("screen-" + p.id)) || []; if (was === p.page && p.drafts.some(d => d[0] === page)) return page; } catch (e) {} return p.page; };
+const choose = (p, page) => { try { localStorage.setItem("screen-" + p.id, JSON.stringify([page, p.page])); } catch (e) {} return screenOf(p) === page; };
 /* the screen of the day. Where a season has none yet, the one before it stays */
-const pageOf = d => { let i = PLAN.indexOf(themeOf(d)); for (let n = PLAN.length; n--; i = (i || PLAN.length) - 1) if (PLAN[i].page) return PLAN[i].page; };
+const pageOf = d => { let i = PLAN.indexOf(themeOf(d)); for (let n = PLAN.length; n--; i = (i || PLAN.length) - 1) if (PLAN[i].page) return screenOf(PLAN[i]); };
