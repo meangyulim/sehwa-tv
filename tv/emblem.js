@@ -209,6 +209,7 @@ const FLY = [...":-=+*x%#&@"].map(c => SIGNS.indexOf(c)), BAR = SIGNS.indexOf("|
 const order = p => p.part === P_DISC ? p.rr * .8 + p.h * .3 : p.part === P_RING ? ((p.th / TAU + 1.25) % 1) * 2.1 : p.part === P_BOOK ? Math.abs(p.u) * 2.1 + p.h * .25 : p.part === P_BALL ? p.h * .3 + (p.u + .2) * 1.6 : p.part === P_HANJA ? (p.u + .36) * 1.5 + p.h * .15 : (p.u + 1) * .45 + p.h * .1;
 const floor = p => 1 - (p.v + 1) / 2.8;             // 0 at the foot of SEHWA, about 1 at the top of the emblem
 
+let part = 0, parts = 1;                                   // a slow computer renews only every third letter of the emblem per picture
 function drawEmblem(t) {
   const out = clamp((t - LOOP + 2.2) / 1.9), H = canvas.height, W = canvas.width; emblemChars = 0;
   for (const q of grids) q.FZ.fill(1e9);
@@ -221,7 +222,8 @@ function drawEmblem(t) {
   const u = U * .076, pass = santaPass(t), speed = (W + (TEAM + 10) * u) / 13, nose = leadX(pass, W, u), passing = (TEAM + .6) * u / speed;
   const gust = t < 26 ? -1 : (t - 26) % 24, drop = t < 7 ? -1 : (t - 7) % 7.5, twist = t < 16 ? 0 : 2.6 * Math.pow(Math.sin(Math.PI * clamp((t - 16) % 18 / 6)), 2), wind = smooth(t / 4.8);
 
-  for (const p of points) {
+  for (let k = part; k < points.length; k += parts) {
+    const p = points[k];
     const leave = P.two ? clamp((1 - out) * 1.7 - .7 * p.h) : 1; if (P.two ? !leave : p.h < out * 1.05) continue;
     let x = p.px, y = p.py, z = 0, lift = 0, gold = 0, ice = 0, loose = false, any = false, fade = 1, flow = p.a, rad = p.r;
     if (p.g !== grid) useGrid(grid = p.g);
@@ -329,9 +331,8 @@ function drawEmblem(t) {
   if (draft >= 3 && draft <= 5) for (let r = Math.max(1, (EY - ER * 1.2) / fh | 0); r < Math.min(frows - 1, (EY + ER * 1.12) / fh); r++) for (let c = Math.max(1, (EX - ER * 1.2) / fw | 0), i = r * fcols + c; c < (EX + ER * 1.2) / fw; c++, i++)
     if (FZ[i] > 1e8 && (FZ[i - 1] < 1e8 && FZ[i + 1] < 1e8 || FZ[i - fcols] < 1e8 && FZ[i + fcols] < 1e8)) { const j = FZ[i - 1] < 1e8 && FZ[i + 1] < 1e8 ? i - 1 : i - fcols; if (look > 1 && draft !== 5 || !((FM[j] / LV | 0) & 1)) { FM[i] = FM[j]; FG[i] = FG[j]; FZ[i] = 2e8; } }
 
-  if (P.star && P.two) drawStars(t, out, by);
-  if (P.two) drawClock(t);
-  paintEmblem();
+  if (!part) { if (P.star && P.two) drawStars(t, out, by); if (P.two) drawClock(t); }
+  paintEmblem(); if (part) return;
 
   // glints on the white parts and on SEHWA
   if (t > 5) for (let n = 0; n < (P.two ? 16 : 90); n++) {
@@ -373,6 +374,9 @@ function drawWood(out) {
 /* two trees: the right-hand one is the left-hand one in a mirror */
 function mirrorTree() {
   for (let r = 0; r < rows; r++) for (let c = 0, i = r * cols; c < cols >> 1; c++, i++) if (Z[i] < 1e8) { const k = r * cols + cols - 1 - c; Z[k] = Z[i]; M[k] = M[i]; B[k] = B[i]; A[k] = A[i]; G[k] = G[i]; }
+  mirrorLights();
+}
+function mirrorLights() {
   for (let i = 0, n = glows.length; i < n; i += 4) glows.push(canvas.width - glows[i], glows[i + 1], glows[i + 2], glows[i + 3]);
   for (let i = 0, n = flares.length; i < n; i += 5) flares.push(canvas.width - flares[i], flares[i + 1], flares[i + 2], flares[i + 3], flares[i + 4]);
 }
@@ -390,15 +394,15 @@ function clearCircle() {
 
 /* aurora: curtains of upright strokes behind the trees */
 let skyCell = null;
-function drawAurora(t) {
+function drawAurora(t, from = 0, to = cols) {
   const last = Math.min(rows, Math.ceil(rows * .6));
-  for (let c = 0; c < cols; c++) {
+  for (let c = from; c < to; c++) {
     const x = (c + .5) / cols;
     for (let n = 0; n < 3; n++) {
       const o = n * 2.1, sp = n % 2 ? -1 : 1, foot = [.33, .43, .25][n] + .07 * Math.sin(x * 4.4 + o + t * .13 * sp) + .03 * Math.sin(x * 11 - o + t * .23), ray = .5 + .5 * Math.sin(x * 58 + 7 * Math.sin(x * 6 + o + t * .1) + t * .8 * sp);
       const live = Math.pow(.5 + .5 * Math.sin(x * 5 + o * 2 - t * .21 * sp), 1.4) * (.75 + .25 * Math.sin(t * .37 + o)), tall = .07 + .15 * ray * live;
       for (let r = Math.max(0, Math.floor((foot - tall * 2.2) * rows)); r < Math.min(last, foot * rows); r++) {
-        const i = r * cols + c, k = foot - (r + .5) / rows; if (k < 0 || Z[i] < 80 || !skyCell[i] || inside((c + .5) * cw, (r + .5) * ch, .95)) continue;
+        const i = r * cols + c, k = foot - (r + .5) / rows; if (k < 0 || Z[i] < 80 || !skyCell[i] || !lean && inside((c + .5) * cw, (r + .5) * ch, .95)) continue;
         const b = Math.exp(-k / tall * 1.5) * clamp(k / .02) * (.35 + .65 * ray) * live; if (b < .1) continue;
         plot(c, r, 84 - b, k < tall * .5 ? 18 : k < tall * .85 ? 21 : 20, k < tall * .85 ? b * .95 : b * 2, 0, b > .42 ? SIGNS.indexOf("|") : b > .24 ? 3 : 1);
       }

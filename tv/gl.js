@@ -11,19 +11,20 @@ FLARES.push(...["255,255,255", "150,205,255", "255,178,222", "255,226,170"].map(
   return c;
 }));
 let gl = null, glOn = false;
+const TVSET = /[?&]tv\b/.test(location.search) || !/[?&]pc\b/.test(location.search) && /Tizen|SMART-?TV|Web0S|webOS|NetCast|HbbTV|BRAVIA|GoogleTV|Android TV|\bAFT[A-Z]|CrKey|VIDAA/i.test(navigator.userAgent);      // see lean.js
 const glCanvas = document.createElement("canvas"), card = {};
 try {
-  if (!/[?&]2d\b/.test(location.search)) gl = glCanvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !/[?&]gl\b/.test(location.search) });
+  if (!TVSET && !/[?&]2d\b/.test(location.search)) gl = glCanvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !/[?&]gl\b/.test(location.search) });
   // a card that is only imitated by the processor would be slower than doing it ourselves
   if (gl && !/[?&]gl\b/.test(location.search)) { const q = gl.getExtension("WEBGL_debug_renderer_info"), name = q ? gl.getParameter(q.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); if (/swiftshader|llvmpipe|software|basic render/i.test(name)) gl = null; }
 } catch (e) { gl = null; }
 glOn = !!gl;
-const LETTER_MAX = 60000, LIGHT_MAX = 6000, letterF = new Float32Array(LETTER_MAX * 5), letterU = new Uint32Array(letterF.buffer), lightF = new Float32Array(LIGHT_MAX * 5);
+let letterMax = 60000, lightMax = 6000, letterF = new Float32Array(letterMax * 5), letterU = new Uint32Array(letterF.buffer), lightF = new Float32Array(lightMax * 5);
 let letterN = 0, lightN = 0, runs = [], sheets = [], inkMain, inkEmblem, inkType, fontsStale = true;
 const packInk = (r, g, b) => (r | g << 8 | b << 16 | 255 << 24) >>> 0;
 /* one character: sheet, column, colour, centre, angle */
 function letter(s, g, ink, x, y, turn) {
-  if (letterN >= LETTER_MAX) return; const n = letterN++ * 5;
+  if (letterN >= letterMax) return; const n = letterN++ * 5;
   letterF[n] = x; letterF[n + 1] = y; letterF[n + 2] = turn; letterU[n + 3] = s << 8 | g; letterU[n + 4] = ink;
 }
 /* a run of letters or lights is drawn on top of the runs before it */
@@ -32,14 +33,15 @@ function endRun() {
   if (letterN > a || lightN > b) runs.push([a, letterN, b, lightN]);
 }
 function addLights() {
-  for (let i = 0; i < glows.length && lightN < LIGHT_MAX; i += 4) { const n = lightN++ * 5; lightF[n] = glows[i]; lightF[n + 1] = glows[i + 1]; lightF[n + 2] = glows[i + 3]; lightF[n + 3] = clamp(glows[i + 2]); lightF[n + 4] = 0; }
-  for (let i = 0; i < flares.length && lightN < LIGHT_MAX; i += 5) { const n = lightN++ * 5; lightF[n] = flares[i]; lightF[n + 1] = flares[i + 1]; lightF[n + 2] = flares[i + 2] * (.6 + .4 * flares[i + 3]); lightF[n + 3] = clamp(flares[i + 3]); lightF[n + 4] = 1 + flares[i + 4]; }
+  for (let i = 0; i < glows.length && lightN < lightMax; i += 4) { const n = lightN++ * 5; lightF[n] = glows[i]; lightF[n + 1] = glows[i + 1]; lightF[n + 2] = glows[i + 3]; lightF[n + 3] = clamp(glows[i + 2]); lightF[n + 4] = 0; }
+  for (let i = 0; i < flares.length && lightN < lightMax; i += 5) { const n = lightN++ * 5; lightF[n] = flares[i]; lightF[n + 1] = flares[i + 1]; lightF[n + 2] = flares[i + 2] * (.6 + .4 * flares[i + 3]); lightF[n + 3] = clamp(flares[i + 3]); lightF[n + 4] = 1 + flares[i + 4]; }
   endRun();
 }
 function program(vs, fs) {
   const p = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const q = gl.createShader(k); gl.shaderSource(q, "#version 300 es\nprecision highp float; precision highp int;\n" + s); gl.compileShader(q); gl.attachShader(p, q); }
   gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p) || "link"); return p;
 }
+function shapeSheet() { const c = document.createElement("canvas"); c.width = 96 * (1 + FLARES.length); c.height = 96; const g = c.getContext("2d"); [glow, ...FLARES].forEach((q, n) => g.drawImage(q, n * 96, 0, 96, 96)); return c; }
 function setUpCard() {
   const where = (p, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
   card.letters = program(`layout(location=0) in vec2 at; layout(location=1) in float turn; layout(location=2) in uint sign; layout(location=3) in vec4 ink;
@@ -58,8 +60,7 @@ void main() { vec2 k = vec2(gl_VertexID & 1, gl_VertexID >> 1), p = at.xy + (k -
   const array = (buffer, bytes, parts) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.DYNAMIC_DRAW); parts.forEach((_, n) => { gl.enableVertexAttribArray(n); gl.vertexAttribDivisor(n, 1); }); return v; };
   card.letterB = gl.createBuffer(); card.letterV = array(card.letterB, letterF.byteLength, [0, 1, 2, 3]); card.lightB = gl.createBuffer(); card.lightV = array(card.lightB, lightF.byteLength, [0, 1]); card.none = gl.createVertexArray();
   card.font = gl.createTexture(); card.scene = gl.createTexture(); card.frame = gl.createFramebuffer(); card.size = "";
-  const c = document.createElement("canvas"); c.width = 96 * (1 + FLARES.length); c.height = 96; const g = c.getContext("2d"); [glow, ...FLARES].forEach((q, n) => g.drawImage(q, n * 96, 0, 96, 96));
-  card.shapes = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, card.shapes); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); smoothly(gl.LINEAR);
+  card.shapes = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, card.shapes); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, shapeSheet()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); smoothly(gl.LINEAR);
   fontsStale = true;
 }
 const smoothly = (min) => { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
@@ -70,7 +71,7 @@ function drawFonts() {
   const c = document.createElement("canvas"); let y = 0; sheets = list.map(([w, h]) => { const q = [w, h, y, w + 2]; y += h + 2; return q; }); c.width = Math.max(...list.map(q => (q[0] + 2) * (q[5].length + 1))); c.height = y;
   const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = g.strokeStyle = "#fff";
   list.forEach(([w, h, font, mid, line, set], n) => { g.font = font; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = line; set.forEach((s, i) => { if (!i) return; const x = i * (w + 2) + 1, top = sheets[n][2] + 1; g.save(); g.beginPath(); g.rect(x, top, w, h); g.clip(); g.fillText(s, x + w / 2, top + h * mid); if (line) g.strokeText(s, x + w / 2, top + h * mid); g.restore(); }); g.fillRect(set.length * (w + 2) + 1, sheets[n][2] + 1, w, h); });      // the last column is a full block
-  gl.bindTexture(gl.TEXTURE_2D, card.font); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c); smoothly(gl.LINEAR); card.fontSize = [c.width, c.height];
+  if (lean) { takeFonts(c); lean.sheets = null; } else { gl.bindTexture(gl.TEXTURE_2D, card.font); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c); smoothly(gl.LINEAR); card.fontSize = [c.width, c.height]; }
   inkMain = new Uint32Array(PALETTE.length * LEVELS); PALETTE.forEach((q, m) => { for (let l = 0; l < LEVELS; l++) { const v = .2 + .8 * l / (LEVELS - 1), hot = Math.max(0, v - .86) * 1.6; inkMain[m * LEVELS + l] = packInk(...q.map(k => Math.round(k * v + (255 - k * v) * hot))); } });
   inkEmblem = new Uint32Array(INKS_E.length * 2 * LV); INKS_E.forEach(([lo, hi], m) => { for (let v = 0; v < 2; v++) for (let l = 0; l < LV; l++) inkEmblem[(m * 2 + v) * LV + l] = packInk(...lo.map((q, i) => Math.round(q + (hi[i] - q) * l / (LV - 1)))); });
   inkType = INKS.map(k => packInk(...[1, 3, 5].map(i => parseInt(INK[k].slice(i, i + 2), 16)))); fontsStale = false;

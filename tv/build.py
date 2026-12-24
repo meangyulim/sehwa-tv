@@ -3,7 +3,7 @@
 import os,re
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 s=open('../wallpaper/index.html').read(); han=open('hanja.txt').read()
-em=(open('emblem.js').read()+'\n'+open('wake.js').read()+open('clock.js').read()+open('blit.js').read()+open('gl.js').read()).replace('/*HANJA*/',han)
+em=(open('emblem.js').read()+'\n'+open('wake.js').read()+open('clock.js').read()+open('blit.js').read()+open('gl.js').read()+open('lean.js').read()).replace('/*HANJA*/',han)
 def r(a,b,n=1):
     global s
     assert s.count(a)==n,(a[:90],s.count(a)); s=s.replace(a,b)
@@ -242,6 +242,31 @@ r('    if (fpsCap > 15) { fpsCap = fpsCap > 20 ? 20 : 15;','    if (fpsCap > FPS
 r('  // try a little faster again with every round\n  draw();\n','  // try a little faster again with every round\n  const began = performance.now(); draw(); work += (performance.now() - began - work) * .05;\n  if (glOn && tv && sixty && fpsCap === FPS && ++drawn > 120 && work < 7 && beat < 18) { fpsCap = 60; slow = 1000 / 60; setPaused(paused); }      // a computer with time to spare: twice as smooth\n')
 r('p ? "● paused" : "● running · 30 fps"','p ? "● paused" : "● running · " + (fpsCap > FPS ? 60 : 30) + " fps"')
 r('canvas.style.width = W + "px"; canvas.style.height = sceneH + "px";','for (const c of [canvas, glCanvas]) { c.style.width = W + "px"; c.style.height = sceneH + "px"; }')
+# television sets (lean.js): the tree in portions, the lights by themselves, the listing through the graphics chip
+r('  if (c < 0 || r < 0 || c >= cols || r >= rows || gate && !gate(c, r)) return;\n','  if (c < 0 || r < 0 || c >= cols || r >= rows || gate && !gate(c, r)) return; if (pen) { pen(c, r, z, mat, bri, w, glyph); return; }\n')
+a=s.index('  for (let n = 0, i = 0; n < POINTS; n++, i += STRIDE) {\n'); b=s.index('  // ornaments\n'); c=s.index('  // fairy lights, each with'); d=s.index('  if (!tv || P.star && !P.two) drawStar(t, gone);')
+leaves,dress,fairy=s[a:b],s[b:c],s[c:d]
+s=s[:a]+'  leaves(t, gone, 0, POINTS); dress(t, gone); on = fairy(t, gone);\n'+s[d:]
+r('  // needles, caps, trunk, garland, ground (dimmed a little once the lights are on)\n  const dusk = 1 - .12 * clamp((t - 9) / 2);\n','')
+leaves=leaves.replace('for (let n = 0, i = 0; n < POINTS;','for (let n = from, i = from * STRIDE; n < to;'); assert 'n < to;' in leaves
+for a,b in (('    if (r >= 0 && c >= 0 && c < cols && r < rows && Z[r * cols + c] === Math.fround(z)) {','    let free = r >= 0 && c >= 0 && c < cols && r < rows && Z[r * cols + c] === Math.fround(z);\n    if (lean) { if (!pen) l.seen = free; else free = (l.lit += ((l.seen ? 1 : 0) - l.lit) * .15) > .03; }      // seen when the cells were worked out\n    if (free) {'),('const near = tv && P.star','const near = (lean ? l.lit : 1) * (tv && P.star'),(' * 1.6) : 1;      // the lights',' * 1.6) : 1);      // the lights')): assert fairy.count(a)==1,a; fairy=fairy.replace(a,b)
+r('let clockNow = 0;\n','let clockNow = 0;\n/* needles, caps, trunk, garland, ground (dimmed a little once the lights are on) */\nfunction leaves(t, gone, from, to) {\n  const dusk = 1 - .12 * clamp((t - 9) / 2);\n'+leaves+'}\nfunction dress(t, gone) {\n'+dress+'}\nfunction fairy(t, gone) {\n  let on = 0;\n'+fairy+'  return on;\n}\n')
+r('function drawSky(t) {\n','function windows(t) {\n'); r('  if (duet) return;                        // the moon','}\nfunction drawSky(t) {\n  windows(t);\n  if (duet) return;                        // the moon')
+r('  cctx.clearRect(0, 0, W, H); glows.length = 0; flares.length = 0;','  if (!lean) cctx.clearRect(0, 0, W, H); glows.length = 0; flares.length = 0;')
+r('  Z.fill(1e9); A.fill(0); G.fill(0);\n  if (!duet && !tv) drawSnow(stacked ? 0 : canvas.width, stacked ? canvas.height + barH * px : barH * px, .5);\n  paintCells(cctx, false);\n','  if (!tv) {\n    Z.fill(1e9); A.fill(0); G.fill(0);\n    if (!duet) drawSnow(stacked ? 0 : canvas.width, stacked ? canvas.height + barH * px : barH * px, .5);\n    paintCells(cctx, false);\n  }\n  const panel = $("panel"), ox = tv ? panel.offsetLeft * px : 0, oy = tv ? (panel.offsetTop + barH) * px : 0;\n')
+r('  cctx.fillStyle = "rgba(38,52,78,.55)";','  if (lean) { bar(packInk(38, 52, 78) & 0xffffff | 140 << 24, 0, now * lineH - scroll, W, lineH, ox, oy, H); bar(packInk(240, 145, 58), 0, now * lineH - scroll, 2 * px, lineH, ox, oy, H); }\n  else {\n  cctx.fillStyle = "rgba(38,52,78,.55)";')
+r('cctx.fillRect(0, now * lineH - scroll, 2 * px, lineH);\n','cctx.fillRect(0, now * lineH - scroll, 2 * px, lineH);\n  }\n')
+r(', ox = free ? $("panel").offsetLeft * px : 0, oy = free ? ($("panel").offsetTop + barH) * px : 0;',';')
+r('    if (turn) {\n','    if (lean) { listed(l.g + 1, inkType[ink], turn ? x + dx : Math.round(x + ox - tw / 2) + tw / 2 - ox, y + dy, turn, ox, oy, H); continue; }\n    if (turn) {\n')
+r('    cctx.fillStyle = "#ffd766";\n','    if (lean) bar(packInk(255, 215, 102), left + (5 + caret) * letterW + px, now * lineH - scroll + lineH * .18, Math.max(2, letterW * .16), lineH * .66, ox, oy, H); else {\n    cctx.fillStyle = "#ffd766";\n')
+r('Math.max(1.5 * px, letterW * .16), lineH * .66);\n','Math.max(1.5 * px, letterW * .16), lineH * .66); }\n')
+r('  paintGlows(cctx);\n','  if (lean) { for (let i = 0; i < flares.length; i += 5) { flares[i + 3] *= clamp(Math.min(flares[i + 1] / H / .13, (1 - flares[i + 1] / H) / .14)); flares[i] += ox; flares[i + 1] += oy; } addLights(); }\n  else paintGlows(cctx);\n')
+r('const draw = () => { drawScene(t);','const draw = () => { if (lean) { drawLean(t); return; } drawScene(t);')
+r('for (const c of [canvas, glCanvas]) {','for (const c of [canvas, lean ? lean.canvas : glCanvas]) {')
+r('  if (tv && slow > 1.4 * 1000 / fpsCap) {\n','  if ((lean || TVSET) && now - noted > 4000) { noted = now; if (!paused) setPaused(false); }      // the true rate, to be read from the screen\n  if (tv && glOn && !lean) { heavy = work > 26 ? heavy + 1 : 0; if (heavy > 60) { heavy = -1e9; if (goLean()) { layout(); slow = 1000 / fpsCap; } } }      // a slow computer: share the work out as on a television set\n  if (lean && fpsCap < FPS) { easy = lean.live < 14 && slow < 1.15 * 1000 / fpsCap ? easy + 1 : 0; if (easy > patience) { fpsCap = fpsCap < 20 ? 20 : FPS; slow = 1000 / fpsCap; easy = 0; patience *= 2; } }      // it was only a slow start\n  if (tv && slow > 1.4 * 1000 / fpsCap) {\n    if (lean && canvas.height > 1500) { quality = .5; slow = 1000 / fpsCap; layout(); } else\n')
+r('let work = 12, beat','let noted = 0, heavy = 0, easy = 0, patience = 100, work = 12, beat')
+r('"● running · " + (fpsCap > FPS ? 60 : 30) + " fps"','"● running · " + (lean || TVSET ? Math.min(fpsCap, Math.round(1000 / Math.max(1, slow || 33))) + (lean ? " fps · gl" : " fps · 2d") : (fpsCap > FPS ? 60 : 30) + " fps")')
+r('layout(); draw();\nrequestAnimationFrame(now','if (TVSET && !/[?&]2d\\b/.test(location.search)) goLean();\nlayout(); draw();\nrequestAnimationFrame(now')
 os.makedirs('out',exist_ok=True)
 open('../index.html','w').write(s); print(len(s))
 open('out/chk.js','w').write(re.findall(r'<script>(.*?)</script>',s,re.S)[-1])

@@ -373,7 +373,7 @@ function layout() {
 
   const font = Math.max(8, duet ? sceneH * .75 * matchScale / 90 : tv ? sceneH / ROWS : Math.min(W / 80, sceneH / 90)), fam = getComputedStyle(document.body).fontFamily;
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(sceneH * dpr);
-  canvas.style.imageRendering = quality < 1 ? "pixelated" : ""; for (const c of [canvas, glCanvas]) { c.style.width = W + "px"; c.style.height = sceneH + "px"; }
+  canvas.style.imageRendering = quality < 1 ? "pixelated" : ""; for (const c of [canvas, lean ? lean.canvas : glCanvas]) { c.style.width = W + "px"; c.style.height = sceneH + "px"; }
   ctx.font = `600 ${font * dpr}px ${fam}`;
   cw = Math.max(2, Math.round(ctx.measureText("W").width)); ch = Math.max(3, Math.round(font * dpr));
   cols = Math.ceil(canvas.width / cw); rows = Math.ceil(canvas.height / ch);
@@ -418,7 +418,7 @@ function layout() {
 
 /* one z-buffered splat: the nearest point owns the cell, every point adds density */
 function plot(c, r, z, mat, bri, w, glyph) {
-  if (c < 0 || r < 0 || c >= cols || r >= rows || gate && !gate(c, r)) return;
+  if (c < 0 || r < 0 || c >= cols || r >= rows || gate && !gate(c, r)) return; if (pen) { pen(c, r, z, mat, bri, w, glyph); return; }
   const i = r * cols + c;
   A[i] += w;
   if (z < Z[i]) { Z[i] = z; M[i] = mat; B[i] = bri; G[i] = glyph; }
@@ -670,6 +670,7 @@ const FLY = [...":-=+*x%#&@"].map(c => SIGNS.indexOf(c)), BAR = SIGNS.indexOf("|
 const order = p => p.part === P_DISC ? p.rr * .8 + p.h * .3 : p.part === P_RING ? ((p.th / TAU + 1.25) % 1) * 2.1 : p.part === P_BOOK ? Math.abs(p.u) * 2.1 + p.h * .25 : p.part === P_BALL ? p.h * .3 + (p.u + .2) * 1.6 : p.part === P_HANJA ? (p.u + .36) * 1.5 + p.h * .15 : (p.u + 1) * .45 + p.h * .1;
 const floor = p => 1 - (p.v + 1) / 2.8;             // 0 at the foot of SEHWA, about 1 at the top of the emblem
 
+let part = 0, parts = 1;                                   // a slow computer renews only every third letter of the emblem per picture
 function drawEmblem(t) {
   const out = clamp((t - LOOP + 2.2) / 1.9), H = canvas.height, W = canvas.width; emblemChars = 0;
   for (const q of grids) q.FZ.fill(1e9);
@@ -682,7 +683,8 @@ function drawEmblem(t) {
   const u = U * .076, pass = santaPass(t), speed = (W + (TEAM + 10) * u) / 13, nose = leadX(pass, W, u), passing = (TEAM + .6) * u / speed;
   const gust = t < 26 ? -1 : (t - 26) % 24, drop = t < 7 ? -1 : (t - 7) % 7.5, twist = t < 16 ? 0 : 2.6 * Math.pow(Math.sin(Math.PI * clamp((t - 16) % 18 / 6)), 2), wind = smooth(t / 4.8);
 
-  for (const p of points) {
+  for (let k = part; k < points.length; k += parts) {
+    const p = points[k];
     const leave = P.two ? clamp((1 - out) * 1.7 - .7 * p.h) : 1; if (P.two ? !leave : p.h < out * 1.05) continue;
     let x = p.px, y = p.py, z = 0, lift = 0, gold = 0, ice = 0, loose = false, any = false, fade = 1, flow = p.a, rad = p.r;
     if (p.g !== grid) useGrid(grid = p.g);
@@ -790,9 +792,8 @@ function drawEmblem(t) {
   if (draft >= 3 && draft <= 5) for (let r = Math.max(1, (EY - ER * 1.2) / fh | 0); r < Math.min(frows - 1, (EY + ER * 1.12) / fh); r++) for (let c = Math.max(1, (EX - ER * 1.2) / fw | 0), i = r * fcols + c; c < (EX + ER * 1.2) / fw; c++, i++)
     if (FZ[i] > 1e8 && (FZ[i - 1] < 1e8 && FZ[i + 1] < 1e8 || FZ[i - fcols] < 1e8 && FZ[i + fcols] < 1e8)) { const j = FZ[i - 1] < 1e8 && FZ[i + 1] < 1e8 ? i - 1 : i - fcols; if (look > 1 && draft !== 5 || !((FM[j] / LV | 0) & 1)) { FM[i] = FM[j]; FG[i] = FG[j]; FZ[i] = 2e8; } }
 
-  if (P.star && P.two) drawStars(t, out, by);
-  if (P.two) drawClock(t);
-  paintEmblem();
+  if (!part) { if (P.star && P.two) drawStars(t, out, by); if (P.two) drawClock(t); }
+  paintEmblem(); if (part) return;
 
   // glints on the white parts and on SEHWA
   if (t > 5) for (let n = 0; n < (P.two ? 16 : 90); n++) {
@@ -834,6 +835,9 @@ function drawWood(out) {
 /* two trees: the right-hand one is the left-hand one in a mirror */
 function mirrorTree() {
   for (let r = 0; r < rows; r++) for (let c = 0, i = r * cols; c < cols >> 1; c++, i++) if (Z[i] < 1e8) { const k = r * cols + cols - 1 - c; Z[k] = Z[i]; M[k] = M[i]; B[k] = B[i]; A[k] = A[i]; G[k] = G[i]; }
+  mirrorLights();
+}
+function mirrorLights() {
   for (let i = 0, n = glows.length; i < n; i += 4) glows.push(canvas.width - glows[i], glows[i + 1], glows[i + 2], glows[i + 3]);
   for (let i = 0, n = flares.length; i < n; i += 5) flares.push(canvas.width - flares[i], flares[i + 1], flares[i + 2], flares[i + 3], flares[i + 4]);
 }
@@ -851,15 +855,15 @@ function clearCircle() {
 
 /* aurora: curtains of upright strokes behind the trees */
 let skyCell = null;
-function drawAurora(t) {
+function drawAurora(t, from = 0, to = cols) {
   const last = Math.min(rows, Math.ceil(rows * .6));
-  for (let c = 0; c < cols; c++) {
+  for (let c = from; c < to; c++) {
     const x = (c + .5) / cols;
     for (let n = 0; n < 3; n++) {
       const o = n * 2.1, sp = n % 2 ? -1 : 1, foot = [.33, .43, .25][n] + .07 * Math.sin(x * 4.4 + o + t * TAU / 45 * sp) + .03 * Math.sin(x * 11 - o + t * TAU / 30), ray = .5 + .5 * Math.sin(x * 58 + 7 * Math.sin(x * 6 + o + t * TAU / 90) + t * TAU / 9 * sp);
       const live = Math.pow(.5 + .5 * Math.sin(x * 5 + o * 2 - t * TAU / 30 * sp), 1.4) * (.75 + .25 * Math.sin(t * TAU / 18 + o)), tall = .07 + .15 * ray * live;
       for (let r = Math.max(0, Math.floor((foot - tall * 2.2) * rows)); r < Math.min(last, foot * rows); r++) {
-        const i = r * cols + c, k = foot - (r + .5) / rows; if (k < 0 || Z[i] < 80 || !skyCell[i] || inside((c + .5) * cw, (r + .5) * ch, .95)) continue;
+        const i = r * cols + c, k = foot - (r + .5) / rows; if (k < 0 || Z[i] < 80 || !skyCell[i] || !lean && inside((c + .5) * cw, (r + .5) * ch, .95)) continue;
         const b = Math.exp(-k / tall * 1.5) * clamp(k / .02) * (.35 + .65 * ray) * live; if (b < .1) continue;
         plot(c, r, 84 - b, k < tall * .5 ? 18 : k < tall * .85 ? 21 : 20, k < tall * .85 ? b * .95 : b * 2, 0, b > .42 ? SIGNS.indexOf("|") : b > .24 ? 3 : 1);
       }
@@ -892,7 +896,7 @@ function flightAt(t) {
   const u = U * .076 * q[2], speed = (W + (TEAM + 10) * u) / 13;
   const nose = -u + speed * (t - q[0]), passing = (TEAM + .6) * u / speed;
   const route = q[1] ? k => .45 + .03 * Math.sin(k * 9.5 + .6) : k => .305 + .018 * Math.sin(k * 9) - .14 * smooth((k - .42) / .3);      // low through both trees · high past the moon and the listing
-  return { t, W, H, size: q[2], mild: q[2] < 1, back: q[2] < 1 ? 3.2 : 4.4, u, speed, nose, passing, path: x => H * route(x / W) };
+  return { t, W, H, size: q[2], mild: q[2] < 1, back: q[2] < 1 ? 3.2 : 4.4, u, speed, nose, passing, low: q[1], path: x => H * route(x / W) };
 }
 /* where a letter at x, y has got to: [dx, dy, turn, light of the sleigh], or null while nothing touches it. a, b are its own two dice, -1 … 1 */
 function disturb(x, y, a, b, s) {
@@ -924,15 +928,18 @@ function loosen(s) {
       if (here) { if (seen) { const l = clamp(Math.round(B[i] * (LEVELS - 1)), 0, LEVELS - 1); loose.push(letterOf(i), M[i] * LEVELS + Math.min(LEVELS - 1, l + lit), X, Y, q[2]); } Z[i] = 1e9; A[i] = 0; G[i] = 0; if (shownG) shownG[i] = 0; }
     }
   }
+  swayLights(s);
+}
+function swayLights(s) {
   for (const [list, n] of [[glows, 4], [flares, 5]]) for (let i = 0; i < list.length; i += n) { const q = disturb(list[i], list[i + 1], 0, 0, s); if (q) { list[i] += q[0]; list[i + 1] += q[1]; } }      // the lights sway with their branches
 }
 function drawPass(t) {
-  const s = flightAt(t); mini.cols = 0; loosen(s); if (!s || s.nose > s.W + (TEAM + 9) * s.u) return;
+  const s = flightAt(t); mini.cols = 0; pen = null; if (!lean) loosen(s); else if (s) swayLights(s); if (!s || s.nose > s.W + (TEAM + 9) * s.u) return;
   gate = (c, r) => !inside((c + .5) * cw, (r + .5) * ch, 1.02);                        // behind the emblem, never across it
-  if (s.size < 1) mini.on(s.size); else mini.cols = 0;
+  if (s.size < 1) mini.on(s.size); else if (lean) whole.on();
   const nx = Math.floor(s.nose / cw) * cw; glideX = glOn ? s.nose - nx : Math.round(s.nose - nx);              // drawn on whole cells, then shifted by the rest, so that he glides
   const mid = s.path(nx - s.u * 4), my = Math.round(mid / ch) * ch; glideY = glOn ? mid - my : Math.round(mid - my);
-  const g0 = glows.length, f0 = flares.length; drawSanta(t, nx, s.W, s.u, x => s.path(x) - glideY, 0, -3); gate = null; if (s.size < 1) mini.off();
+  const g0 = glows.length, f0 = flares.length; drawSanta(t, nx, s.W, s.u, x => s.path(x) - glideY, 0, -3); gate = null; if (s.size < 1) mini.off(); else if (lean) whole.off();
   for (let i = g0; i < glows.length; i += 4) { glows[i] += glideX; glows[i + 1] += glideY; }
   for (let i = f0; i < flares.length; i += 5) { flares[i] += glideX; flares[i + 1] += glideY; }
   for (let i = g0; i < glows.length; i += 4) if (inside(glows[i], glows[i + 1], 1.05)) glows[i + 2] = 0;
@@ -1181,19 +1188,20 @@ FLARES.push(...["255,255,255", "150,205,255", "255,178,222", "255,226,170"].map(
   return c;
 }));
 let gl = null, glOn = false;
+const TVSET = /[?&]tv\b/.test(location.search) || !/[?&]pc\b/.test(location.search) && /Tizen|SMART-?TV|Web0S|webOS|NetCast|HbbTV|BRAVIA|GoogleTV|Android TV|\bAFT[A-Z]|CrKey|VIDAA/i.test(navigator.userAgent);      // see lean.js
 const glCanvas = document.createElement("canvas"), card = {};
 try {
-  if (!/[?&]2d\b/.test(location.search)) gl = glCanvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !/[?&]gl\b/.test(location.search) });
+  if (!TVSET && !/[?&]2d\b/.test(location.search)) gl = glCanvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !/[?&]gl\b/.test(location.search) });
   // a card that is only imitated by the processor would be slower than doing it ourselves
   if (gl && !/[?&]gl\b/.test(location.search)) { const q = gl.getExtension("WEBGL_debug_renderer_info"), name = q ? gl.getParameter(q.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); if (/swiftshader|llvmpipe|software|basic render/i.test(name)) gl = null; }
 } catch (e) { gl = null; }
 glOn = !!gl;
-const LETTER_MAX = 60000, LIGHT_MAX = 6000, letterF = new Float32Array(LETTER_MAX * 5), letterU = new Uint32Array(letterF.buffer), lightF = new Float32Array(LIGHT_MAX * 5);
+let letterMax = 60000, lightMax = 6000, letterF = new Float32Array(letterMax * 5), letterU = new Uint32Array(letterF.buffer), lightF = new Float32Array(lightMax * 5);
 let letterN = 0, lightN = 0, runs = [], sheets = [], inkMain, inkEmblem, inkType, fontsStale = true;
 const packInk = (r, g, b) => (r | g << 8 | b << 16 | 255 << 24) >>> 0;
 /* one character: sheet, column, colour, centre, angle */
 function letter(s, g, ink, x, y, turn) {
-  if (letterN >= LETTER_MAX) return; const n = letterN++ * 5;
+  if (letterN >= letterMax) return; const n = letterN++ * 5;
   letterF[n] = x; letterF[n + 1] = y; letterF[n + 2] = turn; letterU[n + 3] = s << 8 | g; letterU[n + 4] = ink;
 }
 /* a run of letters or lights is drawn on top of the runs before it */
@@ -1202,14 +1210,15 @@ function endRun() {
   if (letterN > a || lightN > b) runs.push([a, letterN, b, lightN]);
 }
 function addLights() {
-  for (let i = 0; i < glows.length && lightN < LIGHT_MAX; i += 4) { const n = lightN++ * 5; lightF[n] = glows[i]; lightF[n + 1] = glows[i + 1]; lightF[n + 2] = glows[i + 3]; lightF[n + 3] = clamp(glows[i + 2]); lightF[n + 4] = 0; }
-  for (let i = 0; i < flares.length && lightN < LIGHT_MAX; i += 5) { const n = lightN++ * 5; lightF[n] = flares[i]; lightF[n + 1] = flares[i + 1]; lightF[n + 2] = flares[i + 2] * (.6 + .4 * flares[i + 3]); lightF[n + 3] = clamp(flares[i + 3]); lightF[n + 4] = 1 + flares[i + 4]; }
+  for (let i = 0; i < glows.length && lightN < lightMax; i += 4) { const n = lightN++ * 5; lightF[n] = glows[i]; lightF[n + 1] = glows[i + 1]; lightF[n + 2] = glows[i + 3]; lightF[n + 3] = clamp(glows[i + 2]); lightF[n + 4] = 0; }
+  for (let i = 0; i < flares.length && lightN < lightMax; i += 5) { const n = lightN++ * 5; lightF[n] = flares[i]; lightF[n + 1] = flares[i + 1]; lightF[n + 2] = flares[i + 2] * (.6 + .4 * flares[i + 3]); lightF[n + 3] = clamp(flares[i + 3]); lightF[n + 4] = 1 + flares[i + 4]; }
   endRun();
 }
 function program(vs, fs) {
   const p = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const q = gl.createShader(k); gl.shaderSource(q, "#version 300 es\nprecision highp float; precision highp int;\n" + s); gl.compileShader(q); gl.attachShader(p, q); }
   gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p) || "link"); return p;
 }
+function shapeSheet() { const c = document.createElement("canvas"); c.width = 96 * (1 + FLARES.length); c.height = 96; const g = c.getContext("2d"); [glow, ...FLARES].forEach((q, n) => g.drawImage(q, n * 96, 0, 96, 96)); return c; }
 function setUpCard() {
   const where = (p, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
   card.letters = program(`layout(location=0) in vec2 at; layout(location=1) in float turn; layout(location=2) in uint sign; layout(location=3) in vec4 ink;
@@ -1228,8 +1237,7 @@ void main() { vec2 k = vec2(gl_VertexID & 1, gl_VertexID >> 1), p = at.xy + (k -
   const array = (buffer, bytes, parts) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.DYNAMIC_DRAW); parts.forEach((_, n) => { gl.enableVertexAttribArray(n); gl.vertexAttribDivisor(n, 1); }); return v; };
   card.letterB = gl.createBuffer(); card.letterV = array(card.letterB, letterF.byteLength, [0, 1, 2, 3]); card.lightB = gl.createBuffer(); card.lightV = array(card.lightB, lightF.byteLength, [0, 1]); card.none = gl.createVertexArray();
   card.font = gl.createTexture(); card.scene = gl.createTexture(); card.frame = gl.createFramebuffer(); card.size = "";
-  const c = document.createElement("canvas"); c.width = 96 * (1 + FLARES.length); c.height = 96; const g = c.getContext("2d"); [glow, ...FLARES].forEach((q, n) => g.drawImage(q, n * 96, 0, 96, 96));
-  card.shapes = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, card.shapes); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); smoothly(gl.LINEAR);
+  card.shapes = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, card.shapes); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, shapeSheet()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); smoothly(gl.LINEAR);
   fontsStale = true;
 }
 const smoothly = (min) => { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
@@ -1240,7 +1248,7 @@ function drawFonts() {
   const c = document.createElement("canvas"); let y = 0; sheets = list.map(([w, h]) => { const q = [w, h, y, w + 2]; y += h + 2; return q; }); c.width = Math.max(...list.map(q => (q[0] + 2) * (q[5].length + 1))); c.height = y;
   const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = g.strokeStyle = "#fff";
   list.forEach(([w, h, font, mid, line, set], n) => { g.font = font; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = line; set.forEach((s, i) => { if (!i) return; const x = i * (w + 2) + 1, top = sheets[n][2] + 1; g.save(); g.beginPath(); g.rect(x, top, w, h); g.clip(); g.fillText(s, x + w / 2, top + h * mid); if (line) g.strokeText(s, x + w / 2, top + h * mid); g.restore(); }); g.fillRect(set.length * (w + 2) + 1, sheets[n][2] + 1, w, h); });      // the last column is a full block
-  gl.bindTexture(gl.TEXTURE_2D, card.font); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c); smoothly(gl.LINEAR); card.fontSize = [c.width, c.height];
+  if (lean) { takeFonts(c); lean.sheets = null; } else { gl.bindTexture(gl.TEXTURE_2D, card.font); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c); smoothly(gl.LINEAR); card.fontSize = [c.width, c.height]; }
   inkMain = new Uint32Array(PALETTE.length * LEVELS); PALETTE.forEach((q, m) => { for (let l = 0; l < LEVELS; l++) { const v = .2 + .8 * l / (LEVELS - 1), hot = Math.max(0, v - .86) * 1.6; inkMain[m * LEVELS + l] = packInk(...q.map(k => Math.round(k * v + (255 - k * v) * hot))); } });
   inkEmblem = new Uint32Array(INKS_E.length * 2 * LV); INKS_E.forEach(([lo, hi], m) => { for (let v = 0; v < 2; v++) for (let l = 0; l < LV; l++) inkEmblem[(m * 2 + v) * LV + l] = packInk(...lo.map((q, i) => Math.round(q + (hi[i] - q) * l / (LV - 1)))); });
   inkType = INKS.map(k => packInk(...[1, 3, 5].map(i => parseInt(INK[k].slice(i, i + 2), 16)))); fontsStale = false;
@@ -1271,6 +1279,226 @@ if (glOn) try { openCard(); setUpCard(); } catch (e) { glOn = false; glCanvas.re
 glCanvas.addEventListener("webglcontextlost", e => e.preventDefault());      // after the screen or the computer has slept
 glCanvas.addEventListener("webglcontextrestored", () => setUpCard());
 
+/* ───────────── television sets ─────────────
+   The processor of a television is many times slower than that of a computer, so the work is shared out differently here.
+   The tree, the wood and the aurora are worked out piece by piece, a few thousandths of a second in every picture, and each
+   letter passes to its next state at a moment of its own. What moves all the time (snow, twinkling, the letters that make
+   way for Santa) is left to the graphics chip, through its oldest and simplest interface (WebGL 1). The scene is the same. */
+let lean = null, pen = null;                               // pen: takes the characters instead of the grid
+const goneAt = t => 1 - Math.pow(1 - clamp((t - FADE) / (LOOP - FADE - .05)), tv ? 3 : 1), veilAt = t => smooth((t - .2) / 2.4) * (1 - smooth((t - LOOP + 2) / 1.9));
+function aim(t) { const rot = t / 30 % 1 * TAU; cosR = Math.cos(rot); sinR = Math.sin(rot); midX = canvas.width * (tv ? P.tx : .5); midY = canvas.height * (tv ? P.cy : .49); return rot; }
+
+const HEAD_V = `precision highp float; precision highp int; attribute vec2 corner; uniform vec2 view, tex; varying vec2 uv; varying vec4 colour;
+vec4 onScreen(vec2 p) { return vec4(p.x / view.x * 2. - 1., 1. - p.y / view.y * 2., 0., 1.); } const vec4 AWAY = vec4(2., 2., 2., 1.);
+float smo(float k) { k = clamp(k, 0., 1.); return k * k * (3. - 2. * k); }
+`, HEAD_F = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 uv; varying vec4 colour;
+`, INK_F = "uniform sampler2D font; void main() { float a = texture2D(font, uv).r * colour.a; gl_FragColor = vec4(colour.rgb * a, a); }";
+/* mask, one point per cell: when the quiet ground takes the cell, and how near the letter in it stands */
+const NIGHT = `uniform sampler2D mask, inks; uniform float T, veil; uniform vec4 sheet; const float LAST = ${LEVELS - 1}.;
+bool taken(float q) { return q < .002 || q < .998 && (veil > .98 || veil > .02 && veil > q); }
+float beatOf(float h) { return pow(max(0., sin(T * (1.1 + 2.6 * fract(h * 31.)) + h * 300.)), 8.); }
+vec4 inkOf(float m, float l) { return vec4(texture2DLod(inks, vec2((clamp(l, 0., LAST) + .5) / ${LEVELS}., (m + .5) / ${PALETTE.length}.), 0.).rgb, 1.); }
+vec2 sheetAt(float g, vec2 s) { return (vec2(g * sheet.w, sheet.z) + corner * s) / tex; }
+`;
+const SHADERS = {
+  cells: [["corner", "place", "was", "will"], `attribute vec4 place, was, will; uniform vec2 cell; uniform float blend; uniform vec4 ride, ride2;
+float calm(float k) { k = clamp(k, 0., 1.); return k * k * k * (k * (k * 6. - 15.) + 10.); }
+float route(float k) { return ride2.w > .5 ? .45 + .03 * sin(k * 9.5 + .6) : .305 + .018 * sin(k * 9.) - .14 * smo((k - .42) / .3); }
+vec4 wake(vec2 p, float a, float b) {                        // the same as disturb()
+  float nose = ride.x, u = ride.y, speed = ride.z, back = ride2.x, since = (nose + u * 3.2 - p.x) / speed, w = since - ${(8.4 + 2.2).toFixed(1)} * u / speed; if (since <= 0. || w > back) return vec4(0.);
+  float open = u * ride2.y, off = p.y - view.y * route(p.x / view.x) + u * .45, far = abs(off), reach = open * 3.2; if (far > reach) return vec4(0.);
+  float edge = 1. - smo(far / reach), hold = smo(since / (3.2 * u / speed)) * (1. - calm((w - .5 * far / reach - .15 * (b + 1.)) / (back - .8)));
+  float R = open * hold * (1. + .2 * b), push = (sqrt(far * far + R * R) - far) * edge, swell = w > 0. ? u * .13 * edge * smo(w / .9) * (1. - smo(w / back)) * sin(w * 1.5 - far / u * 1.2) : 0., z = (p.x - nose + 6.3 * u) / (3. * u);
+  return vec4(u * edge * hold * (.3 + .1 * a), (off < 0. ? -1. : 1.) * push + swell, edge * hold * a * .22, edge * hold * exp(-z * z));
+}
+void main() {
+  float h = place.z; bool over = blend >= h; vec4 q = over ? will : was; gl_Position = AWAY; uv = vec2(0.); colour = vec4(0.);
+  if (q.x < .5 || taken(place.w)) return;
+  float l = (was.x < .5 || will.x < .5 ? q.z * (was.x < .5 ? .5 + .5 * smo((blend - h) / .3) : 1.) : mix(was.z, will.z, blend)) / 255. * LAST, m = q.y, g = q.x, b = q.w > .5 && q.w < 1.5 ? 0. : beatOf(h);
+  if (q.w > 1.5) { if (b < .25) b = 0.; else { l += 1.; g = b > .4 && m == ${DRIFT}. ? 7. + (fract(h * 71.) < .4 ? 1. : 0.) : max(4., g); } }
+  if (m == ${HAZE}. || m == ${FLAKE}. || b < .22) l += b * 6.;
+  else {
+    float c = fract(h * 977.); l += 2. + b * 5.;
+    if (b > .4) {
+      if (m >= 2. && m <= 4. || m == ${FAR}. || m == ${MIDWAY}.) m = c < .3 ? ${WARM}. : c < .5 ? ${SNOW}. : c < .62 ? 19. : 3.;
+      else if (m == ${DRIFT}.) m = c < .55 ? ${WHITE}. : c < .8 ? 19. : ${MOON}.;
+      else if (m == ${MOON}. || m == ${GOLD}.) m = c < .5 ? ${WHITE}. : ${WARM}.;
+      else if (m == ${RED}.) m = c < .3 ? ${GOLD}. : ${RED}.;
+    }
+  }
+  vec2 at = place.xy, s = sheet.xy + 2., p = (corner - .5) * s;
+  if (ride.z > 0. && !(q.y > 17.5 && q.y < 18.5 || q.y > 19.5 && q.y < 21.5)) {                 // the aurora is far behind him
+    vec4 d = wake(at, h * 2. - 1., fract(h * 57.) * 2. - 1.);
+    if (abs(d.x) + abs(d.y) >= cell.x * .4) { at += d.xy; if (taken(texture2DLod(mask, at / view, 0.).r)) return; l += d.w * 5.; float c = cos(d.z), n = sin(d.z); p = vec2(p.x * c - p.y * n, p.x * n + p.y * c); }
+  }
+  uv = sheetAt(g, s); colour = inkOf(m, l); gl_Position = onScreen(at + p);
+}`, INK_F, NIGHT],
+  flakes: [["corner", "one", "two"], `attribute vec4 one; attribute vec3 two; uniform float fall;
+void main() {
+  vec2 at = vec2(fract(one.x + one.z * sin(${TAU} * two.x * fall + one.w) + 1.), fract(one.y + two.y * fall)); vec4 k = texture2DLod(mask, at, 0.); gl_Position = AWAY; uv = vec2(0.); colour = vec4(0.);
+  if (taken(k.r) || k.a * 6. - 3. < two.z) return;
+  float near = (2.2 - two.z) / 4.4; vec2 s = sheet.xy + 2.; uv = sheetAt(near > .45 ? 6. : 1., s); colour = inkOf(${FLAKE}., (.42 + .55 * near) * LAST + beatOf(one.w) * 5.); gl_Position = onScreen(at * view + (corner - .5) * s);
+}`, INK_F, NIGHT],
+  letters: [["corner", "at", "turn", "mark", "ink"], `attribute vec2 at; attribute float turn; attribute vec4 mark, ink; uniform vec4 sheet[8]; uniform vec2 solid;
+void main() {
+  colour = ink; if (mark.y > 14.5) { uv = solid / tex; gl_Position = onScreen(at + (corner - .5) * vec2(floor(turn), fract(turn) * 4096.)); return; }
+  vec4 q = sheet[int(mark.y + .5)]; vec2 s = q.xy + 2., p = (corner - .5) * s; float c = cos(turn), n = sin(turn);
+  uv = (vec2(mark.x * q.w, q.z) + corner * s) / tex; gl_Position = onScreen(at + vec2(p.x * c - p.y * n, p.x * n + p.y * c));
+}`, INK_F, ""],
+  lights: [["corner", "at", "kind"], `attribute vec4 at; attribute float kind; void main() { uv = vec2((kind + corner.x) / ${1 + FLARES.length}., corner.y); colour = vec4(at.w); gl_Position = onScreen(at.xy + (corner - .5) * at.z); }`,
+    "uniform sampler2D shapes; void main() { gl_FragColor = vec4(texture2D(shapes, uv).rgb * colour.a, 0.); }", ""],
+  shrink: [["corner"], "void main() { uv = corner; colour = vec4(0.); gl_Position = vec4(corner * 2. - 1., 0., 1.); }",
+    "uniform sampler2D scene; uniform vec2 dot1; void main() { gl_FragColor = .25 * (texture2D(scene, uv + dot1) + texture2D(scene, uv - dot1) + texture2D(scene, uv + vec2(dot1.x, -dot1.y)) + texture2D(scene, uv + vec2(-dot1.x, dot1.y))); }", ""],
+  finish: [["corner"], "void main() { uv = corner; colour = vec4(0.); gl_Position = vec4(corner * 2. - 1., 0., 1.); }",
+    "uniform sampler2D scene, small; uniform vec3 ground; void main() { gl_FragColor = vec4(texture2D(scene, uv).rgb + .42 * max(texture2D(small, uv).rgb - ground, 0.), 1.); }", ""],
+};
+
+/* opens the simple interface; false when there is none, or when it is only imitated by the processor */
+function goLean() {
+  const c = document.createElement("canvas"), g = c.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance" }); if (!g) return false;
+  const q = g.getExtension("WEBGL_debug_renderer_info"), name = String(g.getParameter(q ? q.UNMASKED_RENDERER_WEBGL : g.RENDERER));
+  if (/swiftshader|llvmpipe|software|basic render/i.test(name) && !/[?&]gl\b/.test(location.search)) return false;
+  const L = { canvas: c, g, name, front: null, back: null, job: null, cells: null, at: -9, blend: 1, since: -1e9, span: .3, took: .3, live: 0, turns: false, turn: 0, chars: 0, on: 0, seen: 0, count: 0, size: "" };
+  for (const [k, n, m] of [["gleam", 1000, 3000], ["santa", 6000, 600], ["part0", 8000, 1000], ["part1", 5000, 1000], ["part2", 5000, 1000], ["code", 4000, 400]]) { const f = new Float32Array(n * 5); L[k] = { f, u: new Uint32Array(f.buffer), max: n, l: new Float32Array(m * 5), most: m, n: 0, m: 0 }; }
+  const was = lean; lean = L; try { setUpLean(); } catch (e) { lean = was; return false; }
+  c.style.cssText = "position:absolute;left:0;top:0;display:block"; canvas.after(c); canvas.style.visibility = "hidden"; glCanvas.remove(); glOn = fontsStale = true;
+  codeCanvas.style.display = "none"; $("view").style.webkitMaskImage = $("view").style.maskImage = "none";
+  c.addEventListener("webglcontextlost", e => e.preventDefault()); c.addEventListener("webglcontextrestored", () => { setUpLean(); L.front = null; L.size = ""; fontsStale = true; });
+  return true;
+}
+const plain = (g, filter) => { for (const [k, v] of [[g.TEXTURE_MIN_FILTER, filter], [g.TEXTURE_MAG_FILTER, filter], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); };
+function setUpLean() {
+  const L = lean, g = L.g; L.many = g.getExtension("ANGLE_instanced_arrays"); if (!L.many || g.getParameter(g.MAX_VERTEX_TEXTURE_IMAGE_UNITS) < 2) throw Error("chip");
+  L.use = {}; for (const [name, [inputs, vs, fs, more]] of Object.entries(SHADERS)) {
+    const p = g.createProgram(); for (const [k, q] of [[g.VERTEX_SHADER, HEAD_V + more + vs], [g.FRAGMENT_SHADER, HEAD_F + fs]]) { const h = g.createShader(k); g.shaderSource(h, q); g.compileShader(h); if (!g.getShaderParameter(h, g.COMPILE_STATUS) && !g.isContextLost()) throw Error(name + ": " + g.getShaderInfoLog(h)); g.attachShader(p, h); }
+    inputs.forEach((q, n) => g.bindAttribLocation(p, n, q)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS) && !g.isContextLost()) throw Error(name + ": " + g.getProgramInfoLog(p));
+    const at = {}; for (let i = g.getProgramParameter(p, g.ACTIVE_UNIFORMS) - 1; i >= 0; i--) { const u = g.getActiveUniform(p, i).name.replace("[0]", ""); at[u] = g.getUniformLocation(p, u); } L.use[name] = { p, at, inputs: inputs.length };
+  }
+  const fill = data => { const b = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, data, g.STATIC_DRAW); return b; };
+  L.corner = fill(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1])); L.flakes = fill(new Float32Array(flakes.flatMap(f => [f.x, f.y, f.sway, f.ph, f.cyc, f.wraps, f.z])));
+  for (const k of ["place", "state"]) L[k] = g.createBuffer(); for (const k of ["gleam", "santa", "part0", "part1", "part2", "code"]) { L[k].b = g.createBuffer(); L[k].c = g.createBuffer(); L[k].fresh = true; }
+  for (const k of ["font", "shapes", "inks", "maskT", "scene", "small"]) L[k] = g.createTexture(); L.frame = g.createFramebuffer(); L.frame2 = g.createFramebuffer();
+  g.bindTexture(g.TEXTURE_2D, L.shapes); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, shapeSheet()); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); plain(g, g.LINEAR);
+  g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
+}
+/* the sheets of characters, handed over by drawFonts() */
+function takeFonts(c) {
+  const L = lean, g = L.g; g.bindTexture(g.TEXTURE_2D, L.font); g.texImage2D(g.TEXTURE_2D, 0, g.LUMINANCE, g.LUMINANCE, g.UNSIGNED_BYTE, c); plain(g, g.LINEAR); L.tex = [c.width, c.height];
+  L.solid = [SIGNS.length * sheets[0][3] + 1 + sheets[0][0] / 2, sheets[0][2] + 1 + sheets[0][1] / 2];
+}
+/* after a change of size: where the cells are, which of them belong to the quiet ground, and what stands in them by itself */
+function spread() {
+  const L = lean, g = L.g, n = cols * rows, place = new Float32Array(n * 4), keep = veil; L.n = n; L.cells = new Uint8Array(n * 8); L.mask = new Uint8Array(n * 2); L.quiet = new Uint8Array(n); L.kind = new Uint8Array(n); veil = 1;
+  for (let i = 0; i < n; i++) if (stillG[i]) L.kind[i] = 1; for (let k = 0; k < wood.length; k += 4) L.kind[wood[k]] = 2;
+  for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
+    const x = (c + .5) * cw, y = (r + .5) * ch, q = underClock(x, y) ? 0 : hush(x, y) ? 1 + Math.floor(252 * hsh(c * 1.7 + r * 91.3)) : 255;
+    L.quiet[i] = L.mask[i * 2] = q; place[i * 4] = x; place[i * 4 + 1] = y; place[i * 4 + 2] = cellH[i]; place[i * 4 + 3] = q / 255;
+  }
+  veil = keep; g.bindBuffer(g.ARRAY_BUFFER, L.place); g.bufferData(g.ARRAY_BUFFER, place, g.STATIC_DRAW); whole.b = null;
+  g.bindTexture(g.TEXTURE_2D, L.inks); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, LEVELS, PALETTE.length, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(inkMain.buffer)); plain(g, g.LINEAR);
+  L.front = Z; L.back = [new Float32Array(Z.length), new Uint8Array(Z.length), new Float32Array(Z.length), new Float32Array(Z.length), new Uint8Array(Z.length)]; L.job = null; L.done = false; L.at = -9;
+}
+const dim = (x, y) => { const c = x / cw | 0, r = y / ch | 0; if (x < 0 || y < 0 || c >= cols || r >= rows) return false; const q = lean.quiet[r * cols + c]; return !q || q < 255 && (veil > .98 || veil > .02 && veil * 255 > q); };
+
+/* the next state of all the letters, in small pieces */
+function* gather(T) {
+  const L = lean, gone = goneAt(T), q = T - LEAD; let chars = 0;
+  Z.fill(1e9); A.fill(0); G.fill(0);
+  for (let n = 0; n < POINTS; n += 1500) { leaves(q, gone, n, Math.min(POINTS, n + 1500)); yield; }
+  dress(q, gone); yield; fairy(q, gone); sparkleTree(q, gone); yield; mirrorTree(); yield; windows(T);
+  for (let c = 0; c < cols; c += 24) { drawAurora(T, c, Math.min(cols, c + 24)); yield; }
+  const s = L.cells, d = L.mask;
+  for (let i = 0, o = 0; i < L.n; i++, o += 8) {
+    s[o] = s[o + 4]; s[o + 1] = s[o + 5]; s[o + 2] = s[o + 6]; s[o + 3] = s[o + 7];
+    if (Z[i] < 1e8) { s[o + 4] = letterOf(i); s[o + 5] = M[i]; s[o + 6] = clamp(B[i]) * 255; s[o + 7] = 0; d[i * 2 + 1] = clamp((Z[i] + 3) / 6) * 254; if (!covered[i]) chars++; }
+    else { d[i * 2 + 1] = 255; s[o + 4] = stillG[i]; if (stillG[i]) { s[o + 5] = stillM[i]; s[o + 6] = stillL[i] * 255 / (LEVELS - 1); s[o + 7] = L.kind[i]; } }
+    if (i % 1500 === 1499) yield;
+  }
+  L.chars = chars;
+}
+function piece() {                                         // one of them; the grid that is on the screen stays as it is
+  const L = lean, keep = [Z, M, B, A, G]; [Z, M, B, A, G] = L.back; aim(L.T); pen = null; const done = L.job.next().done; [Z, M, B, A, G] = keep; glows.length = flares.length = 0; return done;
+}
+function hand(now) {                                       // the new state goes out; every letter takes it up in its own time
+  const L = lean, g = L.g, keep = [Z, M, B, A, G]; [Z, M, B, A, G] = L.back; L.back = keep; L.front = Z; L.job = null; L.since = now; L.count++;
+  g.bindBuffer(g.ARRAY_BUFFER, L.state); g.bufferData(g.ARRAY_BUFFER, L.cells, g.DYNAMIC_DRAW);
+  g.bindTexture(g.TEXTURE_2D, L.maskT); g.texImage2D(g.TEXTURE_2D, 0, g.LUMINANCE_ALPHA, cols, rows, 0, g.LUMINANCE_ALPHA, g.UNSIGNED_BYTE, L.mask); plain(g, g.NEAREST);
+}
+
+/* Santa in full size, on a grid of his own */
+const whole = { cols: 0, b: null, on() {
+  this.keep = [Z, M, B, A, G]; const n = cols * rows; if (!this.b) this.b = [new Float32Array(n), new Uint8Array(n), new Float32Array(n), new Float32Array(n), new Uint8Array(n)]; this.cols = cols; [Z, M, B, A, G] = this.b; Z.fill(1e9); A.fill(0); G.fill(0);
+}, off() { [Z, M, B, A, G] = this.keep; },
+paint() {
+  const [z, m, b, a, g] = this.b;
+  for (let i = 0; i < z.length; i++) if (z[i] < 1e8) { const x = (i % cols + .5) * cw + glideX, y = ((i / cols | 0) + .5) * ch + glideY; letter(0, SIGNS.length, BLOCK, x, y, 0); letter(0, g[i] || 1 + Math.round(clamp(Math.pow(b[i], .75) * (.12 + .88 * (1 - Math.exp(-a[i] * densityK))) * 1.08) * (RAMP.length - 2)), inkMain[m[i] * LEVELS + clamp(Math.round(b[i] * (LEVELS - 1)), 0, LEVELS - 1)], x, y, 0); }
+} };
+/* letters and lights are gathered in sets, which stay on the chip until they are renewed */
+function into(q) { letterF = q.f; letterU = q.u; letterMax = q.max; letterN = 0; lightF = q.l; lightMax = q.most; lightN = 0; runs = []; glows.length = flares.length = 0; }
+function seal(q) { q.n = letterN; q.m = lightN; q.fresh = true; letterN = lightN = 0; runs = []; }
+const nothing = () => {};
+const shade = () => { for (let i = 0; i < glows.length; i += 4) if (dim(glows[i], glows[i + 1])) glows[i + 2] = 0; for (let i = 0; i < flares.length; i += 5) if (dim(flares[i], flares[i + 1])) flares[i + 3] = 0; };
+const inCell = (c, r, z, mat, bri, w, sign) => { const x = (c + .5) * cw, y = (r + .5) * ch; if (dim(x, y)) return; letter(0, SIGNS.length, BLOCK, x, y, 0); letter(0, sign || 1, inkMain[mat * LEVELS + clamp(Math.round(bri * (LEVELS - 1)), 0, LEVELS - 1)], x, y, 0); };
+function drawLean(t) {
+  const L = lean, began = performance.now(), step = t - L.at;
+  clockNow = nowT = t; veil = veilAt(t); if (fontsStale) drawFonts(); if (L.front !== Z || L.n !== cols * rows) spread();
+  if (L.at < 0 || Math.abs(step) > 1 && !(step < 0 && L.at > LOOP - 2 && t < 1)) {      // the first picture, or a leap in time: everything at once
+    L.T = t; L.job = gather(t); while (!piece()); for (const l of lights) l.lit = l.seen ? 1 : 0; const s = L.cells; for (let o = 0; o < s.length; o += 8) { s[o] = s[o + 4]; s[o + 1] = s[o + 5]; s[o + 2] = s[o + 6]; s[o + 3] = s[o + 7]; }
+    hand(-1e9); L.done = false;
+  }
+  L.at = t; if (L.done && began - L.since >= L.span * 1000) { L.done = false; hand(began); L.span = clamp(L.took * 1.05 + .03, .25, 1.6); }
+  L.blend = clamp((began - L.since) / 1000 / L.span); L.turn++;
+
+  // everything that is on the move: Santa in every picture, the lights and the listing in turns, the emblem in three parts. A chip with time to spare draws all of it every time
+  const all = held || !(L.turns = L.turns ? L.live > 1.5 : L.live > 5), odd = L.turn & 1;
+  const gone = goneAt(t); L.rot = aim(t); const s = flightAt(t);
+  if (all || odd) {
+    into(L.gleam); pen = nothing; L.on = fairy(t - LEAD, gone) * 2; sparkleTree(t - LEAD, gone); mirrorLights(); windows(t); pen = inCell; sparkleSky(t); pen = null;
+    const mo = moon(); glows.push(mo.x + mo.r * .5, mo.y + mo.r * .1, .4, mo.r * 4.6); if (s) swayLights(s); shade(); addLights(); seal(L.gleam);
+  }
+  into(L.santa); mini.cols = whole.cols = 0; if (s) { drawPass(t); shade(); if (mini.cols) mini.paint(canvas.width, canvas.height); if (whole.cols) whole.paint(); addLights(); } seal(L.santa);
+  parts = 3; for (part = 0; part < 3; part++) if (all || L.turn % 3 === part) { const q = L["part" + part]; into(q); drawEmblem(t); addLights(); seal(q); q.chars = emblemChars; } part = 0; parts = 1; emblemChars = L.part0.chars + L.part1.chars + L.part2.chars;
+  if (all || !odd) { into(L.code); drawCode(t); seal(L.code); }
+  showLean(t); const now = performance.now(); L.live += (now - began - L.live) * .1;
+
+  // and a few pieces of the next state, as long as there is time
+  if (!L.job && !L.done) { L.T = held ? t : (t + paceAt(t) * (Math.max(L.took, L.span) + L.span)) % LOOP; L.job = gather(L.T); L.began = now; }
+  const until = Math.max(now + 4, began + 500 / fpsCap); while (L.job && !L.done) { if (piece()) { L.done = true; L.job = null; L.took = (performance.now() - L.began) / 1000; } if (performance.now() >= until) break; }
+  if (L.turn % 12 === 1) $("hud").textContent = `rotation ${(L.rot * 360 / TAU).toFixed(2).padStart(6)}°  lights ${String(L.on).padStart(3)}  chars ${(L.chars + backdropChars + emblemChars).toLocaleString("en-US")}`;
+}
+function showLean(t) {
+  const L = lean, g = L.g, W = canvas.width, H = canvas.height, w = Math.ceil(W / 4), h = Math.ceil(H / 4); if (g.isContextLost()) return;
+  if (L.size !== W + "x" + H) {
+    L.canvas.width = W; L.canvas.height = H; L.size = W + "x" + H;
+    for (const [tex, frame, a, b] of [[L.scene, L.frame, W, H], [L.small, L.frame2, w, h]]) { g.bindTexture(g.TEXTURE_2D, tex); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, a, b, 0, g.RGBA, g.UNSIGNED_BYTE, null); plain(g, g.LINEAR); g.bindFramebuffer(g.FRAMEBUFFER, frame); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0); }
+  }
+  let at; const use = name => { const q = L.use[name]; g.useProgram(q.p); at = q.at; for (let n = 0; n < 5; n++) n < q.inputs ? g.enableVertexAttribArray(n) : g.disableVertexAttribArray(n); if (at.view) g.uniform2f(at.view, W, H); if (at.tex) g.uniform2f(at.tex, ...L.tex); if (at.font) g.uniform1i(at.font, 0); g.bindBuffer(g.ARRAY_BUFFER, L.corner); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); L.many.vertexAttribDivisorANGLE(0, 0); };
+  const feed = (n, size, type, unit, stride, from) => { g.vertexAttribPointer(n, size, type, unit, stride, from); L.many.vertexAttribDivisorANGLE(n, 1); }, stamp = n => L.many.drawArraysInstancedANGLE(g.TRIANGLE_STRIP, 0, 4, n);
+  const night = () => { g.uniform1i(at.inks, 1); g.uniform1i(at.mask, 2); g.uniform1f(at.T, nowT); g.uniform1f(at.veil, veil); g.uniform4fv(at.sheet, sheets[0]); };
+  const send = (buffer, data, n) => { g.bindBuffer(g.ARRAY_BUFFER, buffer); g.bufferData(g.ARRAY_BUFFER, data.subarray(0, n * 5), g.DYNAMIC_DRAW); };
+  const lay3 = q => {
+    if (q.fresh) { q.fresh = false; if (q.n) send(q.b, q.f, q.n); if (q.m) send(q.c, q.l, q.m); }
+    if (q.n) { g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.bindTexture(g.TEXTURE_2D, L.font); use("letters"); g.uniform4fv(at.sheet, L.sheets || (L.sheets = sheets.flat())); g.uniform2f(at.solid, ...L.solid); g.bindBuffer(g.ARRAY_BUFFER, q.b); feed(1, 2, g.FLOAT, false, 20, 0); feed(2, 1, g.FLOAT, false, 20, 8); feed(3, 4, g.UNSIGNED_BYTE, false, 20, 12); feed(4, 4, g.UNSIGNED_BYTE, true, 20, 16); stamp(q.n); }
+    if (q.m) { g.blendFunc(g.ONE, g.ONE); g.bindTexture(g.TEXTURE_2D, L.shapes); use("lights"); g.uniform1i(at.shapes, 0); g.bindBuffer(g.ARRAY_BUFFER, q.c); feed(1, 4, g.FLOAT, false, 20, 0); feed(2, 1, g.FLOAT, false, 20, 16); stamp(q.m); }
+  };
+  g.bindFramebuffer(g.FRAMEBUFFER, L.frame); g.viewport(0, 0, W, H); g.clearColor(...GROUND, 1); g.clear(g.COLOR_BUFFER_BIT); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+  g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, L.inks); g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, L.maskT); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, L.font);
+  const s = flightAt(t); use("cells"); night(); g.uniform2f(at.cell, cw, ch); g.uniform1f(at.blend, L.blend); g.uniform4f(at.ride, s ? s.nose : 0, s ? s.u : 1, s ? s.speed : 0, 0); g.uniform4f(at.ride2, s ? s.back : 1, s && s.mild ? .95 : 1.3, 0, s ? s.low : 0);
+  g.bindBuffer(g.ARRAY_BUFFER, L.place); feed(1, 4, g.FLOAT, false, 16, 0); g.bindBuffer(g.ARRAY_BUFFER, L.state); feed(2, 4, g.UNSIGNED_BYTE, false, 8, 0); feed(3, 4, g.UNSIGNED_BYTE, false, 8, 4); stamp(L.n);
+  use("flakes"); night(); g.uniform1f(at.fall, snowT / SNOW_LOOP); g.bindBuffer(g.ARRAY_BUFFER, L.flakes); feed(1, 4, g.FLOAT, false, 28, 0); feed(2, 3, g.FLOAT, false, 28, 16); stamp(flakeCount);
+  lay3(L.gleam); lay3(L.santa); lay3(L.part0); lay3(L.part1); lay3(L.part2);
+  g.disable(g.BLEND); g.bindFramebuffer(g.FRAMEBUFFER, L.frame2); g.viewport(0, 0, w, h); g.bindTexture(g.TEXTURE_2D, L.scene); use("shrink"); g.uniform1i(at.scene, 0); g.uniform2f(at.dot1, 1 / W, 1 / H); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, W, H); g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, L.small); g.activeTexture(g.TEXTURE0); use("finish"); g.uniform1i(at.scene, 0); g.uniform1i(at.small, 3); g.uniform3f(at.ground, ...GROUND); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  g.enable(g.BLEND); lay3(L.code); g.flush();
+}
+/* the listing: its characters fade towards the upper and lower edge */
+const listed = (sign, ink, x, y, turn, ox, oy, H) => { const a = clamp(Math.min(y / H / .13, (1 - y / H) / .14)); if (a > .01) letter(sign < 0 ? 15 : 2 + grids.length, sign < 0 ? 0 : sign, (ink & 0xffffff | Math.round(a * (ink >>> 24)) << 24) >>> 0, ox + x, oy + y, turn); };
+const bar = (ink, x, y, w, h, ox, oy, H) => listed(-1, ink, x + w / 2, y + h / 2, Math.round(w) + Math.round(h) / 4096, ox, oy, H);
 
 /* ───────────── lining up two monitors ─────────────
    The portrait screen shows the same world as a 3440×1440 screen to its left, continued past its right edge.
@@ -1390,13 +1618,16 @@ function santaPass(t) {
   return start < 12 || start + 13 > FADE ? -1 : (t - start) / 13;
 }
 
-function drawSky(t) {
+function windows(t) {
   for (const l of farLights) {
     const tw = .6 + .4 * Math.sin(l.w * t + l.ph);
     plot(Math.floor(l.x / cw), Math.floor(l.y / ch), 30, l.m, (.35 + .65 * tw) * (.55 + .45 * l.b), 0, tw > .7 ? 12 : 7);
     if (tw > .55 && l.m !== RED && Z[Math.floor(l.y / ch) * cols + Math.floor(l.x / cw)] === 30) glows.push(l.x, l.y, (tw - .4) * .6 * l.b, ch * 4.2);
     if (tw > .93) flare(l.x, l.y, ch * 2.6, (tw - .93) * 12 * l.b, l.m === WHITE ? 0 : 1);
   }
+}
+function drawSky(t) {
+  windows(t);
   if (duet) return;                        // the moon belongs to the ultrawide; Santa crosses the code instead
   const mo = moon();
   glows.push(mo.x + mo.r * .5, mo.y + mo.r * .1, .4, mo.r * 4.6);
@@ -1589,19 +1820,10 @@ function sparkleSky(t) {
 }
 
 let clockNow = 0;
-function drawScene(t) {
-  clockNow = t; if (tv) veil = smooth((t - .2) / 2.4) * (1 - smooth((t - LOOP + 2) / 1.9));
-  Z.fill(1e9); A.fill(0); G.fill(0);
-  const gone = 1 - Math.pow(1 - clamp((t - FADE) / (LOOP - FADE - .05)), tv ? 3 : 1), rot = t / 30 % 1 * TAU;
-  cosR = Math.cos(rot); sinR = Math.sin(rot); midX = canvas.width * (tv ? P.tx : .5); midY = canvas.height * (tv ? P.cy : .49);
-
-  let on = 0;
-  glows.length = 0; flares.length = 0;
-  if (!duet) {
-  const clockT = t; if (tv) t -= LEAD;
-  // needles, caps, trunk, garland, ground (dimmed a little once the lights are on)
+/* needles, caps, trunk, garland, ground (dimmed a little once the lights are on) */
+function leaves(t, gone, from, to) {
   const dusk = 1 - .12 * clamp((t - 9) / 2);
-  for (let n = 0, i = 0; n < POINTS; n++, i += STRIDE) {
+  for (let n = from, i = from * STRIDE; n < to; n++, i += STRIDE) {
     const age = t - cloud[i + 6];
     if (age <= 0 || cloud[i + 8] < gone) continue;
     project(cloud[i], cloud[i + 1], cloud[i + 2]);
@@ -1611,6 +1833,8 @@ function drawScene(t) {
       plot(vx | 0, vy | 0, vz, SNOW, (.35 + .6 * vd) * fade, 3, HASH);
     else plot(vx | 0, vy | 0, vz, m, cloud[i + 4] * vd * fade * (m === GOLD ? flash : 1) * dusk, cloud[i + 5] * fade, cloud[i + 7]);
   }
+}
+function dress(t, gone) {
   // ornaments
   for (const o of ornaments) {
     if (t <= o.born || o.h < gone) continue;
@@ -1631,6 +1855,9 @@ function drawScene(t) {
       plot(vx | 0, vy | 0, vz, p[6], lit * p[7] * (.35 + .65 * vd), 9, 0);
     }
   }
+}
+function fairy(t, gone) {
+  let on = 0;
   // fairy lights, each with a small halo at its brightest
   for (const l of lights) {
     const age = t - l.born;
@@ -1646,12 +1873,27 @@ function drawScene(t) {
     if (age < .3) tw = 1;
     const c = vx | 0, r = vy | 0, b = tw * (.45 + .6 * vd), z = vz - .12;
     plot(c, r, z, tint || l.mat, b, 9, tw > .8 ? 13 : tw > .55 ? 12 : tw > .35 ? 7 : 6);
-    if (r >= 0 && c >= 0 && c < cols && r < rows && Z[r * cols + c] === Math.fround(z)) {
-      const near = tv && P.star ? .2 + .8 * clamp((STAR_Y - l.y - .35) * 1.6) : 1;      // the lights right under the star leave the shine to it
+    let free = r >= 0 && c >= 0 && c < cols && r < rows && Z[r * cols + c] === Math.fround(z);
+    if (lean) { if (!pen) l.seen = free; else free = (l.lit += ((l.seen ? 1 : 0) - l.lit) * .15) > .03; }      // seen when the cells were worked out
+    if (free) {
+      const near = (lean ? l.lit : 1) * (tv && P.star ? .2 + .8 * clamp((STAR_Y - l.y - .35) * 1.6) : 1);      // the lights right under the star leave the shine to it
       glows.push(vx * cw, vy * ch, b * tw * near * (tv ? .62 : .48), scale * (tv ? .38 + .3 * tw : .5));
       if (tv && tw > .74) flare(vx * cw, vy * ch, scale * (.34 + .4 * l.h), (tw - .74) * 3.6 * near * clamp(vd), l.mat === WHITE ? 0 : 1);
     }
   }
+  return on;
+}
+function drawScene(t) {
+  clockNow = t; if (tv) veil = smooth((t - .2) / 2.4) * (1 - smooth((t - LOOP + 2) / 1.9));
+  Z.fill(1e9); A.fill(0); G.fill(0);
+  const gone = 1 - Math.pow(1 - clamp((t - FADE) / (LOOP - FADE - .05)), tv ? 3 : 1), rot = t / 30 % 1 * TAU;
+  cosR = Math.cos(rot); sinR = Math.sin(rot); midX = canvas.width * (tv ? P.tx : .5); midY = canvas.height * (tv ? P.cy : .49);
+
+  let on = 0;
+  glows.length = 0; flares.length = 0;
+  if (!duet) {
+  const clockT = t; if (tv) t -= LEAD;
+  leaves(t, gone, 0, POINTS); dress(t, gone); on = fairy(t, gone);
   if (!tv || P.star && !P.two) drawStar(t, gone);    // elsewhere the emblem is the star
   sparkleTree(t, gone);
   t = clockT;
@@ -1761,16 +2003,22 @@ function drawCode(t) {
   const W = codeCanvas.width, H = codeCanvas.height;
   const scroll = Math.max(0, pos * lineH - H * (duet || tv ? .74 : .68));
 
-  cctx.clearRect(0, 0, W, H); glows.length = 0; flares.length = 0;
+  if (!lean) cctx.clearRect(0, 0, W, H); glows.length = 0; flares.length = 0;
   // borrow the scene's cell buffers for this canvas
   const keepC = cols, keepR = rows, keepHaze = haze;
   cols = panelCols; rows = panelRows; haze = false;
-  Z.fill(1e9); A.fill(0); G.fill(0);
-  if (!duet && !tv) drawSnow(stacked ? 0 : canvas.width, stacked ? canvas.height + barH * px : barH * px, .5);
-  paintCells(cctx, false);
+  if (!tv) {
+    Z.fill(1e9); A.fill(0); G.fill(0);
+    if (!duet) drawSnow(stacked ? 0 : canvas.width, stacked ? canvas.height + barH * px : barH * px, .5);
+    paintCells(cctx, false);
+  }
+  const panel = $("panel"), ox = tv ? panel.offsetLeft * px : 0, oy = tv ? (panel.offsetTop + barH) * px : 0;
 
+  if (lean) { bar(packInk(38, 52, 78) & 0xffffff | 140 << 24, 0, now * lineH - scroll, W, lineH, ox, oy, H); bar(packInk(240, 145, 58), 0, now * lineH - scroll, 2 * px, lineH, ox, oy, H); }
+  else {
   cctx.fillStyle = "rgba(38,52,78,.55)"; cctx.fillRect(0, now * lineH - scroll, W, lineH);
   cctx.fillStyle = "#f0913a"; cctx.fillRect(0, now * lineH - scroll, 2 * px, lineH);
+  }
 
   let u, path, nose, speed, flying;          // nose = lead reindeer, in this canvas's pixels
   if (duet) {                                // the very same flight the ultrawide shows, seen from here
@@ -1789,7 +2037,7 @@ function drawCode(t) {
     nose = leadX(p, W, u); speed = (W + (TEAM + 10) * u) / len; flying = p > 0 && p < 1;
   }
   const passing = (TEAM + .6) * u / speed, calm = clamp((LOOP - t) / .5);
-  const free = flightAt(t), ox = free ? $("panel").offsetLeft * px : 0, oy = free ? ($("panel").offsetTop + barH) * px : 0;
+  const free = flightAt(t);
   const tw = Math.ceil(letterW + 2), left = 4 * px, first = Math.max(0, Math.floor(scroll / lineH) - 4);
   for (let row = first; row <= now && row * lineH - scroll < H + 4 * lineH; row++) for (let i = byLine[row][0]; i < byLine[row][1]; i++) {
     const l = letters[i];
@@ -1821,6 +2069,7 @@ function drawCode(t) {
       const on = pulse(t, 1 + i % 3, l.a * 40 + l.b * 9);
       if (on > .3) { ink = i % 3 ? 8 : 9; if (l.b > .35) flare(x + dx, y + dy, lineH * 1.5, on * .8, i % 3 ? 1 : 0); }
     }
+    if (lean) { listed(l.g + 1, inkType[ink], turn ? x + dx : Math.round(x + ox - tw / 2) + tw / 2 - ox, y + dy, turn, ox, oy, H); continue; }
     if (turn) {
       const c = Math.cos(turn), n = Math.sin(turn);
       cctx.setTransform(c, n, -n, c, x + dx, y + dy);
@@ -1831,8 +2080,9 @@ function drawCode(t) {
 
   if (tv) caretAt = [$("panel").offsetLeft * px + left + (5 + caret) * letterW, ($("panel").offsetTop + barH) * px + (now + .5) * lineH - scroll];
   if (chars < TOTAL && t < FADE || t % 1 < .55) {             // caret: steady while typing, then blinking
+    if (lean) bar(packInk(255, 215, 102), left + (5 + caret) * letterW + px, now * lineH - scroll + lineH * .18, Math.max(2, letterW * .16), lineH * .66, ox, oy, H); else {
     cctx.fillStyle = "#ffd766";
-    cctx.fillRect(left + (5 + caret) * letterW + px, now * lineH - scroll + lineH * .18, Math.max(1.5 * px, letterW * .16), lineH * .66);
+    cctx.fillRect(left + (5 + caret) * letterW + px, now * lineH - scroll + lineH * .18, Math.max(1.5 * px, letterW * .16), lineH * .66); }
   }
 
   if (flying && !tv) {
@@ -1840,25 +2090,30 @@ function drawCode(t) {
     drawSanta(t, nose, W, u, path, duet ? SPAN : 0);
     paintCells(cctx, false);
   }
-  paintGlows(cctx);
+  if (lean) { for (let i = 0; i < flares.length; i += 5) { flares[i + 3] *= clamp(Math.min(flares[i + 1] / H / .13, (1 - flares[i + 1] / H) / .14)); flares[i] += ox; flares[i + 1] += oy; } addLights(); }
+  else paintGlows(cctx);
   cols = keepC; rows = keepR; haze = keepHaze;
 }
 
 /* ───────────── main loop and controls ───────────── */
 let t = 0, paused = false, last = 0, next = 0;
-const draw = () => { drawScene(t); drawCode(t); if (glOn) present(); };
+const draw = () => { if (lean) { drawLean(t); return; } drawScene(t); drawCode(t); if (glOn) present(); };
 /* everything flows at a walking pace: the emblem gathers in about twenty seconds, one round takes nearly four minutes */
 let slow = 0, held = false, speed = 1; try { speed = clamp(+localStorage.getItem("speed") || 1, .3, 2.5); } catch (e) {}
 const paceAt = t => speed * (t < 7 ? .35 : .42);
 let note; const setSpeed = v => { speed = clamp(Math.round(v * 10) / 10, .3, 2.5); try { localStorage.setItem("speed", speed); } catch (e) {} $("status").textContent = "● speed " + Math.round(speed * 100) + "%"; clearTimeout(note); note = setTimeout(() => setPaused(paused), 2500); };
-let work = 12, beat = 33, before = 0, drawn = 0, sixty = true;      // script time per picture, time between two screen refreshes
+let noted = 0, heavy = 0, easy = 0, patience = 100, work = 12, beat = 33, before = 0, drawn = 0, sixty = true;      // script time per picture, time between two screen refreshes
 function frame(now) {
   requestAnimationFrame(frame); beat += (Math.min(60, now - before) - beat) * .05; before = now;
   if (now < next - 2) return;                         // cap at 30 fps
   next = Math.max(next + 1000 / fpsCap, now);
   if (held) return;
   slow += ((now - last > 400 ? 33 : now - last) - slow) * .02;     // a slow computer gets fewer pictures a second, never a blurred one
+  if ((lean || TVSET) && now - noted > 4000) { noted = now; if (!paused) setPaused(false); }      // the true rate, to be read from the screen
+  if (tv && glOn && !lean) { heavy = work > 26 ? heavy + 1 : 0; if (heavy > 60) { heavy = -1e9; if (goLean()) { layout(); slow = 1000 / fpsCap; } } }      // a slow computer: share the work out as on a television set
+  if (lean && fpsCap < FPS) { easy = lean.live < 14 && slow < 1.15 * 1000 / fpsCap ? easy + 1 : 0; if (easy > patience) { fpsCap = fpsCap < 20 ? 20 : FPS; slow = 1000 / fpsCap; easy = 0; patience *= 2; } }      // it was only a slow start
   if (tv && slow > 1.4 * 1000 / fpsCap) {
+    if (lean && canvas.height > 1500) { quality = .5; slow = 1000 / fpsCap; layout(); } else
     if (fpsCap > FPS) { fpsCap = FPS; sixty = false; slow = 1000 / FPS; setPaused(paused); }
     else if (fpsCap > 15) { fpsCap = fpsCap > 20 ? 20 : 15; slow = 1000 / fpsCap; }      // always a whole number of screen refreshes apart, or it would stutter
     else if (slow > 110 && canvas.height > 1500) { quality = .5; slow = 1000 / fpsCap; layout(); }      // 4K on a very weak computer: exactly half, as on a Full HD screen
@@ -1873,7 +2128,7 @@ function frame(now) {
 }
 function setPaused(p) {
   paused = p;
-  $("status").textContent = p ? "● paused" : "● running · " + (fpsCap > FPS ? 60 : 30) + " fps";
+  $("status").textContent = p ? "● paused" : "● running · " + (lean || TVSET ? Math.min(fpsCap, Math.round(1000 / Math.max(1, slow || 33))) + (lean ? " fps · gl" : " fps · 2d") : (fpsCap > FPS ? 60 : 30) + " fps");
 }
 addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;     // leave browser shortcuts alone
@@ -1922,6 +2177,7 @@ window.wallpaperPropertyListener = {
   applyGeneralProperties(p) { if (p.fps) fpsCap = Math.min(FPS, p.fps); },
 };
 
+if (TVSET && !/[?&]2d\b/.test(location.search)) goLean();
 layout(); draw();
 requestAnimationFrame(now => { last = next = now; frame(now); });
 </script>
