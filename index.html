@@ -10,7 +10,7 @@
   #dusk { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #0b0f17; opacity: 0; transition: opacity 1.6s; pointer-events: none; }
   .dusk #dusk { opacity: 1; }
   /* a telephone held upright: the picture as wide as the hand, in its own light, there from the first moment; one touch turns it to fill the screen */
-  #back, #still, #hand, #turn { display: none; }
+  #back, #still, #hand, #turn, #tip { display: none; }
   @media (orientation: portrait) {
     @font-face { font-family: Pretendard; font-weight: 500; src: url(themes/fonts/pretendard-medium.woff2) format("woff2"); font-display: swap; }
     @font-face { font-family: Pretendard; font-weight: 700; src: url(themes/fonts/pretendard-bold.woff2) format("woff2"); font-display: swap; }
@@ -21,9 +21,9 @@
     .hand #hand { display: block; position: absolute; left: 4vw; right: 4vw; top: calc(var(--top) + var(--h) + 24px); color: #fff; font: 500 16px/1.5 Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; word-break: keep-all; }
     #hand h1 { font-size: 26px; line-height: 1.3; letter-spacing: -.02em; margin: 0; } #hand p { margin: 2px 0 0; color: rgba(255, 255, 255, .78); } #hand button, #hand a { display: block; width: 100%; min-height: 52px; margin-top: 10px; border: 0; border-radius: 12px; font: 700 17px/52px Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; text-align: center; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; } #hand button { margin-top: 24px; background: #fff; color: #171b22; } #hand a { background: rgba(255, 255, 255, .16); color: #fff; }
     .hand #turn { display: block; position: absolute; left: 4vw; top: var(--top); width: var(--w); height: var(--h); }
-    .turned #back, .turned #hand, .turned #still { display: none; }
-    .hand.turned iframe { left: calc(50vw - var(--long) / 2); top: calc(var(--long) / 2 - 50vw); width: var(--long); height: 100vw; border-radius: 0; transform: rotate(90deg); } .hand.turned #turn { left: 0; top: 0; width: 100%; height: 100%; }
-    #tip { position: fixed; left: 48px; top: 50%; transform: translate(-50%, -50%) rotate(90deg); white-space: nowrap; padding: 13px 22px; border-radius: 26px; background: rgba(14, 18, 25, .86); color: #fff; font: 700 16px/1.4 Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; opacity: 0; transition: opacity .5s; pointer-events: none; } #tip.on { opacity: 1; }
+    .turned #back, .turned #hand { display: none; }
+    .hand.turned iframe, .hand.turned #still { left: calc(50vw - var(--long) / 2); top: calc(var(--long) / 2 - 50vw); width: var(--long); height: 100vw; border-radius: 0; transform: rotate(90deg); } .hand.turned #turn { left: 0; top: 0; width: 100%; height: 100%; }
+    #tip { display: block; position: fixed; left: 48px; top: 50%; transform: translate(-50%, -50%) rotate(90deg); white-space: nowrap; padding: 13px 22px; border-radius: 26px; background: rgba(14, 18, 25, .86); color: #fff; font: 700 16px/1.4 Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; opacity: 0; transition: opacity .5s; pointer-events: none; } #tip.on { opacity: 1; }
   }
 </style>
 </head>
@@ -53,7 +53,8 @@ function watch(f) {
   wrong = ""; try { f.contentWindow.addEventListener("error", e => wrong = wrong || e.message); } catch (e) {} let was;
   setTimeout(() => was = clock(f), 2500); setTimeout(() => { if (f !== frame || document.hidden) return; if (clock(f) !== was && !wrong) return; if (!f.again) { f.again = true; f.contentWindow.location.reload(); } else $("#hand p").textContent = `이 폰에서는 움직이지 않고 있습니다 (${wrong || "멈춤"})`; }, 5500);
 }
-{ let off; const turn = on => { document.body.classList.toggle("turned", on); $("#tip").classList.toggle("on", on); clearTimeout(off); if (on) off = setTimeout(() => $("#tip").classList.remove("on"), 2600); }; $("#hand button").onclick = () => turn(true); $("#turn").onclick = () => turn(!document.body.classList.contains("turned")); }
+/* ?big: from the page of the telephone, large at once; a touch goes back there */
+{ const big = /[?&]big\b/.test(location.search); let off; const turn = on => { if (big && !on && /\/preview\/$/.test(document.referrer.split(/[?#]/)[0])) { history.back(); return; } document.body.classList.toggle("turned", on); $("#tip").classList.toggle("on", on); clearTimeout(off); if (on) off = setTimeout(() => $("#tip").classList.remove("on"), 2600); }; $("#hand button").onclick = () => turn(true); $("#turn").onclick = () => turn(!document.body.classList.contains("turned")); if (big) turn(true); }
 const Q = new URLSearchParams(location.search), START = Date.now(), SET = Q.get("now") ? new Date(Q.get("now")).getTime() : 0, now = () => SET ? new Date(SET + Date.now() - START) : new Date(), dayOf = d => new Date(d.getTime() - 4 * 36e5).toDateString();      // a day begins at four
 let plan = pageOf, known = null, frame = null, shown = "", fresh = dayOf(now()), touched = 0, busy = false, asked = 0, told = false;
 function put(page, first) {
