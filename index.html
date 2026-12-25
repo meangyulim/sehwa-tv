@@ -15,33 +15,37 @@
 <div id="dusk"></div>
 <script src="themes/plan.js"></script>
 <script src="themes/full.js"></script>
+<script src="themes/link.js"></script>
 <script>
 /* One address for the whole year. This frame shows the screen of the season (themes/plan.js) and changes it by itself: the television is never touched.
    Full screen belongs to the frame, so it survives the change. Every ten minutes it asks whether the plan is new, and once a day, early, it takes everything afresh.
+   It also reads the letter from the telephone (themes/link.js), four times a minute, and tells it what is up.
    For trying out: ?now=2027-01-04T08:20 */
 const Q = new URLSearchParams(location.search), START = Date.now(), SET = Q.get("now") ? new Date(Q.get("now")).getTime() : 0, now = () => SET ? new Date(SET + Date.now() - START) : new Date(), dayOf = d => new Date(d.getTime() - 4 * 36e5).toDateString();      // a day begins at four
-let plan = pageOf, known = null, frame = null, shown = "", fresh = dayOf(now()), touched = 0, busy = false, asked = 0;
-function put(page, look) {
+let plan = pageOf, known = null, frame = null, shown = "", fresh = dayOf(now()), touched = 0, busy = false, asked = 0, told = false;
+function put(page, first) {
   busy = true; document.body.classList.add("dusk");
   setTimeout(() => {
-    const f = document.createElement("iframe"); f.setAttribute("allowfullscreen", ""); f.allow = "fullscreen; screen-wake-lock"; f.src = look || page + (Q.has("open") ? "" : location.search);
-    const open = () => { busy = false; document.body.classList.remove("dusk"); }, slow = setTimeout(open, 15000);
+    const f = document.createElement("iframe"); f.setAttribute("allowfullscreen", ""); f.allow = "fullscreen; screen-wake-lock"; f.src = first || page + (Q.has("open") ? "" : location.search);
+    const open = () => { if (busy) tell(); busy = false; document.body.classList.remove("dusk"); }, slow = setTimeout(open, 15000);
     f.onload = () => { clearTimeout(slow); setTimeout(open, 400); touched = Date.now(); try { f.contentWindow.focus(); for (const e of ["mousemove", "keydown", "click"]) f.contentWindow.addEventListener(e, () => touched = Date.now(), true);
       if (TV && !f.contentWindow.document.querySelector('script[src$="full.js"]')) { const w = f.contentWindow, d = w.document, big = d.createElement("style"); big.textContent = "#full, #others { font-size: 4.4vh !important; } #others { right: 11% !important; }"; d.head.append(big);
         w.addEventListener("click", e => { if (!isFull() && !(e.target.closest && e.target.closest("a, [role=button]"))) full(); }); } } catch (e) {} };
     if (frame) frame.remove(); frame = f; shown = page; document.body.insertBefore(f, document.getElementById("dusk"));
   }, frame ? 1700 : 0);
 }
-/* someone may be looking through the other screens: leave them ten minutes after the last key */
-const away = () => { try { const l = frame.contentWindow.location; return !l.pathname.endsWith(shown) || /[?&]preview\b/.test(l.search); } catch (e) { return false; } };
+/* someone may be looking through the other screens: leave them ten minutes after the last key, or half a minute if a new choice has come from the telephone */
+const away = () => { try { return !frame.contentWindow.location.pathname.endsWith(shown); } catch (e) { return false; } }, tell = () => { if (TV) LINK.note(shown); };
 async function change(page) { if (busy) return; busy = true; try { if (!(await fetch(page, { cache: "no-store" })).ok) throw 0; } catch (e) { busy = false; return; } put(page); fresh = dayOf(now()); }      // without a connection the old screen stays
 window.home = () => put(plan(now()));                         // asked for by the list of screens
 { const o = Q.get("open") || ""; put(plan(now()), /^(preview|themes)\/[\w\/.?=&-]*$/.test(o) && !o.includes("..") ? o : ""); if (o) history.replaceState(null, "", location.pathname); }      // a screen asked for by name, from the list for example
-if (location.protocol !== "file:") setInterval(async () => {
-  if (busy) return; let anew = dayOf(now()) !== fresh; const left = away(); if (left && Date.now() - touched < 6e5) return;
+async function look() {
+  if (busy) return; let anew = dayOf(now()) !== fresh; const left = away(); if (left && Date.now() - touched < (told ? 3e4 : 6e5)) return; told = false;
   if (Date.now() - asked > 6e5) { asked = Date.now(); try { const r = await fetch("themes/plan.js", { cache: "no-store" }), text = r.ok ? await r.text() : ""; if (text.includes("pageOf")) { plan = new Function(text + "\nreturn pageOf;")(); if (known !== null && text !== known) anew = true; known = text; } } catch (e) {} }
   const page = plan(now()); if (page !== shown || anew || left) change(page);
-}, 20000);
+}
+const listen = () => LINK.hear().then(news => { if (news) { told = true; tell(); look(); } }).catch(() => {});
+if (location.protocol !== "file:") { setInterval(look, 20000); setTimeout(listen, 1500); setInterval(listen, 15000); setInterval(tell, 3e5); }
 </script>
 </body>
 </html>

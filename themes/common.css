@@ -47,11 +47,10 @@ svg .ink { fill: var(--ink); opacity: .72; } svg .sun { fill: var(--glow, var(--
 #look { display: flex; justify-content: center; align-items: center; z-index: 3; }
 #look::before { content: ""; position: absolute; left: -5%; right: -5%; top: calc(var(--u) * -9); bottom: calc(var(--u) * -4); background: linear-gradient(rgba(10, 14, 20, 0), rgba(10, 14, 20, .86) 45%); pointer-events: none; }
 body.idle #look { opacity: 0; pointer-events: none; }
-#look button, #look b { position: relative; margin: 0 calc(var(--u) * 1.4); padding: calc(var(--u) * 2.1) calc(var(--u) * 3.2); font: inherit; line-height: 1.2; border-radius: calc(var(--u) * 1.3); white-space: nowrap; }
+#look button { position: relative; margin: 0 calc(var(--u) * 1.4); padding: calc(var(--u) * 2.1) calc(var(--u) * 3.2); font: inherit; line-height: 1.2; border-radius: calc(var(--u) * 1.3); white-space: nowrap; }
 #look button { color: #14181f; background: #fff; border: 0; cursor: pointer; outline: none; transition: transform .16s, background .16s; }
-#look .air { min-width: calc(var(--u) * 32); } #look button:hover { background: #ffe39a; } #look button:focus { background: #ffcf4a; transform: scale(1.1); box-shadow: 0 0 0 calc(var(--u) * .5) #14181f, 0 0 0 calc(var(--u) * .95) #ffcf4a; }
-#look b { color: #fff; padding-left: 0; }
+#look button:hover { background: #ffe39a; } #look button:focus { background: #ffcf4a; transform: scale(1.1); box-shadow: 0 0 0 calc(var(--u) * .5) #14181f, 0 0 0 calc(var(--u) * .95) #ffcf4a; }
 #hint { width: calc(var(--u) * 82); left: 50%; right: auto; bottom: calc(var(--u) * 42); margin-left: calc(var(--u) * -41); padding: calc(var(--u) * 2.4) 0; text-align: center; font-size: calc(var(--u) * 3.6); color: #fff; background: rgba(14, 18, 25, .88); border-radius: calc(var(--u) * 1.4); opacity: 0; z-index: 2; pointer-events: none; white-space: pre-line; line-height: 1.5; } #hint.on { opacity: 1; }
 /* a telephone held upright: the whole picture, small, in the middle */
 @media (orientation: portrait) { :root { --u: .5625vw; } html, body { background: #14181f; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -40vw; overflow: visible; } }
-@media (orientation: portrait) { #look { position: fixed; bottom: 4vh; flex-wrap: wrap; font-size: 2vh; } #look::before { display: none; } #look b { width: 100%; text-align: center; padding: 0 0 1vh; } #look button { margin: .5vh; padding: 1.3vh 1.8vh; } #look .air { min-width: 0; } }
+@media (orientation: portrait) { #look { position: fixed; bottom: 4vh; flex-wrap: wrap; font-size: 2vh; } #look::before { display: none; } #look button { margin: .5vh; padding: 1.3vh 1.8vh; } }

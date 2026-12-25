@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>화면 바꾸기</title>
+<style>
+  @font-face { font-family: Pretendard; font-weight: 500; src: url(../themes/fonts/pretendard-medium.woff2) format("woff2"); }
+  @font-face { font-family: Pretendard; font-weight: 700; src: url(../themes/fonts/pretendard-bold.woff2) format("woff2"); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #14181f; color: #f2f3f0; overflow: hidden; }
+  body { font: 500 2.6vh/1.35 Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; word-break: keep-all; user-select: none; }
+  header { position: absolute; left: 0; right: 0; top: 0; height: 15vh; padding: 0 4vw; display: flex; justify-content: space-between; align-items: center; background: #14181f; z-index: 2; }
+  header::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 3vh; background: linear-gradient(#14181f, rgba(20, 24, 31, 0)); }
+  h1 { font-size: 5vh; line-height: 1.1; letter-spacing: -.02em; } h1 + p { margin-top: .8vh; color: #a7adb8; }
+  button { font: inherit; color: inherit; background: none; border: 0; outline: none; text-align: left; cursor: pointer; }
+  header button { font-weight: 700; padding: 1.7vh 3.2vh; margin-left: 1.6vh; border-radius: 1.3vh; background: #2a313d; } header button:focus, header button:hover { background: #ffcf4a; color: #14181f; }
+  main { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; padding: 18vh 4vw 8vh; }
+  section + section { margin-top: 5.4vh; } h2 { font-size: 3.2vh; margin-bottom: 2vh; } h2 span { font-weight: 500; font-size: 2.6vh; color: #a7adb8; margin-left: .8em; }
+  .row { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 1.7vw; row-gap: 3.4vh; }
+  .row button { display: block; min-width: 0; }
+  .pic { position: relative; padding-top: 56.25%; border-radius: 1.2vh; background: #222834; } .pic img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 1.2vh; display: block; }
+  .row b { display: block; margin-top: 1.5vh; font-size: 3vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pic i { position: absolute; left: 1.2vh; top: 1.2vh; padding: .6vh 1.5vh; border-radius: .8vh; background: #fff; color: #14181f; font: 700 2.3vh/1.35 Pretendard, "Malgun Gothic", sans-serif; }
+  .row button:focus .pic { box-shadow: 0 0 0 .5vh #14181f, 0 0 0 1.2vh #ffcf4a; } .row button:focus b, .row button:hover b { color: #ffcf4a; }
+  #hint { position: absolute; left: 50%; top: 50%; width: 90vh; margin: -8vh 0 0 -45vh; padding: 4vh; text-align: center; font-size: 3.8vh; font-weight: 700; line-height: 1.45; white-space: pre-line; background: rgba(14, 18, 25, .94); border-radius: 1.6vh; opacity: 0; transition: opacity .35s; pointer-events: none; z-index: 3; } #hint.on { opacity: 1; }
+</style>
+</head>
+<body>
+<header><div><h1>화면 바꾸기</h1><p>그림을 고르고 확인을 누르면 바로 바뀝니다</p></div><div><button id="wide">전체 화면</button><button id="back">돌아가기</button></div></header>
+<main id="all"></main>
+<div id="hint"></div>
+<script src="../themes/plan.js"></script>
+<script src="../themes/full.js"></script>
+<script>
+/* what the remote control is for: pick a picture, press OK, and it is up. The season of today first; a screen of another season comes for today only. Taking turns and days ahead are for the telephone or the computer (index.html) */
+const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), now = () => { try { return parent.now ? parent.now() : new Date(); } catch (e) { return new Date(); } }, image = f => `img/${f.replace(/^themes\/|\/?(index)?\.html$/g, "").replace("/", "-")}.jpg`;
+const home = () => { try { if (parent !== window && parent.home) { parent.home(); return; } } catch (e) {} location.href = "../"; }, season = seasonOf(now()), up = pageOf(now()), turns = screensOf(season), at = PLAN.indexOf(season);
+$("all").innerHTML = PLAN.slice(at).concat(PLAN.slice(0, at)).filter(p => (p.drafts || []).length).map(p => `<section><h2>${p.name}<span>${p === season ? "지금 계절" : "고르면 오늘 하루만 나옵니다"}</span></h2><div class="row">${p.drafts.map(d => `<button data-page="${d[0]}"><div class="pic"><img src="${image(d[0])}" alt="">${d[0] === up ? "<i>지금 화면</i>" : p === season && turns.length > 1 && turns.includes(d[0]) ? "<i>돌려 쓰는 중</i>" : ""}</div><b>${d[2]}</b></button>`).join("")}</div></section>`).join("");
+const all = [...document.querySelectorAll("button")], main = $("all"); let done = false;
+const take = b => { if (done) return; const page = b.dataset.page, name = b.querySelector("b").textContent, ok = showNow(page, now()); done = ok; $("hint").textContent = ok ? `${name}\n화면으로 바꿉니다` : "이 TV의 브라우저는\n고른 화면을 기억하지 못합니다"; $("hint").classList.add("on"); if (ok) setTimeout(home, 1100); else setTimeout(() => $("hint").classList.remove("on"), 4000); };
+main.addEventListener("click", e => { const b = e.target.closest("button"); if (b) take(b); }); $("back").onclick = home;
+if (!TV && !hall.fullscreenEnabled) $("wide").remove(); else { const say = () => { try { $("wide").textContent = isFull() ? "전체 화면 끄기" : "전체 화면"; } catch (e) {} }; $("wide").onclick = full; for (const n of ["fullscreenchange", "webkitfullscreenchange"]) hall.addEventListener(n, say); say(); }
+/* the row in focus rests in the middle of the screen */
+const follow = (b, how) => { if (!main.contains(b)) return; const r = b.getBoundingClientRect(), to = Math.max(0, main.scrollTop + (r.top + r.bottom) / 2 - innerHeight * .56), first = b.closest("section") === main.firstChild && b.offsetTop === main.querySelector("button").offsetTop; main.scrollTo({ top: first ? 0 : to, behavior: how || "smooth" }); };
+/* the arrows go to the nearest picture in that direction; at the end of a line on to the next one */
+addEventListener("keydown", e => {
+  const k = e.key, here = document.activeElement, i = all.indexOf(here); if (["Escape", "Backspace", "XF86Back", "GoBack"].includes(k) || e.keyCode === 10009) { e.preventDefault(); home(); return; }
+  const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 }[k]; if (!d) return; e.preventDefault(); if (i < 0) { start.focus({ preventScroll: true }); return; }
+  let to = null; if (Math.abs(d) === 1) to = all[i + d]; else { const r = here.getBoundingClientRect(), x = (r.left + r.right) / 2; let line = null, far = 1e9; for (const b of all) { const q = b.getBoundingClientRect(), dy = (q.top - r.top) * Math.sign(d); if (dy < 20 || line !== null && dy > line + 8) continue; const dx = Math.abs((q.left + q.right) / 2 - x); if (line === null || dy < line - 8 || dx < far) { line = line === null ? dy : Math.min(line, dy); far = dx; to = b; } } }
+  if (to) { to.focus({ preventScroll: true }); follow(to); }
+});
+const start = all.find(b => b.dataset.page === up) || main.querySelector("button"); start.focus({ preventScroll: true }); follow(start, "auto");
+</script>
+</body>
+</html>

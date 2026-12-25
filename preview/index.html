@@ -2,71 +2,41 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>화면 미리보기</title>
-<style>
-  @font-face { font-family: Pretendard; font-weight: 500; src: url(../themes/fonts/pretendard-medium.woff2) format("woff2"); }
-  @font-face { font-family: Pretendard; font-weight: 700; src: url(../themes/fonts/pretendard-bold.woff2) format("woff2"); }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; background: #14181f; color: #f2f3f0; }
-  body { font: 500 2.5vh/1.3 Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; word-break: keep-all; overflow: hidden; padding: 5.6vh 3.2vw 0; }
-  a { color: inherit; text-decoration: none; outline: none; }
-  header { display: flex; justify-content: space-between; align-items: center; height: 6.6vh; }
-  h1 { font-size: 4.4vh; line-height: 1; letter-spacing: -.02em; } h1 span { font-size: 2.6vh; font-weight: 500; letter-spacing: 0; color: #a7adb8; margin-left: 1.2em; }
-  nav { display: flex; } header a, header button { font: 700 2.5vh/1.3 Pretendard, "Malgun Gothic", sans-serif; color: inherit; padding: 1.5vh 2.8vh; background: #2a313d; border: 0; outline: none; border-radius: 1.2vh; margin-left: 1.4vh; cursor: pointer; }
-  header a:hover, header a:focus, header button:hover, header button:focus { background: #ffcf4a; color: #14181f; }
-  #drafts { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); column-gap: 1.3vw; margin-top: 5.4vh; }
-  .pic { display: block; position: relative; overflow: hidden; border-radius: 1vh; background: #222834; }
-  .pic img, .pic svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-  .pic::after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 1vh; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); }
-  #drafts .pic { padding-top: 56.25%; }
-  #drafts p { margin-top: 1.5vh; font-size: 3vh; } #drafts b { margin-right: .5em; } #drafts span { font-weight: 700; } #drafts i { position: absolute; right: 1vh; top: 1vh; padding: .7vh 1.5vh; border-radius: .8vh; background: #fff; color: #14181f; font: 700 2.1vh/1.3 Pretendard, "Malgun Gothic", sans-serif; } #drafts small { display: block; margin-top: .7vh; font-size: 2.2vh; line-height: 1.42; color: #c3c8d0; white-space: pre-line; }
-  /* more than five: two rows, and what the chosen one is about stands beside them */
-  #about { display: none; } .many { display: flex; justify-content: space-between; margin-top: 3.4vh; } .many #drafts { width: 70.4vw; margin-top: 0; row-gap: 2.2vh; } .many #drafts small { display: none; } .many #drafts p { margin-top: 1vh; font-size: 2.7vh; line-height: 1.3; white-space: nowrap; }
-  .many #about { display: flex; flex-direction: column; justify-content: center; width: 20.4vw; height: 41vh; padding: 0 0 0 1.6vw; border-left: .3vh solid #2a313d; } #about em { font-style: normal; font-size: 2.4vh; color: #ffcf4a; } #about b { display: block; font-size: 4vh; line-height: 1.25; margin-top: .6vh; } #about p { margin-top: 2vh; font-size: 2.7vh; line-height: 1.5; white-space: pre-line; } #about small { display: block; margin-top: 2.6vh; font-size: 2.2vh; line-height: 1.5; color: #a7adb8; }
-  .many ~ h2 { margin: 3.6vh 0 1.5vh; } .many ~ #year .pic { padding-top: 112%; }
-  #year i { position: absolute; right: .8vh; top: .8vh; padding: .4vh 1.1vh; border-radius: .7vh; background: rgba(20, 24, 31, .78); color: #fff; font: 700 1.9vh/1.3 Pretendard, "Malgun Gothic", sans-serif; z-index: 1; }
-  h2 { font-size: 2.8vh; line-height: 4vh; margin: 6.4vh 0 1.9vh; white-space: nowrap; overflow: hidden; } h2 span { font-weight: 500; color: #c3c8d0; margin-left: .9em; }
-  #year { display: grid; grid-template-columns: repeat(10, 1fr); column-gap: 1vw; }
-  #year .pic { padding-top: 142%; }
-  #year p { margin-top: 1vh; line-height: 1.32; white-space: nowrap; } #year b { display: block; font-size: 2.5vh; } #year p span { font-size: 2.05vh; color: #c3c8d0; }
-  a:hover .pic, a:focus .pic { box-shadow: 0 0 0 .55vh #ffcf4a; } a:hover b, a:focus b { color: #ffcf4a; }
-  @media (max-aspect-ratio: 4/3) {
-    body { overflow: auto; font-size: 16px; padding: 20px 16px 40px; } header { height: auto; flex-wrap: wrap; } h1 { font-size: 26px; margin: 6px 12px 10px 0; } h1 span { display: block; font-size: 16px; margin: 8px 0 0; line-height: 1.4; } header a, header button { padding: 11px 16px; border-radius: 9px; font-size: 16px; margin: 0 8px 0 0; }
-    .many { display: block; margin-top: 0; } .many #about { display: none; } .many #drafts { width: auto; margin-top: 14px; } .many #drafts small { display: block; } .many ~ h2 { margin: 30px 0 12px; } .many ~ #year .pic { padding-top: 142%; }
-    #drafts, .many #drafts { grid-template-columns: 1fr; row-gap: 24px; margin-top: 14px; } #drafts p, .many #drafts p { font-size: 18px; margin-top: 9px; white-space: normal; } #drafts small { font-size: 15px; margin-top: 3px; } #drafts i { font-size: 14px; padding: 5px 10px; right: 8px; top: 8px; border-radius: 6px; } h2 { font-size: 18px; line-height: 1.4; margin: 30px 0 12px; white-space: normal; } h2 span { display: block; margin: 3px 0 0; font-size: 16px; min-height: 2.8em; }
-    #year { grid-template-columns: repeat(3, 1fr); gap: 18px 10px; } #year b { font-size: 16px; } #year p span { font-size: 14px; white-space: normal; } #year p { margin-top: 7px; white-space: normal; } .pic, .pic::after { border-radius: 8px; }
-  }
-</style>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e8eaed">
+<title>교무실 TV</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="desk.css">
 </head>
 <body>
-<header><h1 id="title"></h1><nav><button id="wide">전체 화면</button><a id="now" href="../">지금 화면으로</a></nav></header>
-<div id="choose"><div id="drafts"></div><div id="about"></div></div>
-<h2><b>한 해의 화면</b><span id="say"></span></h2>
-<div id="year"></div>
+<div id="app">
+  <aside id="side">
+    <div id="brand"><span><svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="102" fill="#1f4b99"/><g fill="#fff"><circle cx="110" cy="64" r="21"/><path d="M36 98H88C96 98 104 102 110 108C116 102 124 98 132 98H184V156H132C124 156 116 160 110 166C104 160 96 156 88 156H36Z"/></g></svg>교무실 TV</span><span id="tie"></span></div>
+    <div id="tv"><div class="live" id="wall"></div></div>
+    <div id="up"></div>
+    <div id="only" hidden><b>지금은 보기만 됩니다</b>TV를 바꾸려면 받으신 전용 링크로 열어 주세요.</div>
+    <section class="ahead"><h2>앞으로 나올 화면</h2><ol></ol></section>
+  </aside>
+  <main>
+    <div id="tabs" role="tablist"><button role="tab" data-tab="screens">화면 고르기</button><button role="tab" data-tab="calendar">날짜 정하기</button></div>
+    <section id="screens"></section>
+    <section id="calendar" hidden>
+      <div id="picking" hidden></div>
+      <div id="month"><h2></h2><button class="arrow back" aria-label="이전 달"></button><button class="arrow" aria-label="다음 달"></button></div>
+      <div id="days"></div><ol id="legend"></ol><ol id="school"></ol>
+      <section class="ahead"><h2>앞으로 나올 화면</h2><ol></ol></section>
+    </section>
+  </main>
+</div>
+<dialog id="big" aria-labelledby="name"></dialog>
+<dialog id="dayBox" aria-labelledby="dayName"></dialog>
+<div id="say" role="status"></div>
 <script src="../themes/plan.js"></script>
+<script src="../themes/agenda.js"></script>
 <script src="posters.js"></script>
 <script src="../themes/full.js"></script>
-<script>
-/* Everything on one screen: the drafts to choose from, and below them the whole year. Works with the arrows and OK of a remote control, with its pointer, and with a finger */
-const $ = id => document.getElementById(id), day = q => { const [m, d] = q.split("-").map(Number); return `${m}월 ${d}일`; }, span = p => `${day(p.from)} – ${day(p.to)}`, months = p => { const a = +p.from.slice(0, 2), b = +p.to.slice(0, 2); return a === b ? a + "월" : `${a}–${b}월`; };
-/* the season of today, or else the next one that has screens to choose from; ?s=winter asks for another */
-const rich = p => p.drafts && p.drafts.length > 1, from = PLAN.indexOf(themeOf(new Date())), wanted = new URLSearchParams(location.search).get("s"), next = PLAN.find(p => p.id === wanted && rich(p)) || PLAN.slice(from).concat(PLAN.slice(0, from)).find(rich), image = f => `img/${f.replace(/^themes\/|\/?(index)?\.html$/g, "").replace("/", "-")}.jpg`, sets = screensOf(next), days = dayScreens(), nameOf = f => { for (const p of PLAN) for (const d of p.drafts || []) if (d[0] === f) return d[2]; return ""; }, mark = sets.length > 1 ? "돌려 쓰는 화면" : "정해진 화면";
-$("title").innerHTML = `${next.name} 화면 고르기<span>${span(next)}, 지금은 ${sets.length > 1 ? `${sets.length}개를 ${PACES[roundOf()]}마다 돌려 씁니다` : nameOf(sets[0]) || "아직 없음"}${Object.keys(days).filter(k => k >= dayKeyOf(new Date())).sort().slice(0, 2).map(k => ` · ${+k.slice(5, 7)}월 ${+k.slice(8)}일은 ${nameOf(days[k])}`).join("")}</span>`; const many = next.drafts.length > 5; $("choose").className = many ? "many" : ""; $("drafts").style.setProperty("--n", many ? Math.ceil(next.drafts.length / 2) : Math.max(4, next.drafts.length));
-$("drafts").innerHTML = next.drafts.map(([f, n, style, more], i) => `<a data-d="${i}" href="../${f}?preview"><div class="pic"><img src="${image(f)}" alt="">${sets.includes(f) ? `<i>${mark}</i>` : ""}</div><p>${n ? `<b>${n}</b>` : ""}<span>${style}</span>${more ? `<small>${more}</small>` : ""}</p></a>`).join("");
-const about = e => { const a = e.target.closest && e.target.closest("[data-d]"); if (!a) return; const [f, n, style, more] = next.drafts[a.dataset.d]; $("about").innerHTML = `${n ? `<em>${n}</em>` : ""}<b>${style}</b><p>${more || ""}</p><small>${sets.includes(f) ? (sets.length > 1 ? "돌려 쓰는 화면입니다" : "지금 정해진 화면입니다") : "확인을 누르면 크게 보고<br>정할 수 있습니다"}</small>`; }; addEventListener("focusin", about); addEventListener("mouseover", about);
-const year = PLAN; $("year").innerHTML = year.map((p, i) => `<a data-i="${i}" ${rich(p) ? `href="./?s=${p.id}"` : p.page ? `href="../${screenOf(p)}?preview"` : 'tabindex="0"'}><div class="pic">${p.page || rich(p) ? `<img src="${image(screenOf(p) || p.drafts[0][0])}" alt="">` : POSTERS[p.id]}${rich(p) ? `<i>${p.drafts.length}개</i>` : ""}</div><p><b>${months(p)}</b><span>${p.name}</span></p></a>`).join("");
-const tell = e => { const a = e.target.closest && e.target.closest("[data-i]"); if (a) { const p = year[a.dataset.i]; $("say").textContent = `${p.name}, ${span(p)}. ${p.style}${p.page || rich(p) ? "" : " (예정)"}`; } };
-$("say").textContent = "그림은 방향을 보여 주는 스케치이고, 때가 되면 시안으로 만듭니다"; addEventListener("focusin", tell); addEventListener("mouseover", tell);
-$("now").onclick = e => { try { if (parent !== window && parent.home) { e.preventDefault(); parent.home(); } } catch (q) {} };
-if (!TV && !hall.fullscreenEnabled) $("wide").remove(); else { const say = () => { try { $("wide").textContent = isFull() ? "전체 화면 끄기" : "전체 화면"; } catch (e) {} }; $("wide").onclick = full; for (const n of ["fullscreenchange", "webkitfullscreenchange"]) hall.addEventListener(n, say); say(); }
-/* the arrows go to the nearest picture in that direction */
-const all = [...document.querySelectorAll("a, button")], at = a => { const r = (a.querySelector(".pic") || a).getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; };
-addEventListener("keydown", e => {
-  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], here = document.activeElement; if (!d) return; e.preventDefault(); if (!all.includes(here)) { $("drafts").firstChild.focus(); return; }
-  const [x, y] = at(here); let best = null, least = 1e9; for (const a of all) if (a !== here) { const [X, Y] = at(a), go = (X - x) * d[0] + (Y - y) * d[1], off = Math.abs((X - x) * d[1]) + Math.abs((Y - y) * d[0]); if (go > 20 && (d[1] || off < 60)) { const far = d[1] ? go * 3 + off : go; if (far < least) { least = far; best = a; } } } if (best) best.focus();
-});
-$("drafts").firstChild.focus({ preventScroll: true });
-</script>
+<script src="../themes/link.js"></script>
+<script src="desk.js"></script>
 </body>
 </html>

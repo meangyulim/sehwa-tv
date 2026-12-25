@@ -14,19 +14,37 @@ const PLAN = [
   { id: "christmas", name: "크리스마스", from: "12-01", to: "12-25", style: "기호로 그린 트리", tint: ["#0b0f17", "#2f8f4e", "#a9d0ff"], page: "themes/christmas/index.html", drafts: [["themes/christmas/index.html", "지금 화면", "기호로 그린 트리"]] },
 ];
 const themeOf = (d = new Date()) => { const k = String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); return PLAN.find(p => p.from <= p.to ? k >= p.from && k <= p.to : k >= p.from || k <= p.to); };
-/* what this browser remembers: what is chosen with the remote control is kept in it alone */
-const stored = (k, or) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? or : v; } catch (e) { return or; } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
-/* the screens of a season: those chosen with the remote control, else `page`. Several take turns. A choice ends when the plan gets another `page` */
-const screensOf = p => { const v = stored("screen-" + p.id, []), [pages, was] = Array.isArray(v) ? v : [], list = [].concat(pages || []).filter(f => (p.drafts || []).some(d => d[0] === f)); return was === p.page && list.length ? list : p.page ? [p.page] : []; };
-/* how long each of several stays, in minutes */
-const ROUNDS = [10, 30, 60, 1440], PACES = { 10: "10분", 30: "30분", 60: "1시간", 1440: "하루" }, roundOf = () => { const n = +stored("round", 10); return ROUNDS.includes(n) ? n : 10; };
-const screenOf = (p, d = new Date()) => { const l = screensOf(p); return l.length ? l[Math.floor((d.getTime() - d.getTimezoneOffset() * 6e4) / (roundOf() * 6e4)) % l.length] : p.page; };
-const choose = (p, page) => store("screen-" + p.id, [page, p.page]) && screensOf(p).join() === page;
-/* into the round of a season, or out of it: the screens that take turns after that */
-const takeTurns = (p, page) => { const l = screensOf(p); store("screen-" + p.id, [l.includes(page) ? l.filter(f => f !== page) : l.concat(page), p.page]); return screensOf(p); };
-/* a screen for one day ("2027-02-21"), whatever the season; without a page the day is given back. Days gone by are forgotten */
-const dayKeyOf = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-const dayScreens = () => { const all = stored("days", {}), out = {}; for (const k in all) if (PLAN.some(p => (p.drafts || []).some(q => q[0] === all[k]))) out[k] = all[k]; return out; };
-const setDayScreen = (k, page) => { const all = dayScreens(), today = dayKeyOf(new Date()); for (const q in all) if (q < today && q !== k) delete all[q]; if (page) all[k] = page; else delete all[k]; return store("days", all); };
-/* the screen of the day: the one set for that very day, else the season's. Where a season has none yet, the one before it stays */
-const pageOf = d => { const one = dayScreens()[dayKeyOf(d)]; if (one) return one; let i = PLAN.indexOf(themeOf(d)); for (let n = PLAN.length; n--; i = (i || PLAN.length) - 1) { const s = screenOf(PLAN[i], d); if (s) return s; } };
+/* ── what was chosen, and what follows from it ── */
+const { isScreen, dayKeyOf, screensOf, ROUNDS, PACES, roundOf, setRound, screenOf, choose, takeTurns, dayScreens, setDayScreen, seasonOf, pageOf, showNow, WORDS } = (() => {
+  /* what this browser remembers */
+  const stored = (k, or) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? or : v; } catch (e) { return or; } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  /* everything that was chosen, with the remote control or on a telephone (themes/link.js): thing → [what, when]. Of two words on the same thing the later one counts, so they can come from several places in any order.
+     "winter": [[screens], the plan's page at that time]    "round": minutes    "2027-02-21": the screen of that day, "" if it was given back */
+  const isScreen = f => PLAN.some(p => (p.drafts || []).some(d => d[0] === f)), isDay = k => /^\d{4}-\d\d-\d\d$/.test(k), dayKeyOf = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const sound = (k, v) => Array.isArray(v) && v[1] > 0 && v[1] < Date.now() + 864e5 && (isDay(k) ? v[0] === "" || isScreen(v[0]) : k === "round" ? v[0] > 0 : PLAN.some(p => p.id === k) && Array.isArray(v[0]) && typeof v[0][1] === "string" && [].concat(v[0][0]).every(f => typeof f === "string"));
+  const mine = () => { const v = stored("said", null), all = {}; if (v && typeof v === "object") { for (const k in v) if (sound(k, v[k])) all[k] = v[k]; return all; }
+    for (const p of PLAN) all[p.id] = [stored("screen-" + p.id, 0), 1]; all.round = [stored("round", 0), 1]; const days = stored("days", 0); for (const k in days || {}) all[k] = [days[k], 1]; for (const k in all) if (!sound(k, all[k])) delete all[k]; return all; };      // as it was kept before
+  const merged = (a, b) => { const all = Object.assign({}, a); for (const k in b || {}) if (sound(k, b[k]) && !(all[k] && all[k][1] >= b[k][1])) all[k] = b[k]; return all; };
+  let theirs = {};                                              // what the television has told (preview/index.html): shown there, but not passed on as one's own
+  const said = () => merged(mine(), theirs);
+  const keep = all => { const old = dayKeyOf(new Date(Date.now() - 1728e5)), out = {}; for (const k in all) if (!isDay(k) || k > old) out[k] = all[k]; return store("said", out); };
+  const say = (k, v) => { const was = said()[k], all = mine(); all[k] = [v, Math.max(Date.now(), was ? was[1] + 1 : 0)]; return keep(all); };
+  /* the screens of a season: those chosen, else `page`. Several take turns. A choice ends when the plan gets another `page` */
+  const screensOf = p => { const [pages, was] = (said()[p.id] || [[]])[0], list = [].concat(pages || []).filter(f => (p.drafts || []).some(d => d[0] === f)); return was === p.page && list.length ? list : p.page ? [p.page] : []; };
+  /* how long each of several stays, in minutes */
+  const ROUNDS = [10, 30, 60, 1440], PACES = { 10: "10분", 30: "30분", 60: "1시간", 1440: "하루" }, roundOf = () => { const n = +(said().round || [10])[0]; return ROUNDS.includes(n) ? n : 10; }, setRound = n => say("round", n);
+  const screenOf = (p, d = new Date()) => { const l = screensOf(p); return l.length ? l[Math.floor((d.getTime() - d.getTimezoneOffset() * 6e4) / (roundOf() * 6e4)) % l.length] : p.page; };
+  const choose = (p, page) => say(p.id, [[].concat(page), p.page]);
+  /* into the round of a season, or out of it: the screens that take turns after that */
+  const takeTurns = (p, page) => { const l = screensOf(p); choose(p, l.includes(page) ? l.filter(f => f !== page) : l.concat(page)); return screensOf(p); };
+  /* a screen for one day ("2027-02-21"), whatever the season; without a page the day is given back */
+  const dayScreens = () => { const all = said(), out = {}; for (const k in all) if (isDay(k) && all[k][0]) out[k] = all[k][0]; return out; };
+  const setDayScreen = (k, page) => say(k, page || "");
+  /* the season whose screens are up on a day: where one has none yet, the one before it stays */
+  const seasonOf = d => { let i = PLAN.indexOf(themeOf(d)); for (let n = PLAN.length; n--; i = (i || PLAN.length) - 1) if (screensOf(PLAN[i]).length) return PLAN[i]; };
+  /* the screen of the day: the one set for that very day, else the season's */
+  const pageOf = d => { const p = seasonOf(d); return dayScreens()[dayKeyOf(d)] || p && screenOf(p, d); };
+  /* this one, now: for the rest of the season if it belongs to it, else for today */
+  const showNow = (page, d = new Date()) => { const p = seasonOf(d), k = dayKeyOf(d); if (!p || !p.drafts.some(q => q[0] === page)) return setDayScreen(k, page); return choose(p, page) && (!dayScreens()[k] || setDayScreen(k, "")); };
+  return { isScreen, dayKeyOf, screensOf, ROUNDS, PACES, roundOf, setRound, screenOf, choose, takeTurns, dayScreens, setDayScreen, seasonOf, pageOf, showNow, WORDS: { mine, merged, keep, told: all => theirs = merged({}, all) } };
+})();

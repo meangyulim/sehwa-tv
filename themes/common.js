@@ -1,5 +1,5 @@
 /* What every theme shares: the clock, the month, the school calendar, the weather in Seoul, and a small, plain WebGL stage that also runs on a television set.
-   For trying things out: ?now=2027-01-04T08:20  ?wx=snow|rain|cloud|clear|dust  ?t=60 (stands still at that second)  ?preview (buttons for the remote control) */
+   For trying things out: ?now=2027-01-04T08:20  ?wx=snow|rain|cloud|clear|dust  ?t=60 (stands still at that second) */
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = k => { k = clamp(k); return k * k * (3 - 2 * k); }, TAU = Math.PI * 2;
 const START = Date.now(), SET = Q.get("now") ? new Date(Q.get("now")).getTime() : 0, now = () => SET ? new Date(SET + Date.now() - START) : new Date(), pad = n => String(n).padStart(2, "0"), key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -68,7 +68,7 @@ function ask(n) { const [url, read] = SERVICES[n]; let done = false; const again
 if (TRY) { const w = TRY; Object.assign(sky, { clear: { cloud: 0 }, cloud: { cloud: 1 }, snow: { snow: .8, cloud: .8 }, rain: { rain: .8, cloud: .9 }, dust: { dust: 1, cloud: .4 } }[w]); $("sky").textContent = { clear: "2° 맑음, 미세먼지 좋음", cloud: "1° 흐림, 미세먼지 보통", snow: "−3° 눈, 미세먼지 좋음", rain: "4° 비, 미세먼지 좋음", dust: "3° 구름 조금, 미세먼지 나쁨" }[w] || ""; }
 if (location.protocol !== "about:" && (!TRY || MORE)) for (const n in SERVICES) ask(n);
 if (MORE && location.protocol !== "about:") askMeals();
-let tried;                                                   // the preview may ask for another weather: undefined outside the preview, null: as it is
+let tried; window.weather = w => tried = w;                  // the page that shows a screen before it is chosen may ask for another weather: undefined elsewhere, null: as it is
 function follow(k) {
   const d = now(), h = d.getHours() + d.getMinutes() / 60; sky.night = 1 - smooth((h - sky.rise + .7) / 1.2) * smooth((sky.set + .7 - h) / 1.2);
   const to = tried ? Object.assign({ snow: 0, rain: 0, cloud: .25, dust: 0, night: 0 }, tried) : sky; for (const n in wx) wx[n] += (to[n] - wx[n]) * (tried === undefined ? k : Math.max(k, .035)); document.body.classList.toggle("dark", wx.night > .65);     // a theme may give the words other colours after sunset
@@ -135,47 +135,24 @@ function run(draw) {
   canvas.addEventListener("webglcontextlost", e => e.preventDefault()); canvas.addEventListener("webglcontextrestored", () => location.reload());
 }
 
-/* ── the menu, made for a remote control. OK: full screen, and once there, the menu. The arrows open it and move from button to button, OK presses, Back closes it (in the preview: returns to the list).
-   With the pointer of the remote, or a mouse, the same large buttons can be aimed at. It leaves by itself ── */
-const ROOT = location.pathname.replace(/themes\/.*/, "");
+/* ── the menu, made for a remote control. OK: full screen, and once there, the menu. The arrows open it and move from button to button, OK presses, Back closes it.
+   With the pointer of the remote, or a mouse, the same large buttons can be aimed at. It leaves by itself. The television only picks its screen (preview/tv.html); everything else is done on a telephone or a computer (preview/) ── */
 {
-  const bar = document.createElement("div"), looking = Q.has("preview"), button = (label, act) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { act(b); show(); }; bar.append(b); return b; }; bar.id = "look"; document.body.append(bar);
-  const list = () => location.href = ROOT + "preview/" + (((PLAN.find(p => (p.drafts || []).some(d => location.pathname.endsWith(d[0]))) || {}).id || "") && "?s=" + PLAN.find(p => (p.drafts || []).some(d => location.pathname.endsWith(d[0]))).id), home = () => { try { if (parent !== window && parent.home) { parent.home(); return; } } catch (e) {} location.href = ROOT; };
-  const note = (text, ms) => { const d = document.createElement("div"), off = () => { d.classList.remove("on"); setTimeout(() => d.remove(), 900); }; if ($("hint")) $("hint").remove(); d.id = "hint"; d.textContent = text; document.body.append(d); setTimeout(() => d.classList.add("on"), 50); setTimeout(off, ms); return off; };
+  const bar = document.createElement("div"), button = (label, act) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { act(b); show(); }; bar.append(b); return b; }; bar.id = "look"; document.body.append(bar);
+  const list = () => location.href = location.pathname.replace(/themes\/.*/, "") + (TV ? "preview/tv.html" : "preview/");
+  const note = (text, ms) => { const d = document.createElement("div"), off = () => { d.classList.remove("on"); setTimeout(() => d.remove(), 900); }; d.id = "hint"; d.textContent = text; document.body.append(d); setTimeout(() => d.classList.add("on"), 50); setTimeout(off, ms); return off; };
   const fullButton = () => { if (!TV && !hall.fullscreenEnabled) return; const b = button("", () => { full(); setTimeout(close, 600); }), say = () => { try { b.textContent = isFull() ? "전체 화면 끄기" : "전체 화면"; } catch (e) {} }; for (const n of ["fullscreenchange", "webkitfullscreenchange"]) hall.addEventListener(n, say); say(); return b; };
-  let hide, x = null, y, first, wide, tier = 0, quiet = () => {}, retreat = null; const open = () => !document.body.classList.contains("idle"), close = () => { document.body.classList.add("idle"); if (bar.contains(document.activeElement)) document.activeElement.blur(); quiet(0); }, show = (ms = 7000) => { document.body.classList.remove("idle"); clearTimeout(hide); hide = setTimeout(close, ms); };
-  if (looking) {
-    const theme = PLAN.find(p => (p.drafts || []).some(d => location.pathname.endsWith(d[0]))), all = theme ? theme.drafts : [["", document.title]], here = theme ? all.findIndex(d => location.pathname.endsWith(d[0])) : 0, LOOKS = [["지금 날씨", null], ["눈 오는 날", { snow: .85, cloud: .7 }], ["비 오는 날", { rain: .8, cloud: .9 }], ["해 진 뒤", { night: 1 }]];
-    let look = clamp(+Q.get("look") || 0, 0, 3) | 0; const go = n => location.href = ROOT + all[(here + n + all.length) % all.length][0] + "?preview&look=" + look; tried = LOOKS[look][1];
-    const b = document.createElement("b"); b.textContent = all[here].slice(1, 3).filter(q => q).join(", "); bar.append(b); if (all.length > 1) { button("이전", () => go(-1)); first = button("다음", () => go(1));
-      /* what is chosen stays in this browser: this screen alone, from now on or from the day its season begins; or one of several that take turns; or the screen of one day.
-         The button opens a second row of buttons for these, and that one a third for the day */
-      const page = all[here][0], name = f => (all.find(d => d[0] === f) || [])[2] || "", lost = "이 브라우저는 고른 화면을 기억하지 못합니다", said = d => `${d.getMonth() + 1}월 ${d.getDate()}일`, title = b.textContent, t0 = now(); let day = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate()), made = false, only, round, pace, later, fix;
-      const label = () => { const l = screensOf(theme), mine = l.includes(page); keep.textContent = mine ? l.length > 1 ? "돌려 쓰는 화면" : "정해진 화면" : "이 화면으로 정하기"; if (!made) return; only.textContent = mine && l.length === 1 ? "이 화면만 쓰는 중" : "이 화면만 쓰기"; round.textContent = mine && l.length > 1 ? "돌려 쓰기에서 빼기" : "돌려 쓰기에 넣기"; pace.textContent = "바꾸는 간격: " + PACES[roundOf()]; fix.textContent = dayScreens()[dayKeyOf(day)] === page ? "이 날 지우기" : "이 날에 쓰기"; };
-      quiet = n => { tier = n; for (const q of bar.querySelectorAll("button")) q.hidden = +(q.dataset.at || 0) !== n; b.hidden = n === 1; b.textContent = n === 2 ? `${said(day)} ${DAYS[day.getDay()]}요일` : title; };
-      const tierTo = (n, to) => { quiet(n); label(); show(n ? 20000 : 7000); (to || bar.querySelector("button:not([hidden])")).focus(); }, sub = (n, text, act) => { const q = button(text, act); q.dataset.at = n; q.hidden = true; return q; };
-      const make = () => { made = true;
-        only = sub(1, "", () => { const kept = choose(theme, page), on = pageOf(now()) === page; label(); note(!kept ? lost : (TV ? "이 TV" : "이 기기") + `의 ${theme.name} 화면으로 정했습니다` + (on ? "" : `\n${+theme.from.slice(0, 2)}월 ${+theme.from.slice(3)}일부터 나옵니다`), 5000); if (kept && on) setTimeout(home, 2600); });
-        round = sub(1, "", () => { const l0 = screensOf(theme), was = l0.includes(page); if (was && l0.length === 1) { note("이미 이 화면이 나오고 있습니다\n다른 화면에서도 넣으면 번갈아 나옵니다", 6000); return; } const l = takeTurns(theme, page), on = l.includes(page); label(); note(on === was ? lost : on ? `${theme.name} 화면 ${l.length}개를 ${PACES[roundOf()]}마다 돌려 씁니다` : "돌려 쓰기에서 뺐습니다" + (l.length === 1 ? `\n이제 ${name(l[0])}만 나옵니다` : ""), 5000); });
-        pace = sub(1, "", () => { store("round", ROUNDS[(ROUNDS.indexOf(roundOf()) + 1) % ROUNDS.length]); label(); }); sub(1, "날짜 정해 쓰기", () => tierTo(2, later)); sub(1, "뒤로", () => tierTo(0, keep));
-        const move = n => { const d = new Date(day.getFullYear(), day.getMonth(), day.getDate() + n), t = now(); if (d >= new Date(t.getFullYear(), t.getMonth(), t.getDate()) && d - t < 366 * 864e5) day = d; quiet(2); label(); };
-        sub(2, "하루 전", () => move(-1)); later = sub(2, "하루 뒤", () => move(1)); sub(2, "한 주 뒤", () => move(7));
-        fix = sub(2, "", () => { const k = dayKeyOf(day), mine = dayScreens()[k] === page, ok = setDayScreen(k, mine ? null : page), today = k === dayKeyOf(now()); label(); note(!ok ? lost : mine ? `${said(day)}에 정한 화면을 지웠습니다` : `${said(day)}에는 이 화면이 나옵니다` + (today ? "\n지금부터 나옵니다" : ""), 5000); if (ok && today) setTimeout(home, 2600); });
-        sub(2, "뒤로", () => tierTo(1)); };
-      const keep = button("", () => { if (!made) make(); tierTo(1); }); retreat = () => tierTo(tier - 1, tier === 1 ? keep : undefined); label(); }
-    const air = button("날씨: " + LOOKS[look][0], () => { look = (look + 1) % 4; tried = LOOKS[look][1]; air.textContent = "날씨: " + LOOKS[look][0]; }); air.className = "air"; wide = fullButton(); button("목록", list);
-  } else { first = fullButton(); first = button("다른 화면 보기", list) && first || bar.lastChild; }
-  /* a work opened on a television: OK makes it large first */
-  const start = () => TV && wide && !isFull() ? wide : first, pick = n => { const all = [...bar.querySelectorAll("button:not([hidden])")], at = all.indexOf(document.activeElement); (at < 0 ? start() : all[(at + n + all.length) % all.length]).focus(); };
+  let hide, x = null, y; const open = () => !document.body.classList.contains("idle"), close = () => { document.body.classList.add("idle"); if (bar.contains(document.activeElement)) document.activeElement.blur(); }, show = (ms = 7000) => { document.body.classList.remove("idle"); clearTimeout(hide); hide = setTimeout(close, ms); };
+  const first = button(TV ? "화면 바꾸기" : "화면 고르기", list), wide = fullButton(), start = () => TV && wide && !isFull() ? wide : first, pick = n => { const all = [...bar.children], at = all.indexOf(document.activeElement); (at < 0 ? start() : all[(at + n + all.length) % all.length]).focus(); };
   addEventListener("keydown", e => {
     const k = e.key, on = bar.contains(document.activeElement) && open(); if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(k)) { pick(on ? (k === "ArrowLeft" || k === "ArrowUp" ? -1 : 1) : 0); show(); }
     else if (k === "Enter") { if (on) { show(); return; } if (!isFull()) full(); else { show(); start().focus(); } }      // on a button the browser presses it itself
-    else if (["Escape", "Backspace", "XF86Back", "GoBack"].includes(k) || e.keyCode === 10009) { if (tier && retreat) retreat(); else if (looking) list(); else if (open()) close(); else return; }
+    else if (["Escape", "Backspace", "XF86Back", "GoBack"].includes(k) || e.keyCode === 10009) { if (open()) close(); else return; }
     else if (k.toLowerCase() === "f") full(); else return; e.preventDefault();
   });
-  addEventListener("mousemove", e => { if (x !== null && (x !== e.screenX || y !== e.screenY)) show(TV ? 7000 : 4000); x = e.screenX; y = e.screenY; }); addEventListener("click", e => { if (bar.contains(e.target) || TV && !isFull()) return; show(); if (TV) first.focus(); }); if (!TV && !looking) addEventListener("dblclick", full);
-  if (looking) { show(9000); const b = start(); b && b.focus(); } else document.body.classList.add("idle");
-  if (TV && !looking) setTimeout(() => { if (!isFull()) hall.addEventListener("fullscreenchange", note("리모컨 확인 버튼을 누르면 전체 화면이 됩니다", 9000)); }, 2500);
+  addEventListener("mousemove", e => { if (x !== null && (x !== e.screenX || y !== e.screenY)) show(TV ? 7000 : 4000); x = e.screenX; y = e.screenY; }); addEventListener("click", e => { if (bar.contains(e.target) || TV && !isFull()) return; show(); if (TV) first.focus(); }); if (!TV) addEventListener("dblclick", full);
+  document.body.classList.add("idle");
+  if (TV) setTimeout(() => { if (!isFull()) hall.addEventListener("fullscreenchange", note("리모컨 확인 버튼을 누르면 전체 화면이 됩니다", 9000)); }, 2500);
 }
 const awake = () => { if (navigator.wakeLock && document.visibilityState === "visible") navigator.wakeLock.request("screen").catch(() => {}); }; document.addEventListener("visibilitychange", awake); awake();

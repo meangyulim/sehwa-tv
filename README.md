@@ -1,10 +1,13 @@
 # sehwa-tv
 
 https://meangyulim.github.io/sehwa-tv/ : the screen of the season, changing by itself with the date
-https://meangyulim.github.io/sehwa-tv/preview/ : drafts and the plan of the year
+https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the computer: what is up now, the screens to choose from, the calendar
 
 - `index.html`: the frame that picks the screen of the day from `themes/plan.js`
-- `themes/plan.js`: the year. `page` is the screen shown in that period, `drafts` are those that can be chosen with the remote control: one alone, several that take turns (every ten minutes, half hour, hour or day), or one for a single day; what is chosen is kept in that browser alone
+- `themes/plan.js`: the year. `page` is the screen shown in that period, `drafts` are those that can be chosen: one alone, several that take turns (every ten minutes, half hour, hour or day), or one for a single day
+- `preview/index.html`, `desk.js`, `desk.css`: the page for the telephone and the computer. `preview/tv.html`: the pictures the television itself offers; its remote control picks a screen and nothing else
+- `themes/link.js`: how a choice gets from the telephone to the television. It is a signed letter in a public drop (textdb.dev); the television reads it four times a minute, throws away what is not signed, and leaves a note of what it shows. The key to sign with is only in the link the staff room uses (`preview/#…`) and must never be put into this repository. If the link gets into the wrong hands: make a new pair of keys and put the public half (`x`, `y`) into `link.js`. If the drop goes away, only `call` there has to change; the television then keeps to what it knows, and to its remote control
+- `tv/tests/`: `choice.js` (remote control), `phone.js` (telephone to television, with a drop of its own), `season.js`, `works.js`, `sky.js`
 - `themes/newyear/dot.html`, `line.html`, `plane.html`, `light.html`: four works for 2027, the year of the red sheep; `themes/art.js` is what they share
 - `themes/newyear/zodiac.html`: the rabbit of the school reads, and the animals of the last years hop out of its book. The drawings and the game are in `themes/newyear/zodiac/`; after a change of a drawing run `pack.js` there
 - `themes/newyear/pixel.html`: the rabbit and the sheep walk through the twelve months, drawn dot by dot like a game of a pocket console. `themes/newyear/pixel/year.js` holds the months, the other files there the drawings (`pack.js` puts them on one sheet)
