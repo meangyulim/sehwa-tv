@@ -184,7 +184,7 @@ addEventListener("dblclick", full);
   sign.addEventListener("mousedown", e => e.preventDefault());       // never takes the keyboard
   sign.addEventListener("click", full); sign.addEventListener("dblclick", e => e.stopPropagation());
   hall.addEventListener("fullscreenchange", show); show();
-  if (!hall.fullscreenEnabled) sign.remove(); }
+  if (!hall.fullscreenEnabled) sign.style.display = "none"; }      // Safari on an iPhone has no full screen for pages; the sign stays in its place, for the next one stands beside it
 /* the sign of the other screens of the year: a small sheet of pictures */
 if (location.protocol !== "file:" && !window.wallpaperRegisterAudioListener) { const sign = document.createElement("a"); sign.id = "others"; sign.href = "../../preview/"; sign.setAttribute("aria-label", "Other screens"); sign.textContent = "┌┬┐\\n└┴┘"; $("full").after(sign); }
 let idle, seenX = null, seenY; addEventListener("mousemove", e => { if (seenX !== null && (e.screenX !== seenX || e.screenY !== seenY)) { document.body.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add("idle"), 2500); } seenX = e.screenX; seenY = e.screenY; });
