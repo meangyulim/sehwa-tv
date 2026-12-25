@@ -3,7 +3,7 @@
    No outline: light on forms. Every part is one closed curve, lit from the upper left; its shadow is a soft crescent laid over the far side (crescent), never a glow from the middle of the part.
    Painted once into a picture of its own for every pose and size (picture), which a screen then sets down where it wants it (draw): nothing here is worked out again in a frame.
    Lengths are pixels at size 1; the rabbit stands on (0, 0) and is 316 high with its ears.
-   o: pose "stand" | "neat" (paws together) | "wave" | "read" | "sit" (on an edge at the hem of its skirt, legs hanging), tilt (of its head, in radians), book (in its paws; "read" has it anyway), mood "" | "glad" | "sleepy", pale (a soft shadow around the whole of it, for a light ground) */
+   o: pose "stand" | "neat" (paws together) | "wave" | "read" | "sit" (on an edge at the hem of its skirt, legs hanging; sit: true does the same for any pose), tilt (of its head, in radians), book (in its paws; "read" has it anyway), mood "" | "glad" | "sleepy", pale (a soft shadow around the whole of it, for a light ground) */
 const SEHWA_RABBIT = (() => {
   const TAU = Math.PI * 2, P = d => new Path2D(d), E = (x, y, rx, ry, rot) => { const p = new Path2D(); p.ellipse(x, y, rx, ry, rot || 0, 0, TAU); return p; }, W = 400, H = 440, OX = 200, OY = 345;
   const rr = (x, y, w, h, r) => P("M" + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + (x + r) + "Q" + x + "," + (y + h) + " " + x + "," + (y + h - r) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "Z");
@@ -23,7 +23,7 @@ const SEHWA_RABBIT = (() => {
   /* the emblem of the school, as common.js keeps it; a ring with a reader in it where that is not at hand */
   function mark(q, x, y, r) { q.save(); q.translate(x, y); if (typeof EMBLEM === "undefined") { q.lineWidth = r * .16; q.beginPath(); q.arc(0, 0, r * .9, 0, TAU); q.stroke(); q.beginPath(); q.arc(0, -r * .5, r * .18, 0, TAU); q.fill(); q.fillRect(-r * .55, -r * .2, r * .5, r * .45); q.fillRect(r * .05, -r * .2, r * .5, r * .45); }
     else { q.scale(r / EMBLEM.r, r / EMBLEM.r); q.translate(-EMBLEM.x, -EMBLEM.y); q.lineWidth = 8; q.beginPath(); q.arc(EMBLEM.x, EMBLEM.y, 90, 0, TAU); q.stroke(); q.beginPath(); q.arc(109.7, 57.6, 17.4, 0, TAU); q.fill(); q.fill(new Path2D(EMBLEM.book)); q.fill(new Path2D(EMBLEM.name)); } q.restore(); }
-  function paint(q, o) { const mood = o.mood || "", pose = o.pose || "stand", sit = pose === "sit", book = pose === "read" || o.book, lean = f => { q.save(); q.translate(0, -100); q.rotate(o.tilt || 0); q.translate(0, 100); f(); q.restore(); };
+  function paint(q, o) { const mood = o.mood || "", pose = o.pose || "stand", sit = pose === "sit" || o.sit, book = pose === "read" || o.book, lean = f => { q.save(); q.translate(0, -100); q.rotate(o.tilt || 0); q.translate(0, 100); f(); q.restore(); };
     const fur = (p, dx, dy, blur) => { q.fillStyle = "#fcfcff"; q.fill(p); crescent(q, p, FUR, dx, dy, blur); rim(q, p, "rgba(126,130,206,.26)", 2.6); }, round = (x, y, r) => { q.beginPath(); q.arc(x, y, r, 0, TAU); q.fill(); };
     q.lineCap = q.lineJoin = "round";
     /* ears, behind the head: hollow, so their inside is dark on the side of the light */
@@ -61,7 +61,7 @@ const SEHWA_RABBIT = (() => {
     { const k = E(0, .5, 5.2, 6.3); q.fillStyle = "#ffd050"; q.fill(k); crescent(q, k, "rgba(224,134,24,.6)", -2, -2, 2.5); } q.restore();
     if (pose === "wave") limb(27, -97, 92, -141, 13, 13); }
   const cache = {};
-  function picture(o, s) { const key = JSON.stringify([o.pose, o.mood, o.book, o.tilt, s]); if (cache[key]) return cache[key]; const c = document.createElement("canvas"), q = c.getContext("2d"); c.width = tmp.width = Math.ceil(W * s); c.height = tmp.height = Math.ceil(H * s); S = s; q.setTransform(s, 0, 0, s, OX * s, OY * s); paint(q, o); return cache[key] = c; }
+  function picture(o, s) { const key = JSON.stringify([o.pose, o.mood, o.book, o.tilt, o.sit, s]); if (cache[key]) return cache[key]; const c = document.createElement("canvas"), q = c.getContext("2d"); c.width = tmp.width = Math.ceil(W * s); c.height = tmp.height = Math.ceil(H * s); S = s; q.setTransform(s, 0, 0, s, OX * s, OY * s); paint(q, o); return cache[key] = c; }
   /* (x, y): where it stands; k: its size */
   function draw(a, x, y, k, o) { o = o || {}; const m = a.getTransform(), c = picture(o, Math.round(Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) * k * 50) / 50); a.save(); if (o.pale) { a.shadowColor = "rgba(70,60,120,.30)"; a.shadowBlur = 14 * k; a.shadowOffsetY = 3 * k; } a.drawImage(c, x - OX * k, y - OY * k, W * k, H * k); a.restore(); }
   return { draw, picture };

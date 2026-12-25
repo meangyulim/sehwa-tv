@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>달토끼</title>
+<link rel="stylesheet" href="../common.css">
+<style>
+  :root, body.dark { --ground: #101640; --ink: #f6f8ff; --soft: #b9c6e8; --red: #ffb3b8; --hot: #ffd36a; --on: #25376c; --glow: #ffd36a; --face: Jua; --bold: 400; --halo: 0 0 calc(var(--u) * .8) rgba(12, 18, 58, .95); }
+  #clock { letter-spacing: 0; } #date { font-weight: 400; } #agenda li:nth-child(n+6) { display: none; }
+  #phase { position: absolute; left: 50%; top: calc(var(--u) * 71.4); width: calc(var(--u) * 60); margin-left: calc(var(--u) * -30); text-align: center; white-space: nowrap; color: var(--soft); font-size: calc(var(--u) * 2.3); text-shadow: var(--halo); transition: opacity 2.5s; } #phase b { color: var(--hot); font-weight: 400; font-size: calc(var(--u) * 2.9); margin-right: .45em; } .bare #phase { opacity: 0; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #101640; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more>
+<canvas id="scene"></canvas>
+<div id="phase"></div>
+<script src="../plan.js"></script>
+<script src="../agenda.js"></script>
+<script src="../full.js"></script>
+<script src="../common.js"></script>
+<script src="../art.js"></script>
+<script src="../cast/more.js"></script>
+<script src="../cast/rabbit.js"></script>
+<script src="../cast/stage.js"></script>
+<script>
+/* The rabbit of Sehwa lives in the moon, as on the badge of the school. Tonight's moon is the moon of the day: as much of it is lit as is lit in the sky, on the side on which it is lit, and it lies on its back like a boat, so that the rabbit can sit in it and read. A star, a planet with a ring and the earth keep it company; now and then a star falls.
+   Always night here, whatever the hour: by day the sky is only a little lighter */
+const CX = 30, CY = 452, MR = 214, KR = 1, RB = [-200, -345, 400, 440], mix = (a, b, k) => a + (b - a) * k, wrap = (x, n) => ((x % n) + n) % n, back = k => { k = clamp(k); return 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2); }, RAD = Math.PI / 180;
+/* how far the moon is from the sun in the sky, in degrees: 0 new, 180 full (the short series of the almanac, right to about half a degree) */
+const elong = ms => { const d = ms / 864e5 + 2440587.5 - 2451545, t = d / 36525, s = x => Math.sin(x * RAD), sun = 280.46 + .9856474 * d + 1.915 * s(357.528 + .9856003 * d) + .02 * s(2 * (357.528 + .9856003 * d));
+  return wrap(218.32 + 481267.881 * t + 6.29 * s(135 + 477198.87 * t) - 1.27 * s(259.3 - 413335.36 * t) + .66 * s(235.7 + 890534.22 * t) + .21 * s(269.9 + 954397.74 * t) - .19 * s(357.5 + 35999.05 * t) - .11 * s(186.5 + 966404.03 * t) - sun, 360); };
+function moonOf(d) { const ms = d.getTime(), E = elong(ms), b = Math.cos(E * RAD), full = (from, step) => { let t = from, n = 0; while (n++ < 800 && !(elong(t) <= 180 && elong(t + 36e5) > 180)) t += step; return t + 18e5; }, next = full(ms, 36e5), last = full(ms - 36e5, -36e5), left = apart(key(d), key(new Date(next)));
+  let first = false; try { const p = new Intl.DateTimeFormat("en-u-ca-dangi", { month: "numeric", day: "numeric" }).formatToParts(d), q = n => +(p.find(a => a.type === n) || {}).value; first = new Intl.DateTimeFormat("en-u-ca-dangi").resolvedOptions().calendar === "dangi" && q("month") === 1 && q("day") === 15; } catch (e) {}
+  const round = Math.min(next - ms, ms - last) < 20 * 36e5, today = left === 0 || key(new Date(last)) === key(d), name = round ? "보름달" : E < 12 || E > 348 ? "삭" : E < 78 ? "초승달" : E < 102 ? "상현달" : E < 180 ? "차오르는 달" : E < 258 ? "기우는 달" : E < 282 ? "하현달" : "그믐달";
+  return { E, b, wax: E < 180, name, lit: (1 - b) / 2, say: first ? "<b>정월 대보름</b>보름달이 뜨는 날" : `<b>${name}</b>${today ? "오늘 가장 둥급니다" : `보름까지 ${left}일`}` }; }
+/* the moon of the day: its whole round in the light the earth sends back, and over it the part the sun lights, between the edge and the line of the shadow. The lit edge is 25° to the side of straight down */
+function moonPic(a, M) { const ang = (M.wax ? 65 : 115) * RAD, c = Math.cos(ang), s = Math.sin(ang), b = Math.abs(M.b) < .012 ? .012 * MR : M.b * MR, pts = [];
+  for (let i = 0; i <= 64; i++) { const q = -Math.PI / 2 + i / 64 * Math.PI; pts.push([Math.cos(q) * MR, Math.sin(q) * MR]); } for (let i = 64; i >= 0; i--) { const q = -Math.PI / 2 + i / 64 * Math.PI; pts.push([Math.cos(q) * b, Math.sin(q) * MR]); }
+  const dark = a.createRadialGradient(-MR * .3, -MR * .3, MR * .1, 0, 0, MR); dark.addColorStop(0, "rgba(110,124,196,.40)"); dark.addColorStop(1, "rgba(76,90,166,.30)"); a.fillStyle = dark; a.beginPath(); a.arc(0, 0, MR, 0, TAU); a.fill();
+  a.save(); a.beginPath(); pts.forEach(([x, y], i) => a[i ? "lineTo" : "moveTo"](x * c - y * s, x * s + y * c)); a.closePath(); const lit = a.createRadialGradient(-MR * .3, -MR * .35, MR * .1, 0, 0, MR * 1.25); lit.addColorStop(0, "#fffbe2"); lit.addColorStop(1, "#ffdb78"); a.fillStyle = lit; a.fill(); a.clip();
+  for (const [x, y, r] of [[-.52, .30, .085], [-.66, -.12, .05], [-.30, .62, .06], [.40, .52, .075], [.62, .12, .05], [.10, -.55, .09], [-.28, -.42, .045], [.50, -.40, .055], [.16, .78, .045]]) { a.fillStyle = "rgba(238,182,84,.30)"; a.beginPath(); a.ellipse(x * MR, y * MR, r * MR, r * MR * .88, 0, 0, TAU); a.fill(); } a.restore(); }
+/* where the rabbit sits: on the inner edge of a thin moon, well inside a broad one. From the middle of the moon, downwards */
+const seat = M => { const q = 25 * RAD, b = M.b; return MR * clamp(b > 0 ? b / Math.sqrt(Math.cos(q) * Math.cos(q) + b * b * Math.sin(q) * Math.sin(q)) - .03 : 0, .56, .93); };
+const skyP = program(FULL, `uniform float wide, T, night, lit, cloud; uniform vec2 moon; varying vec2 uv;
+float h(vec2 a) { return fract(sin(dot(a, vec2(12.9898, 78.233))) * 43758.5453); } float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1.)), f.x), f.y); }
+float stars(vec2 p, float size, float much) { vec2 i = floor(p / size), f = fract(p / size) - .5; float r = h(i), tw = .62 + .38 * sin(T * (.8 + 2.6 * h(i + 7.)) + r * 40.); vec2 o = (vec2(h(i + 3.), h(i + 5.)) - .5) * .7; return step(1. - much, r) * tw * smoothstep(1.5 + 2.4 * h(i + 9.), 0., length(f - o) * size); }
+void main() { vec2 p = vec2((uv.x - .5) * 1080. * wide, (1. - uv.y) * 1080.); float y = p.y / 1080., d = length(p - moon);
+  vec3 c = mix(mix(vec3(.082, .125, .345), vec3(.045, .066, .215), night), mix(vec3(.225, .300, .610), vec3(.150, .200, .470), night), smoothstep(0., 1., y));
+  c += vec3(.10, .09, .24) * n2(p * .0016 + vec2(T * .004, 0.)) * n2(p * .0042 + 9.) * (1. - y);
+  c += vec3(1., .97, .86) * (stars(p, 46., .5) * .75 + stars(p + 300., 97., .32)) * (1. - .6 * smoothstep(.5, .95, y)) * smoothstep(${MR}. * .9, ${MR}. * 1.5, d + 200. * (1. - lit));
+  c += vec3(1., .93, .68) * (.04 + .26 * lit) * exp(-d * d / 180000.) + vec3(1., .95, .76) * .12 * lit * exp(-d * d / 60000.);
+  for (int i = 0; i < 3; i++) { float fi = float(i), e = 1080. * (.80 + .055 * fi - .05 * cloud) + 44. * n2(vec2(p.x * .0032 + fi * 13. + T * (.005 + .004 * fi), fi)) + 16. * n2(vec2(p.x * .011 + T * .012, fi + 4.)), m = smoothstep(e - 2., e + 22., p.y);
+    vec3 body = mix(vec3(.170, .215, .470), vec3(.215, .265, .540), fi * .5) * mix(1.12, .82, night); body += vec3(1., .93, .72) * (.10 + .22 * lit) * exp(-max(p.y - e, 0.) / 30.) * exp(-sq((p.x - moon.x) / 620.)); c = mix(c, body, m * (.80 + .1 * fi)); }
+  gl_FragColor = vec4(c, 1.); }`, ["at"]);
+const TWINKLE = Array.from({ length: 16 }, (_, i) => [rnd() * 2 - 1, .06 + rnd() * .62, .3 + rnd() * .5, rnd() * 9]);
+(document.fonts ? soft(document.fonts.load("100px Jua", "0123456789")) : Promise.resolve()).then(() => {
+  const S = Stage(); let drawn = "", M = null;
+  const things = () => S.set([["moon", [-MR - 3, -MR - 3, MR * 2 + 6, MR * 2 + 6], a => moonPic(a, M)],
+    ["glow", [-64, -64, 128, 128], a => { const q = a.createRadialGradient(0, 0, 0, 0, 0, 64); q.addColorStop(0, "rgba(255,255,255,1)"); q.addColorStop(.35, "rgba(255,255,255,.42)"); q.addColorStop(1, "rgba(255,255,255,0)"); a.fillStyle = q; a.fillRect(-64, -64, 128, 128); }],
+    ["spark", [-40, -40, 80, 80], a => { a.fillStyle = "#fff"; a.beginPath(); for (let i = 0; i < 8; i++) { const q = i / 8 * TAU, r = i % 2 ? 5.5 : 38; a.lineTo(Math.cos(q) * r, Math.sin(q) * r); } a.fill(); }],
+    ["star", [-112, -190, 224, 226], a => MORE_CAST.SPACE.star(a), .6], ["saturn", [-114, -190, 228, 220], a => MORE_CAST.SPACE.saturn(a), .62], ["earth", [-100, -172, 200, 200], a => MORE_CAST.SPACE.earth(a), .62],
+    ["read", RB, a => SEHWA_RABBIT.draw(a, 0, 0, 1, { pose: "sit", book: true }), KR], ["blink", RB, a => SEHWA_RABBIT.draw(a, 0, 0, 1, { pose: "sit", book: true, mood: "sleepy" }), KR], ["wave", RB, a => SEHWA_RABBIT.draw(a, 0, 0, 1, { pose: "wave", sit: true, mood: "glad", tilt: .07 }), KR]]);
+  run(T => {
+    S.wide = canvas.width / canvas.height; const half = 540 * S.wide, day = now(), stamp = key(day) + canvas.width + "x" + canvas.height; if (stamp !== drawn) { drawn = stamp; M = moonOf(day); things(); document.getElementById("phase").innerHTML = M.say; } words(T > 2.2);
+    const n1 = smooth((wx.night - .2) / .6), open = smooth(T / 2.2), rock = .034 * Math.sin(T * .42) * open, mx = CX, my = CY + 5 * Math.sin(T * .3);
+    g.disable(g.BLEND); const u = use(skyP, QUAD, [2]); g.uniform1f(u.wide, S.wide); g.uniform1f(u.T, T % 3600); g.uniform1f(u.night, n1); g.uniform1f(u.lit, M.lit * open); g.uniform1f(u.cloud, wx.cloud); g.uniform2f(u.moon, mx, my); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    /* stars that are near enough to have rays */
+    for (const [x, y, k, q] of TWINKLE) { const z = .5 + .5 * Math.sin(T * (.5 + .12 * q) + q * 7); S.put("spark", x * half, y * 1080, { k: k * (.5 + .5 * z), a: (.25 + .75 * z * z) * open, l: 1, c: [1, .96, .82], turn: .2 * Math.sin(T * .2 + q) }); }
+    /* a star falls; the rabbit sees it */
+    const z = wrap(T - 9, 43), seen = z < 4.2 && T > 9; if (z < 1.25 && T > 9) { const f = z / 1.25, e = f * f * (3 - 2 * f), x = mix(half * .31, -half * .20, e), y = mix(28, 206, e), a = Math.sin(f * Math.PI), t = Math.atan2(178, -half * .51); S.put("glow", x + Math.cos(t) * -120, y + Math.sin(t) * -120, { kx: 2.6, ky: .1, turn: t, a: a * .8, l: 1, c: [1, .95, .8] }); S.put("glow", x, y, { k: .34, a, l: 1 }); S.put("spark", x, y, { k: .7, a, l: 1, turn: T * 3 }); }
+    /* the friends */
+    const pop = (at, f) => { const k = back((T - at) / .9); if (k > 0 && T > at) f(k); };
+    pop(1.6, k => S.put("saturn", half * .59, 548 + 9 * Math.sin(T * .52), { k: .6 * k, turn: .06 * Math.sin(T * .31) }));
+    pop(2.0, k => S.put("star", -half * .47, 500 + 11 * Math.sin(T * .7 + 1), { k: .5 * k, turn: .1 * Math.sin(T * .55) }));
+    pop(2.4, k => S.put("earth", -half * .70, 700 + 8 * Math.sin(T * .44 + 2), { k: .56 * k, turn: .07 * Math.sin(T * .27 + 1) }));
+    /* the moon rocks like a cradle, and the rabbit with it */
+    const s = seat(M), rx = mx - s * Math.sin(rock), ry = my + s * Math.cos(rock), blink = wrap(T, 4.7) < .14 || wrap(T + 1.3, 11) < .12;
+    S.put("glow", mx, my, { k: 5.2, a: (.10 + .25 * M.lit) * open, l: 1, c: [1, .92, .66] }); S.put("moon", mx, my, { turn: rock, a: open, k: mix(.94, 1, open) });
+    S.put("glow", rx + 4, ry + 3, { kx: .62, ky: .12, a: .42 * open, c: M.lit > .3 ? [.72, .5, .16] : [.1, .12, .3], turn: rock });
+    S.put(seen ? "wave" : blink ? "blink" : "read", rx, ry + 14 * KR - 2 * Math.sin(T * .9), { k: KR * mix(.9, 1, open), a: open, turn: rock + .014 * Math.sin(T * .9) });
+    S.flush(); if (wx.snow > .01 || wx.rain > .01) drawFall(T, [1, 1, 1], [.62, .72, .92]);
+  });
+});
+</script>
+</body>
+</html>
