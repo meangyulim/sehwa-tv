@@ -22,7 +22,7 @@
     #hand h1 { font-size: 26px; line-height: 1.3; letter-spacing: -.02em; margin: 0; } #hand p { margin: 2px 0 0; color: rgba(255, 255, 255, .78); } #hand button, #hand a { display: block; width: 100%; min-height: 52px; margin-top: 10px; border: 0; border-radius: 12px; font: 700 17px/52px Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; text-align: center; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; } #hand button { margin-top: 24px; background: #fff; color: #171b22; } #hand a { background: rgba(255, 255, 255, .16); color: #fff; }
     .hand #turn { display: block; position: absolute; left: 4vw; top: var(--top); width: var(--w); height: var(--h); }
     .turned #back, .turned #hand, .turned #still { display: none; }
-    .hand.turned iframe { left: 100vw; top: 0; width: 100vh; width: 100dvh; height: 100vw; border-radius: 0; transform: rotate(90deg); transform-origin: 0 0; } .hand.turned #turn { left: 0; top: 0; width: 100%; height: 100%; }
+    .hand.turned iframe { --long: 100vh; --long: 100dvh; left: calc(50vw - var(--long) / 2); top: calc(var(--long) / 2 - 50vw); width: var(--long); height: 100vw; border-radius: 0; transform: rotate(90deg); } .hand.turned #turn { left: 0; top: 0; width: 100%; height: 100%; }
     #tip { position: fixed; left: 48px; top: 50%; transform: translate(-50%, -50%) rotate(90deg); white-space: nowrap; padding: 13px 22px; border-radius: 26px; background: rgba(14, 18, 25, .86); color: #fff; font: 700 16px/1.4 Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; opacity: 0; transition: opacity .5s; pointer-events: none; } #tip.on { opacity: 1; }
   }
 </style>
@@ -34,7 +34,7 @@
 <script>/* never just dark: if nothing has come up, say so */
 setTimeout(function () { if (document.querySelector("iframe")) return; var p = document.createElement("p"); p.style.cssText = "position:absolute;left:0;right:0;top:42%;text-align:center;font:700 28px/1.6 sans-serif;color:#fff"; p.textContent = "화면을 불러오지 못했습니다. 잠시 뒤에 다시 불러옵니다"; document.body.appendChild(p); setTimeout(function () { location.reload(); }, 30000); }, 9000);</script>
 <script src="themes/plan.js?v=39c1f328"></script>
-<script src="themes/full.js?v=b02f5383"></script>
+<script src="themes/full.js?v=21eae076"></script>
 <script src="themes/link.js?v=c87db9eb"></script>
 <script>
 /* One address for the whole year. This frame shows the screen of the season (themes/plan.js) and changes it by itself: the television is never touched.
@@ -47,15 +47,21 @@ function dress(page) {
   if (!hand) return; const d = now(), p = PLAN.find(q => (q.drafts || []).some(e => e[0] === page)), s = seasonOf(d), src = "preview/img/" + page.replace(/^themes\/|\/?(index)?\.html$/g, "").replace("/", "-") + ".jpg"; if (!p) return;
   for (const i of [$("#back"), $("#still")]) if (i.getAttribute("src") !== src) i.src = src; $("#hand h1").textContent = p.drafts.find(e => e[0] === page)[2]; $("#hand p").textContent = dayScreens()[dayKeyOf(d)] === page ? "오늘 하루만 나오는 화면" : p === s && themeOf(d) === s ? `${p.name} 화면, ${+p.to.slice(0, 2)}월 ${+p.to.slice(3)}일까지` : `${p.name} 화면`;
 }
+/* does it really move? If not it is started once more; if that does not help either, the reason stands under the name, so that it can be read to whoever looks after this */
+let wrong = ""; const clock = f => { try { return f.contentWindow.eval('typeof speed === "number" ? t : T'); } catch (e) { wrong = e.message; return -1; } };
+function watch(f) {
+  wrong = ""; try { f.contentWindow.addEventListener("error", e => wrong = wrong || e.message); } catch (e) {} let was;
+  setTimeout(() => was = clock(f), 2500); setTimeout(() => { if (f !== frame || document.hidden) return; if (clock(f) !== was && !wrong) return; if (!f.again) { f.again = true; f.contentWindow.location.reload(); } else $("#hand p").textContent = `이 폰에서는 움직이지 않고 있습니다 (${wrong || "멈춤"})`; }, 5500);
+}
 { let off; const turn = on => { document.body.classList.toggle("turned", on); $("#tip").classList.toggle("on", on); clearTimeout(off); if (on) off = setTimeout(() => $("#tip").classList.remove("on"), 2600); }; $("#hand button").onclick = () => turn(true); $("#turn").onclick = () => turn(!document.body.classList.contains("turned")); }
 const Q = new URLSearchParams(location.search), START = Date.now(), SET = Q.get("now") ? new Date(Q.get("now")).getTime() : 0, now = () => SET ? new Date(SET + Date.now() - START) : new Date(), dayOf = d => new Date(d.getTime() - 4 * 36e5).toDateString();      // a day begins at four
 let plan = pageOf, known = null, frame = null, shown = "", fresh = dayOf(now()), touched = 0, busy = false, asked = 0, told = false;
 function put(page, first) {
   busy = true; document.body.classList.add("dusk");
   setTimeout(() => {
-    const f = document.createElement("iframe"); f.setAttribute("allowfullscreen", ""); f.allow = "fullscreen; screen-wake-lock"; f.src = first || page + (Q.has("open") ? "" : location.search);
+    const f = document.createElement("iframe"); f.setAttribute("allowfullscreen", ""); f.allow = "fullscreen; screen-wake-lock"; f.src = first || page + inHand.ask(page, Q.has("open") ? "" : location.search);
     const open = () => { if (busy) tell(); busy = false; document.body.classList.remove("dusk"); }, slow = setTimeout(open, 15000);
-    f.onload = () => { clearTimeout(slow); setTimeout(open, 400); touched = Date.now(); try { f.contentWindow.focus(); for (const e of ["mousemove", "keydown", "click"]) f.contentWindow.addEventListener(e, () => touched = Date.now(), true);
+    f.onload = () => { clearTimeout(slow); setTimeout(open, 400); inHand.start(f); if (hand) watch(f); touched = Date.now(); try { f.contentWindow.focus(); for (const e of ["mousemove", "keydown", "click"]) f.contentWindow.addEventListener(e, () => touched = Date.now(), true);
       if (TV && !f.contentWindow.document.querySelector('script[src*="full.js"]')) { const w = f.contentWindow, d = w.document, big = d.createElement("style"); big.textContent = "#full, #others { font-size: 4.4vh !important; } #others { right: 11% !important; }"; d.head.append(big);
         w.addEventListener("click", e => { if (!isFull() && !(e.target.closest && e.target.closest("a, [role=button]"))) full(); }); } } catch (e) {} };
     if (frame) frame.remove(); frame = f; shown = page; dress(page); document.body.insertBefore(f, document.getElementById("dusk"));

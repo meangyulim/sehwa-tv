@@ -31,7 +31,7 @@
 <main id="all"></main>
 <div id="hint"></div>
 <script src="../themes/plan.js?v=39c1f328"></script>
-<script src="../themes/full.js?v=b02f5383"></script>
+<script src="../themes/full.js?v=21eae076"></script>
 <script>
 /* what the remote control is for: pick a picture, press OK, and it is up. The season of today first; a screen of another season comes for today only. Taking turns and days ahead are for the telephone or the computer (index.html) */
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), now = () => { try { return parent.now ? parent.now() : new Date(); } catch (e) { return new Date(); } }, image = f => `img/${f.replace(/^themes\/|\/?(index)?\.html$/g, "").replace("/", "-")}.jpg`;

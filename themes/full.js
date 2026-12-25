@@ -1,5 +1,7 @@
 /* Full screen for the whole address, so it stays while the screens change. On a television a press of OK anywhere is enough: aiming at a small button with a remote control is not */
 const hall = (() => { try { return top.document; } catch (e) { return document; } })(), TV = /[?&]tv\b/.test(location.search) || /Tizen|SMART-?TV|Web0S|webOS|NetCast|HbbTV|BRAVIA|GoogleTV|Android TV|\bAFT[A-Z]|CrKey|VIDAA/i.test(navigator.userAgent);
+/* Christmas is made for a wall: slow, and drawn by the graphics chip in a way that is not certain on every telephone. In the hand: drawn the plain way, begun where the trees stand, and a little quicker */
+const HANDY = !TV && matchMedia("(pointer: coarse)").matches, inHand = { ask: (page, search = "") => HANDY && /christmas/.test(page) ? search + (search ? "&" : "?") + "2d" : search, start: f => { if (HANDY) try { f.contentWindow.eval('if (typeof speed === "number" && t < 22) { t = 22; speed = 1.6; }'); } catch (e) {} } };
 const isFull = () => !!(hall.fullscreenElement || hall.webkitFullscreenElement);
 function full() {
   const e = hall.documentElement; if (isFull()) { (hall.exitFullscreen || hall.webkitExitFullscreen).call(hall); return; }

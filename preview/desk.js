@@ -21,7 +21,7 @@ async function send(done, soon) {
 const change = (act, done) => { if (!ready) { say("전용 링크로 열어야 TV를 바꿀 수 있습니다"); return; } const was = pageOf(now()); if (act() === false) { say("이 브라우저에는 저장할 수 없습니다. 사생활 보호 모드를 꺼 주세요", 6000); return; } changed = Date.now(); draw(); send(done, pageOf(now()) !== was); };
 
 /* ── a screen, running. The picture lies under it until it has started ── */
-const run = (box, page) => { if (box.dataset.page === page) return; box.dataset.page = page; const old = [...box.children], i = new Image(), f = document.createElement("iframe"); i.src = image(page); i.alt = ""; f.tabIndex = -1; f.setAttribute("aria-hidden", "true"); f.src = "../" + page + (SET ? "?now=" + Q.get("now") : ""); f.onload = () => setTimeout(() => { f.classList.add("up"); for (const o of old) o.remove(); air(); }, 900); box.append(i, f); }, rest = (box, page) => { box.innerHTML = page ? `<img src="${image(page)}" alt="">` : ""; box.dataset.page = ""; };
+const run = (box, page) => { if (box.dataset.page === page) return; box.dataset.page = page; const old = [...box.children], i = new Image(), f = document.createElement("iframe"); i.src = image(page); i.alt = ""; f.tabIndex = -1; f.setAttribute("aria-hidden", "true"); f.src = "../" + page + inHand.ask(page, SET ? "?now=" + Q.get("now") : ""); f.onload = () => setTimeout(() => { inHand.start(f); f.classList.add("up"); for (const o of old) o.remove(); air(); }, 900); box.append(i, f); }, rest = (box, page) => { box.innerHTML = page ? `<img src="${image(page)}" alt="">` : ""; box.dataset.page = ""; };
 
 /* ── the wall ── */
 function drawWall() {
