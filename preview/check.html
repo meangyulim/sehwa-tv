@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>움직임 점검</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; } html { background: #14181f; color: #fff; -webkit-text-size-adjust: 100%; } body { font: 500 16px/1.5 "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; padding: 26px 4vw 40px; word-break: keep-all; }
+  h1 { font-size: 24px; line-height: 1.35; } h1 + p { color: #b4bac5; margin-bottom: 18px; } #stage { position: relative; width: 92vw; height: 51.75vw; background: #0b0f17; border-radius: 12px; overflow: hidden; } iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; }
+  li { list-style: none; padding: 12px 0; border-top: 1px solid #2c3440; } ul { margin-top: 18px; } li b { display: block; } li span { color: #b4bac5; font-size: 15px; } button { display: none; width: 100%; margin-top: 22px; padding: 17px; border: 0; border-radius: 14px; background: #fff; color: #14181f; font: 600 17px/1.3 inherit; font-family: inherit; } small { display: none; margin-top: 12px; color: #b4bac5; font-size: 14px; } .good { color: #6fd39a; } .bad { color: #ff9d8f; }
+</style>
+</head>
+<body>
+<h1 id="say">움직임을 재고 있습니다</h1><p>30초쯤 걸립니다. 화면을 켠 채로 두세요.</p>
+<div id="stage"></div><ul id="out"></ul><button id="go">결과 보내기</button><small id="what">폰과 사파리의 버전, 화면 크기, 위의 측정값만 보냅니다. 이름이나 위치는 들어가지 않습니다.</small>
+<script src="../themes/plan.js?v=39c1f328"></script>
+<script src="../themes/full.js?v=21eae076"></script>
+<script src="../themes/link.js?v=718de481"></script>
+<script>
+/* for finding out why a screen stands still on somebody's telephone: runs four of them one after another, counts pictures, looks whether the drawing changes, and, only if the button is pressed, leaves the result in the drop beside the letter: browser, size of the screen, numbers, faults. Nothing else, and nothing by itself: everybody can read the drop */
+const wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id), out = [];
+const STEPS = [["크리스마스, 폰 방식", "themes/christmas/index.html?2d"], ["크리스마스, TV 방식", "themes/christmas/index.html?gl"], ["한지와 먹", "themes/newyear/2.html"], ["달토끼", "themes/winter/moon.html"]];
+/* put into the page of the screen: counts its pictures and keeps a tiny copy of the drawing, taken right after it was drawn */
+const PROBE = `window.__c = 0; window.__e = []; addEventListener("error", e => __e.push(e.message)); window.__s = null; (function c() { __c++; if (__c % 10 === 1) try { const all = [...document.querySelectorAll("canvas")].filter(q => getComputedStyle(q).visibility !== "hidden" && q.width > 300).sort((a, b) => b.width * b.height - a.width * a.height), k = document.createElement("canvas"); k.width = 48; k.height = 27; const a = k.getContext("2d"); a.drawImage(all[0], 0, 0, 48, 27); __s = [...a.getImageData(0, 0, 48, 27).data]; } catch (e) { __e.push("copy: " + e.message); } requestAnimationFrame(c); })()`;
+(async () => {
+  for (const [name, page] of STEPS) {
+    const f = document.createElement("iframe"), r = { name }, t0 = performance.now(); f.src = "../" + page; let loaded = false; f.onload = () => loaded = true; $("stage").innerHTML = ""; $("stage").append(f); while (!loaded && performance.now() - t0 < 12000) await wait(100);
+    r.load = loaded ? Math.round(performance.now() - t0) : "never"; const run = x => { try { return f.contentWindow.eval(x); } catch (e) { return "! " + e.message; } }, clock = 'typeof speed === "number" ? +t.toFixed(2) : +T.toFixed(2)';
+    if (page.includes("christmas")) run("t = 22; speed = 1.6"); const p = run(PROBE); await wait(1200); const a = [run(clock), run("__c"), run("__s")]; await wait(4000); const b = [run(clock), run("__c"), run("__s")];
+    r.clock = [a[0], b[0]]; r.pictures = +((b[1] - a[1]) / 4).toFixed(1); r.changed = Array.isArray(a[2]) && Array.isArray(b[2]) ? +(a[2].reduce((s, v, i) => s + (Math.abs(v - b[2][i]) > 10), 0) / a[2].length * 100).toFixed(1) : "?"; r.light = Array.isArray(b[2]) ? Math.round(b[2].reduce((s, v) => s + v, 0) / b[2].length) : "?";
+    r.how = run('typeof glOn === "boolean" ? (glOn ? "gl" : "2d") + " " + canvas.width + "x" + canvas.height : canvas.width + "x" + canvas.height'); r.faults = [...new Set([].concat(run("__e"), typeof p === "string" && p[0] === "!" ? p : []))].slice(0, 4); out.push(r);
+    const good = r.pictures > 5 && r.changed > .5; $("out").insertAdjacentHTML("beforeend", `<li><b></b><span class="${good ? "good" : "bad"}">${good ? "움직입니다" : "움직이지 않습니다"}</span> <span>1초에 ${r.pictures}장, 바뀐 곳 ${r.changed}%</span></li>`); $("out").lastChild.firstChild.textContent = name;
+  }
+  $("stage").innerHTML = ""; $("stage").style.display = "none"; const all = JSON.stringify({ at: new Date().toISOString(), browser: navigator.userAgent, screen: [innerWidth, innerHeight, devicePixelRatio], still: matchMedia("(prefers-reduced-motion: reduce)").matches, touch: matchMedia("(pointer: coarse)").matches, out });
+  const say = (h, p) => { $("say").textContent = h; $("say").nextElementSibling.textContent = p; }; say("다 쟀습니다", "아래 버튼을 눌러 결과를 보내 주세요."); $("go").style.display = $("what").style.display = "block";
+  $("go").onclick = async () => { $("go").disabled = true; $("go").textContent = "보내는 중"; try { await LINK.check(all); say("보냈습니다", "이 창은 닫으셔도 됩니다."); $("go").style.display = $("what").style.display = "none"; } catch (e) { say("보내지 못했습니다", "이 화면을 캡처해서 보내 주세요."); $("go").disabled = false; $("go").textContent = "다시 보내기"; } scrollTo(0, 0); };
+})();
+</script>
+</body>
+</html>

@@ -20,5 +20,5 @@ const LINK = (() => {
   /* the note of the television, and how it is read. It is not signed: good for showing, and only screens of the plan pass */
   const note = page => call("-tv", JSON.stringify({ page, heard, at: Date.now(), said: WORDS.mine() })).catch(() => {});
   const ask = async () => { try { const n = JSON.parse(await call("-tv")); if (!isScreen(n.page) || !(n.at > 0) || n.at > Date.now() + 36e5) return null; WORDS.told(n.said); return { page: n.page, at: n.at, heard: +n.heard || 0 }; } catch (e) { return null; } };
-  return { hear, open, send, unsent, note, ask };
+  return { hear, open, send, unsent, note, ask, check: text => call("-check", text) };
 })();

@@ -14,7 +14,7 @@
   @media (orientation: portrait) {
     @font-face { font-family: Pretendard; font-weight: 500; src: url(themes/fonts/pretendard-medium.woff2) format("woff2"); font-display: swap; }
     @font-face { font-family: Pretendard; font-weight: 700; src: url(themes/fonts/pretendard-bold.woff2) format("woff2"); font-display: swap; }
-    .hand { --w: 92vw; --h: 51.75vw; --top: calc(50vh - 26vw - 118px); --top: calc(50dvh - 26vw - 118px); }
+    .hand { --w: 92vw; --h: 51.75vw; --long: 100vh; --top: calc(var(--long) / 2 - 26vw - 118px); } @supports (height: 1dvh) { .hand { --long: 100dvh; } }
     .hand #back { display: block; position: fixed; left: -20%; top: -20%; width: 140%; height: 140%; object-fit: cover; filter: blur(46px) saturate(1.25) brightness(.5); }
     .hand #still { display: block; object-fit: cover; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 22px 44px -10px rgba(0, 0, 0, .55); }
     .hand #still, .hand iframe { position: absolute; left: 4vw; top: var(--top); width: var(--w); height: var(--h); border-radius: 12px; } .hand iframe { transition: opacity 1s; } .hand.dusk iframe { opacity: 0; } .hand #dusk { display: none; }
@@ -22,7 +22,7 @@
     #hand h1 { font-size: 26px; line-height: 1.3; letter-spacing: -.02em; margin: 0; } #hand p { margin: 2px 0 0; color: rgba(255, 255, 255, .78); } #hand button, #hand a { display: block; width: 100%; min-height: 52px; margin-top: 10px; border: 0; border-radius: 12px; font: 700 17px/52px Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; text-align: center; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; } #hand button { margin-top: 24px; background: #fff; color: #171b22; } #hand a { background: rgba(255, 255, 255, .16); color: #fff; }
     .hand #turn { display: block; position: absolute; left: 4vw; top: var(--top); width: var(--w); height: var(--h); }
     .turned #back, .turned #hand, .turned #still { display: none; }
-    .hand.turned iframe { --long: 100vh; --long: 100dvh; left: calc(50vw - var(--long) / 2); top: calc(var(--long) / 2 - 50vw); width: var(--long); height: 100vw; border-radius: 0; transform: rotate(90deg); } .hand.turned #turn { left: 0; top: 0; width: 100%; height: 100%; }
+    .hand.turned iframe { left: calc(50vw - var(--long) / 2); top: calc(var(--long) / 2 - 50vw); width: var(--long); height: 100vw; border-radius: 0; transform: rotate(90deg); } .hand.turned #turn { left: 0; top: 0; width: 100%; height: 100%; }
     #tip { position: fixed; left: 48px; top: 50%; transform: translate(-50%, -50%) rotate(90deg); white-space: nowrap; padding: 13px 22px; border-radius: 26px; background: rgba(14, 18, 25, .86); color: #fff; font: 700 16px/1.4 Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; opacity: 0; transition: opacity .5s; pointer-events: none; } #tip.on { opacity: 1; }
   }
 </style>
@@ -35,7 +35,7 @@
 setTimeout(function () { if (document.querySelector("iframe")) return; var p = document.createElement("p"); p.style.cssText = "position:absolute;left:0;right:0;top:42%;text-align:center;font:700 28px/1.6 sans-serif;color:#fff"; p.textContent = "화면을 불러오지 못했습니다. 잠시 뒤에 다시 불러옵니다"; document.body.appendChild(p); setTimeout(function () { location.reload(); }, 30000); }, 9000);</script>
 <script src="themes/plan.js?v=39c1f328"></script>
 <script src="themes/full.js?v=21eae076"></script>
-<script src="themes/link.js?v=c87db9eb"></script>
+<script src="themes/link.js?v=718de481"></script>
 <script>
 /* One address for the whole year. This frame shows the screen of the season (themes/plan.js) and changes it by itself: the television is never touched.
    Full screen belongs to the frame, so it survives the change. Every ten minutes it asks whether the plan is new, and once a day, early, it takes everything afresh.
