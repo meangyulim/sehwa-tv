@@ -8,7 +8,7 @@ const b=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=
 /* a house: a television, telephones and computers with one drop between them */
 const house=()=>{const drop={letter:'',note:'',down:false},rooms=[];
  const room=async(o={})=>{const c=await b.newContext({viewport:o.size||{width:480,height:270},timezoneId:'Asia/Seoul',...(o.tv?{userAgent:UA}:{}),...(o.phone?{isMobile:true,hasTouch:true}:{})});rooms.push(c);
-  for(const q of ['open-meteo.com','open.neis.go.kr'])await c.route('**/*'+q+'/**',r=>r.abort());await c.route('**/themes/link.js',r=>r.fulfill({contentType:'text/javascript',body:link}));
+  for(const q of ['open-meteo.com','open.neis.go.kr'])await c.route('**/*'+q+'/**',r=>r.abort());await c.route('**/themes/link.js*',r=>r.fulfill({contentType:'text/javascript',body:link}));
   await c.route('**/textdb.dev/**',r=>{if(drop.down)return r.abort();const k=r.request().url().endsWith('-tv')?'note':'letter';if(r.request().method()==='POST'&&r.request().headers()['content-type']!=='text/plain')return r.fulfill({status:500});if(r.request().method()==='POST')drop[k]=r.request().postData()||'';return r.fulfill({body:drop[k],headers:{'access-control-allow-origin':'*'}})});
   if(o.fast)await c.route(u=>u.pathname==='/',r=>r.fulfill({contentType:'text/html',body:f.readFileSync(p.join(R,'index.html'),'utf8').replace('(look, 20000)','(look, 500)').replace('(listen, 15000)','(listen, 500)')}));      // no waiting for the next time it listens
   c.open=async(day,path='')=>{const q=await c.newPage();q.on('pageerror',e=>is('no error',e.message,''));if(day){await q.clock.install({time:new Date(day+'+09:00')});await q.clock.resume()}await q.goto(U+path);return q};return c};

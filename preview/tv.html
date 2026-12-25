@@ -30,8 +30,8 @@
 <header><div><h1>화면 바꾸기</h1><p>그림을 고르고 확인을 누르면 바로 바뀝니다</p></div><div><button id="wide">전체 화면</button><button id="back">돌아가기</button></div></header>
 <main id="all"></main>
 <div id="hint"></div>
-<script src="../themes/plan.js"></script>
-<script src="../themes/full.js"></script>
+<script src="../themes/plan.js?v=39c1f328"></script>
+<script src="../themes/full.js?v=b02f5383"></script>
 <script>
 /* what the remote control is for: pick a picture, press OK, and it is up. The season of today first; a screen of another season comes for today only. Taking turns and days ahead are for the telephone or the computer (index.html) */
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), now = () => { try { return parent.now ? parent.now() : new Date(); } catch (e) { return new Date(); } }, image = f => `img/${f.replace(/^themes\/|\/?(index)?\.html$/g, "").replace("/", "-")}.jpg`;

@@ -13,9 +13,11 @@
 </head>
 <body class="dusk">
 <div id="dusk"></div>
-<script src="themes/plan.js"></script>
-<script src="themes/full.js"></script>
-<script src="themes/link.js"></script>
+<script>/* never just dark: if nothing has come up, say so */
+setTimeout(function () { if (document.querySelector("iframe")) return; var p = document.createElement("p"); p.style.cssText = "position:absolute;left:0;right:0;top:42%;text-align:center;font:700 28px/1.6 sans-serif;color:#fff"; p.textContent = "화면을 불러오지 못했습니다. 잠시 뒤에 다시 불러옵니다"; document.body.appendChild(p); setTimeout(function () { location.reload(); }, 30000); }, 9000);</script>
+<script src="themes/plan.js?v=39c1f328"></script>
+<script src="themes/full.js?v=b02f5383"></script>
+<script src="themes/link.js?v=c87db9eb"></script>
 <script>
 /* One address for the whole year. This frame shows the screen of the season (themes/plan.js) and changes it by itself: the television is never touched.
    Full screen belongs to the frame, so it survives the change. Every ten minutes it asks whether the plan is new, and once a day, early, it takes everything afresh.
@@ -29,7 +31,7 @@ function put(page, first) {
     const f = document.createElement("iframe"); f.setAttribute("allowfullscreen", ""); f.allow = "fullscreen; screen-wake-lock"; f.src = first || page + (Q.has("open") ? "" : location.search);
     const open = () => { if (busy) tell(); busy = false; document.body.classList.remove("dusk"); }, slow = setTimeout(open, 15000);
     f.onload = () => { clearTimeout(slow); setTimeout(open, 400); touched = Date.now(); try { f.contentWindow.focus(); for (const e of ["mousemove", "keydown", "click"]) f.contentWindow.addEventListener(e, () => touched = Date.now(), true);
-      if (TV && !f.contentWindow.document.querySelector('script[src$="full.js"]')) { const w = f.contentWindow, d = w.document, big = d.createElement("style"); big.textContent = "#full, #others { font-size: 4.4vh !important; } #others { right: 11% !important; }"; d.head.append(big);
+      if (TV && !f.contentWindow.document.querySelector('script[src*="full.js"]')) { const w = f.contentWindow, d = w.document, big = d.createElement("style"); big.textContent = "#full, #others { font-size: 4.4vh !important; } #others { right: 11% !important; }"; d.head.append(big);
         w.addEventListener("click", e => { if (!isFull() && !(e.target.closest && e.target.closest("a, [role=button]"))) full(); }); } } catch (e) {} };
     if (frame) frame.remove(); frame = f; shown = page; document.body.insertBefore(f, document.getElementById("dusk"));
   }, frame ? 1700 : 0);
