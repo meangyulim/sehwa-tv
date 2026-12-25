@@ -9,10 +9,28 @@
   iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; display: block; }
   #dusk { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #0b0f17; opacity: 0; transition: opacity 1.6s; pointer-events: none; }
   .dusk #dusk { opacity: 1; }
+  /* a telephone held upright: the picture as wide as the hand, in its own light, there from the first moment; one touch turns it to fill the screen */
+  #back, #still, #hand, #turn { display: none; }
+  @media (orientation: portrait) {
+    @font-face { font-family: Pretendard; font-weight: 500; src: url(themes/fonts/pretendard-medium.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: Pretendard; font-weight: 700; src: url(themes/fonts/pretendard-bold.woff2) format("woff2"); font-display: swap; }
+    .hand { --w: 92vw; --h: 51.75vw; --top: calc(50vh - 26vw - 118px); --top: calc(50dvh - 26vw - 118px); }
+    .hand #back { display: block; position: fixed; left: -20%; top: -20%; width: 140%; height: 140%; object-fit: cover; filter: blur(46px) saturate(1.25) brightness(.5); }
+    .hand #still { display: block; object-fit: cover; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 22px 44px -10px rgba(0, 0, 0, .55); }
+    .hand #still, .hand iframe { position: absolute; left: 4vw; top: var(--top); width: var(--w); height: var(--h); border-radius: 12px; } .hand iframe { transition: opacity 1s; } .hand.dusk iframe { opacity: 0; } .hand #dusk { display: none; }
+    .hand #hand { display: block; position: absolute; left: 4vw; right: 4vw; top: calc(var(--top) + var(--h) + 24px); color: #fff; font: 500 16px/1.5 Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; word-break: keep-all; }
+    #hand h1 { font-size: 26px; line-height: 1.3; letter-spacing: -.02em; margin: 0; } #hand p { margin: 2px 0 0; color: rgba(255, 255, 255, .78); } #hand button, #hand a { display: block; width: 100%; min-height: 52px; margin-top: 10px; border: 0; border-radius: 12px; font: 700 17px/52px Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; text-align: center; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; } #hand button { margin-top: 24px; background: #fff; color: #171b22; } #hand a { background: rgba(255, 255, 255, .16); color: #fff; }
+    .hand #turn { display: block; position: absolute; left: 4vw; top: var(--top); width: var(--w); height: var(--h); }
+    .turned #back, .turned #hand, .turned #still { display: none; }
+    .hand.turned iframe { left: 100vw; top: 0; width: 100vh; width: 100dvh; height: 100vw; border-radius: 0; transform: rotate(90deg); transform-origin: 0 0; } .hand.turned #turn { left: 0; top: 0; width: 100%; height: 100%; }
+    #tip { position: fixed; left: 48px; top: 50%; transform: translate(-50%, -50%) rotate(90deg); white-space: nowrap; padding: 13px 22px; border-radius: 26px; background: rgba(14, 18, 25, .86); color: #fff; font: 700 16px/1.4 Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; opacity: 0; transition: opacity .5s; pointer-events: none; } #tip.on { opacity: 1; }
+  }
 </style>
 </head>
 <body class="dusk">
+<img id="back" alt=""><img id="still" alt="">
 <div id="dusk"></div>
+<div id="hand"><h1></h1><p></p><button type="button">가로로 크게 보기</button><a href="preview/">화면 고르기</a></div><div id="turn"></div><div id="tip">누르면 돌아갑니다</div>
 <script>/* never just dark: if nothing has come up, say so */
 setTimeout(function () { if (document.querySelector("iframe")) return; var p = document.createElement("p"); p.style.cssText = "position:absolute;left:0;right:0;top:42%;text-align:center;font:700 28px/1.6 sans-serif;color:#fff"; p.textContent = "화면을 불러오지 못했습니다. 잠시 뒤에 다시 불러옵니다"; document.body.appendChild(p); setTimeout(function () { location.reload(); }, 30000); }, 9000);</script>
 <script src="themes/plan.js?v=39c1f328"></script>
@@ -23,6 +41,13 @@ setTimeout(function () { if (document.querySelector("iframe")) return; var p = d
    Full screen belongs to the frame, so it survives the change. Every ten minutes it asks whether the plan is new, and once a day, early, it takes everything afresh.
    It also reads the letter from the telephone (themes/link.js), four times a minute, and tells it what is up.
    For trying out: ?now=2027-01-04T08:20 */
+const hand = !TV && document.body.classList.add("hand") === undefined, $ = q => document.querySelector(q);
+/* on a telephone: the still picture and the name of the screen, before the screen itself has come */
+function dress(page) {
+  if (!hand) return; const d = now(), p = PLAN.find(q => (q.drafts || []).some(e => e[0] === page)), s = seasonOf(d), src = "preview/img/" + page.replace(/^themes\/|\/?(index)?\.html$/g, "").replace("/", "-") + ".jpg"; if (!p) return;
+  for (const i of [$("#back"), $("#still")]) if (i.getAttribute("src") !== src) i.src = src; $("#hand h1").textContent = p.drafts.find(e => e[0] === page)[2]; $("#hand p").textContent = dayScreens()[dayKeyOf(d)] === page ? "오늘 하루만 나오는 화면" : p === s && themeOf(d) === s ? `${p.name} 화면, ${+p.to.slice(0, 2)}월 ${+p.to.slice(3)}일까지` : `${p.name} 화면`;
+}
+{ let off; const turn = on => { document.body.classList.toggle("turned", on); $("#tip").classList.toggle("on", on); clearTimeout(off); if (on) off = setTimeout(() => $("#tip").classList.remove("on"), 2600); }; $("#hand button").onclick = () => turn(true); $("#turn").onclick = () => turn(!document.body.classList.contains("turned")); }
 const Q = new URLSearchParams(location.search), START = Date.now(), SET = Q.get("now") ? new Date(Q.get("now")).getTime() : 0, now = () => SET ? new Date(SET + Date.now() - START) : new Date(), dayOf = d => new Date(d.getTime() - 4 * 36e5).toDateString();      // a day begins at four
 let plan = pageOf, known = null, frame = null, shown = "", fresh = dayOf(now()), touched = 0, busy = false, asked = 0, told = false;
 function put(page, first) {
@@ -33,14 +58,14 @@ function put(page, first) {
     f.onload = () => { clearTimeout(slow); setTimeout(open, 400); touched = Date.now(); try { f.contentWindow.focus(); for (const e of ["mousemove", "keydown", "click"]) f.contentWindow.addEventListener(e, () => touched = Date.now(), true);
       if (TV && !f.contentWindow.document.querySelector('script[src*="full.js"]')) { const w = f.contentWindow, d = w.document, big = d.createElement("style"); big.textContent = "#full, #others { font-size: 4.4vh !important; } #others { right: 11% !important; }"; d.head.append(big);
         w.addEventListener("click", e => { if (!isFull() && !(e.target.closest && e.target.closest("a, [role=button]"))) full(); }); } } catch (e) {} };
-    if (frame) frame.remove(); frame = f; shown = page; document.body.insertBefore(f, document.getElementById("dusk"));
+    if (frame) frame.remove(); frame = f; shown = page; dress(page); document.body.insertBefore(f, document.getElementById("dusk"));
   }, frame ? 1700 : 0);
 }
 /* someone may be looking through the other screens: leave them ten minutes after the last key, or half a minute if a new choice has come from the telephone */
 const away = () => { try { return !frame.contentWindow.location.pathname.endsWith(shown); } catch (e) { return false; } }, tell = () => { if (TV) LINK.note(shown); };
 async function change(page) { if (busy) return; busy = true; try { if (!(await fetch(page, { cache: "no-store" })).ok) throw 0; } catch (e) { busy = false; return; } put(page); fresh = dayOf(now()); }      // without a connection the old screen stays
 window.home = () => put(plan(now()));                         // asked for by the list of screens
-{ const o = Q.get("open") || ""; put(plan(now()), /^(preview|themes)\/[\w\/.?=&-]*$/.test(o) && !o.includes("..") ? o : ""); if (o) history.replaceState(null, "", location.pathname); }      // a screen asked for by name, from the list for example
+dress(plan(now())); { const o = Q.get("open") || ""; put(plan(now()), /^(preview|themes)\/[\w\/.?=&-]*$/.test(o) && !o.includes("..") ? o : ""); if (o) history.replaceState(null, "", location.pathname); }      // a screen asked for by name, from the list for example
 async function look() {
   if (busy) return; let anew = dayOf(now()) !== fresh; const left = away(); if (left && Date.now() - touched < (told ? 3e4 : 6e5)) return; told = false;
   if (Date.now() - asked > 6e5) { asked = Date.now(); try { const r = await fetch("themes/plan.js", { cache: "no-store" }), text = r.ok ? await r.text() : ""; if (text.includes("pageOf")) { plan = new Function(text + "\nreturn pageOf;")(); if (known !== null && text !== known) anew = true; known = text; } } catch (e) {} }
