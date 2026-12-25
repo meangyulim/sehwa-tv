@@ -1,0 +1,51 @@
+/* Three casts that are not animals at all, each in a hand of its own, to see whether the friends of the screens should be something else entirely.
+   글자: the letters of 세화 themselves, bold and flat; standing together they are the name of the school.
+   물건: the small things of a staff room, drawn thin and pale: chalk, the eraser of the blackboard, a note, a cup.
+   날씨: the weather of the day as soft shapes without a line: whoever is in the sky is on the screen.
+   Drafts on one sheet (tv/out/other_sheet.js); nothing here is on a screen yet */
+const OTHER = (() => {
+  const TAU = Math.PI * 2, NAVY = "#2f4078", YELLOW = "#ffcb45", PINK = "#ff9fb2", SKY = "#8fb4ee", CREAM = "#fffaf0", BROWN = "#6b5448";
+  const dot = (a, x, y, rx, ry, c, rot = 0) => { a.fillStyle = c; a.beginPath(); a.ellipse(x, y, rx, ry, rot, 0, TAU); a.fill(); };
+  const line = (a, p, w, c) => { a.strokeStyle = c; a.lineWidth = w; a.lineCap = a.lineJoin = "round"; a.beginPath(); p.forEach(([x, y], i) => a[i ? "lineTo" : "moveTo"](x, y)); a.stroke(); };
+  const curve = (a, p, w, c) => { a.strokeStyle = c; a.lineWidth = w; a.lineCap = a.lineJoin = "round"; a.beginPath(); a.moveTo(p[0][0], p[0][1]); for (let i = 1; i + 1 < p.length; i += 2) a.quadraticCurveTo(p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]); a.stroke(); };
+  const box = (a, x, y, w, h, r, c, ink, lw = 4) => { a.beginPath(); a.roundRect(x, y, w, h, r); if (c) { a.fillStyle = c; a.fill(); } if (ink) { a.strokeStyle = ink; a.lineWidth = lw; a.lineJoin = "round"; a.stroke(); } };
+  const shadow = (a, x, w, c = "rgba(90,80,110,.16)") => { const g = a.createRadialGradient(0, 0, 0, 0, 0, w); g.addColorStop(0, c); g.addColorStop(1, "rgba(90,80,110,0)"); a.save(); a.translate(x, 4); a.scale(1, .14); a.fillStyle = g; a.beginPath(); a.arc(0, 0, w, 0, TAU); a.fill(); a.restore(); };
+  /* a face of two dots and a small curve. ink: its colour, k: its size */
+  const face = (a, x, y, half, ink, k = 1, mood = "") => { for (const e of [-1, 1]) { if (mood === "glad") curve(a, [[x + e * half - 5 * k, y + 2 * k], [x + e * half, y - 5 * k], [x + e * half + 5 * k, y + 2 * k]], 3.2 * k, ink); else dot(a, x + e * half, y, 3.6 * k, 4.4 * k, ink); } if (mood === "o") dot(a, x, y + 9 * k, 2.6 * k, 3 * k, ink); else curve(a, [[x - 4.5 * k, y + 7 * k], [x, y + 11.5 * k], [x + 4.5 * k, y + 7 * k]], 3 * k, ink); };
+  const blush = (a, x, y, half, k = 1, c = "rgba(255,150,172,.7)") => { for (const e of [-1, 1]) dot(a, x + e * half, y, 8 * k, 5 * k, c); };
+
+  /* ── 글자: 세화의 자모. W: how thick a stroke is ── */
+  const W = 38, feet = (a, list, c = BROWN) => list.forEach(([x, y]) => line(a, [[x, y], [x, y + 13]], 5, c));
+  const LETTER = {
+    siot(a) { shadow(a, 0, 86); feet(a, [[-64, -12], [64, -12]]); line(a, [[-64, -26], [0, -176], [64, -26]], W, NAVY); face(a, 0, -160, 9, "#fff", .9); },
+    e(a) { shadow(a, 6, 80); feet(a, [[-22, -12], [48, -12]]); line(a, [[-22, -180], [-22, -26]], W, YELLOW); line(a, [[-70, -104], [-22, -104]], W, YELLOW); line(a, [[48, -196], [48, -26]], W, YELLOW); face(a, -22, -158, 8, BROWN, .9, "glad"); face(a, 48, -172, 8, BROWN, .9); },
+    hieut(a) { shadow(a, 0, 84); feet(a, [[-20, -12], [20, -12]]); dot(a, 0, -80, 64, 64, NAVY); dot(a, 0, -80, 36, 36, CREAM); line(a, [[-56, -172], [56, -172]], W * .82, YELLOW); dot(a, 0, -206, 17, 17, YELLOW); face(a, 0, -86, 13, NAVY, 1.05); blush(a, 0, -74, 23, .8); },
+    wa(a) { shadow(a, 4, 96); feet(a, [[-44, -12], [70, -12]]); line(a, [[-92, -44], [8, -44]], W, SKY); line(a, [[-42, -44], [-42, -108]], W, SKY); line(a, [[70, -196], [70, -26]], W, SKY); line(a, [[70, -108], [106, -108]], W, SKY); face(a, 70, -168, 8, "#fff", .9); },
+    /* together they are the name */
+    name(a) { const w = 24; shadow(a, 0, 170); line(a, [[-178, -28], [-132, -150], [-86, -28]], w, NAVY); line(a, [[-52, -168], [-52, -22]], w, YELLOW); line(a, [[-84, -96], [-52, -96]], w, YELLOW); line(a, [[-8, -180], [-8, -14]], w, YELLOW);
+      dot(a, 78, -106, 32, 32, NAVY); dot(a, 78, -106, 17, 17, CREAM); line(a, [[44, -156], [112, -156]], w * .82, YELLOW); dot(a, 78, -180, 10.5, 10.5, YELLOW); line(a, [[78, -62], [78, -42]], w, SKY); line(a, [[24, -34], [132, -34]], w, SKY); line(a, [[168, -182], [168, -14]], w, SKY); line(a, [[168, -100], [196, -100]], w, SKY);
+      face(a, -132, -136, 6, "#fff", .6); face(a, 78, -108, 7, NAVY, .62); face(a, -8, -160, 5, BROWN, .55); face(a, 168, -162, 5, "#fff", .55); },
+  };
+  /* ── 물건: a thin brown line, pale colours, faces that are a little afraid ── */
+  const worry = (a, x, y, half, k = 1) => { for (const e of [-1, 1]) line(a, [[x + e * (half + 6 * k), y - 9 * k], [x + e * (half - 4 * k), y - 13 * k]], 2.8 * k, BROWN); };
+  const THING = {
+    chalk(a) { shadow(a, 0, 54); a.save(); a.rotate(-.07); a.beginPath(); a.moveTo(-26, -6); a.lineTo(-27, -118); a.quadraticCurveTo(-22, -130, -8, -126); a.quadraticCurveTo(2, -136, 12, -128); a.quadraticCurveTo(24, -132, 27, -116); a.lineTo(26, -6); a.quadraticCurveTo(0, 4, -26, -6); a.closePath(); a.fillStyle = "#fffdf8"; a.fill(); a.strokeStyle = BROWN; a.lineWidth = 4; a.lineJoin = "round"; a.stroke();
+      a.fillStyle = "rgba(170,150,170,.16)"; a.fillRect(10, -124, 16, 120); face(a, -1, -72, 10, BROWN, .95, "o"); worry(a, -1, -72, 10); blush(a, -1, -60, 19, .75); a.restore(); for (const [x, y, r] of [[-44, -4, 4], [-56, -12, 2.6], [42, -2, 3.4], [-36, 4, 2.2]]) dot(a, x, y, r, r, "#fffdf8"); line(a, [[-30, -56], [-42, -46]], 4.4, BROWN); line(a, [[24, -58], [36, -48]], 4.4, BROWN); },
+    eraser(a) { shadow(a, 0, 96); a.fillStyle = "#7d8cc4"; a.beginPath(); a.moveTo(-84, -58); a.lineTo(84, -58); a.lineTo(86, -14); for (let i = 0; i <= 12; i++) a.quadraticCurveTo(86 - (i + .5) * 14.3, 0, 86 - (i + 1) * 14.3, -12); a.closePath(); a.fill(); a.strokeStyle = BROWN; a.lineWidth = 4; a.lineJoin = "round"; a.stroke(); box(a, -88, -94, 176, 40, 12, "#eac79c", BROWN);
+      line(a, [[-58, -82], [58, -82]], 3, "#d3a876"); face(a, 0, -40, 13, "#fff", 1, "glad"); blush(a, 0, -30, 25, .9, "rgba(255,170,190,.8)"); for (const [x, y, r] of [[-104, -20, 5], [-116, -34, 3], [106, -26, 4]]) dot(a, x, y, r, r, "#ffffff"); },
+    note(a) { shadow(a, 0, 76); line(a, [[-18, -14], [-18, 0]], 4.4, BROWN); line(a, [[20, -14], [20, 0]], 4.4, BROWN); a.save(); a.translate(0, -78); a.rotate(.06); a.beginPath(); a.moveTo(-62, -66); a.lineTo(62, -66); a.lineTo(62, 36); a.lineTo(34, 66); a.lineTo(-62, 66); a.closePath(); a.fillStyle = "#ffe88a"; a.fill(); a.strokeStyle = BROWN; a.lineWidth = 4; a.lineJoin = "round"; a.stroke();
+      a.beginPath(); a.moveTo(62, 36); a.lineTo(34, 66); a.lineTo(36, 38); a.closePath(); a.fillStyle = "#f7d25c"; a.fill(); a.stroke(); for (const y of [-44, -32]) line(a, [[-42, y], [y === -44 ? 30 : 4, y]], 3, "#e0bf4e"); face(a, -2, 2, 12, BROWN, 1); worry(a, -2, 2, 12); blush(a, -2, 14, 23, .85); a.restore(); },
+    cup(a) { shadow(a, 0, 84); a.strokeStyle = BROWN; a.lineWidth = 4; a.beginPath(); a.ellipse(64, -58, 22, 26, 0, -1.2, 1.2); a.stroke(); a.beginPath(); a.moveTo(-58, -106); a.lineTo(58, -106); a.quadraticCurveTo(60, -20, 34, -6); a.lineTo(-34, -6); a.quadraticCurveTo(-60, -20, -58, -106); a.closePath(); a.fillStyle = "#c6daf6"; a.fill(); a.stroke(); dot(a, 0, -106, 58, 11, "#a9734f"); a.beginPath(); a.ellipse(0, -106, 58, 11, 0, 0, TAU); a.stroke();
+      face(a, 0, -56, 13, BROWN, 1, "glad"); blush(a, 0, -44, 25, .9); for (const [x, s] of [[-16, 1], [14, -1]]) curve(a, [[x, -128], [x + s * 10, -140], [x, -152], [x - s * 10, -164], [x, -176]], 4, "#cdbfb4"); },
+  };
+  /* ── 날씨: no line at all; light and soft ── */
+  const glow = (a, x, y, r, c0, c1) => { const g = a.createRadialGradient(x - r * .3, y - r * .35, r * .1, x, y, r); g.addColorStop(0, c0); g.addColorStop(1, c1); return g; };
+  const SKYS = {
+    sun(a) { shadow(a, 0, 70, "rgba(210,150,60,.18)"); for (let i = 0; i < 10; i++) { const q = i / 10 * TAU + .2; a.save(); a.translate(0, -92); a.rotate(q); a.fillStyle = "#ffd76a"; a.beginPath(); a.roundRect(70, -6, i % 2 ? 22 : 30, 12, 6); a.fill(); a.restore(); } dot(a, 0, -92, 84, 84, "rgba(255,220,120,.25)"); dot(a, 0, -92, 58, 58, glow(a, 0, -92, 58, "#fff3b0", "#ffc94c")); face(a, 0, -92, 15, "#a86a1e", 1.1, "glad"); blush(a, 0, -80, 29, 1, "rgba(255,140,120,.55)"); },
+    cloud(a) { shadow(a, 0, 100, "rgba(100,120,170,.16)"); const P = [[-58, -70, 34], [-18, -100, 44], [34, -90, 38], [66, -66, 30], [0, -58, 44]]; a.save(); a.beginPath(); for (const [x, y, r] of P) { a.moveTo(x + r, y); a.arc(x, y, r, 0, TAU); } a.rect(-58, -70, 124, 34); const g = a.createLinearGradient(0, -144, 0, -30); g.addColorStop(0, "#ffffff"); g.addColorStop(.6, "#ffffff"); g.addColorStop(1, "#d9e3f6"); a.fillStyle = g; a.fill(); a.restore(); face(a, 2, -76, 15, "#5a6ba0", 1.1); blush(a, 2, -64, 30, 1); },
+    drop(a) { shadow(a, 0, 56, "rgba(90,130,190,.18)"); a.beginPath(); a.moveTo(0, -164); a.bezierCurveTo(14, -128, 52, -96, 52, -58); a.bezierCurveTo(52, -24, 28, -6, 0, -6); a.bezierCurveTo(-28, -6, -52, -24, -52, -58); a.bezierCurveTo(-52, -96, -14, -128, 0, -164); a.closePath(); a.fillStyle = glow(a, 0, -60, 70, "#e4f2ff", "#8ec2f2"); a.fill(); dot(a, -22, -78, 7, 12, "rgba(255,255,255,.8)", .5); face(a, 2, -54, 14, "#3f66a8", 1.05, "o"); blush(a, 2, -42, 27, .95); },
+    flake(a) { shadow(a, 0, 78, "rgba(110,140,190,.16)"); a.save(); a.translate(0, -92); for (let i = 0; i < 6; i++) { a.save(); a.rotate(i / 6 * TAU); a.fillStyle = "#a9c9f2"; a.beginPath(); a.roundRect(-7, -84, 14, 60, 7); a.fill(); for (const e of [-1, 1]) { a.save(); a.translate(0, -62); a.rotate(e * .9); a.beginPath(); a.roundRect(-5, -22, 10, 24, 5); a.fill(); a.restore(); } a.restore(); } a.restore(); dot(a, 0, -92, 40, 40, glow(a, 0, -92, 40, "#ffffff", "#d3e4fa")); face(a, 0, -94, 12, "#5d7bb5", 1); blush(a, 0, -83, 23, .9); },
+    wind(a) { curve(a, [[-90, -66], [-20, -110], [44, -78], [78, -52], [58, -28], [40, -8], [16, -30]], 16, "#9fdccd"); curve(a, [[-96, -32], [-40, -50], [0, -34]], 11, "#bfe9df"); dot(a, 30, -74, 22, 22, "#9fdccd"); face(a, 32, -76, 8, "#2f7a6c", .8, "glad"); },
+  };
+  return { LETTER, THING, SKYS, draw(a, set, who, x, y, k = 1) { a.save(); a.translate(x, y); a.scale(k, k); set[who](a); a.restore(); } };
+})();
