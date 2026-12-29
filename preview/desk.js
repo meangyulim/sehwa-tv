@@ -2,7 +2,7 @@
    Everything that is touched goes to the television at once (themes/link.js). Without the key of the link the page only shows. For trying out: ?now=2027-01-20T10:00 */
 if (TV && top !== self) location.replace("tv.html");
 const $ = (q, a = document) => a.querySelector(q), Q = new URLSearchParams(location.search), START = Date.now(), SET = Q.get("now") ? new Date(Q.get("now")).getTime() : 0, now = () => SET ? new Date(SET + Date.now() - START) : new Date();
-const WEEK = "일월화수목금토", image = f => `img/${f.replace(/^themes\/|\/?(index)?\.html$/g, "").replace("/", "-")}.jpg`, info = f => { for (const p of PLAN) for (const d of p.drafts || []) if (d[0] === f) return { page: f, name: d[2], more: d[3] || "", season: p }; }, md = q => `${+q.slice(-5, -3)}월 ${+q.slice(-2)}일`, dayOn = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n), full3 = d => `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEK[d.getDay()]}요일`, pic = f => `<span class="pic"><img src="${image(f)}" alt="" loading="lazy"></span>`;
+const WEEK = "일월화수목금토", image = f => `img/${f.replace(/^themes\/|\/?(index)?\.html$/g, "").replace("/", "-")}.jpg`, info = (f, q) => { for (const p of isAlways(f) ? [q || seasonOf(now())].concat(PLAN) : PLAN) for (const d of p.drafts || []) if (d[0] === f) return { page: f, name: d[2], more: d[3] || "", season: p }; }, md = q => `${+q.slice(-5, -3)}월 ${+q.slice(-2)}일`, dayOn = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n), full3 = d => `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEK[d.getDay()]}요일`, pic = f => `<span class="pic"><img src="${image(f)}" alt="" loading="lazy"></span>`;
 const made = p => (p.drafts || []).length > 0, begin = PLAN.indexOf(seasonOf(now())), order = PLAN.slice(begin).concat(PLAN.slice(0, begin));
 let ready = false, television = null, tab = "screens", month = 0, picking = "", turns = {}, shownBig = null, shownDay = "", up = "", changed = 0;
 
@@ -43,7 +43,7 @@ function drawScreens() {
     + `<section id="later"><h2>준비 중인 계절</h2><p>때가 되면 시안을 만들어 여기에 넣습니다.</p><ol>${order.filter(p => !made(p)).map(p => `<li><span class="pic">${POSTERS[p.id]}</span><b>${p.name}</b><span>${md(p.from)}부터</span></li>`).join("")}</ol></section>`);
 }
 /* one alone, or in and out of the round: for the season of a screen */
-const use = f => { const x = info(f), p = x.season, l = screensOf(p), here = p === seasonOf(now()), k = dayKeyOf(now()), free = () => !here || !dayScreens()[k] || setDayScreen(k, "");
+const use = (f, q) => { const x = info(f, q), p = x.season, l = screensOf(p), here = p === seasonOf(now()), k = dayKeyOf(now()), free = () => !here || !dayScreens()[k] || setDayScreen(k, "");
   if (many(p)) { if (l.length === 1 && l[0] === f) { say("하나는 남아 있어야 합니다. 다른 화면을 먼저 골라 주세요"); return; } change(() => takeTurns(p, f) && free(), l.includes(f) ? "돌려 쓰기에서 뺐습니다" : "돌려 쓰기에 넣었습니다"); if (screensOf(p).length > 1) turns[p.id] = 1; }
   else if (l.length === 1 && l[0] === f && !(here && dayScreens()[k])) say(here ? "이미 쓰고 있는 화면입니다" : `이미 ${p.name}에 쓰기로 한 화면입니다`); else change(() => choose(p, f) && free(), here ? `${x.name} 화면으로 정했습니다` : `${p.name}에 쓰기로 했습니다`); };
 
@@ -67,10 +67,10 @@ function drawCalendar() {
 /* ── one screen, large ── */
 const AIR = [["지금 날씨", null], ["눈", { snow: .85, cloud: .7 }], ["비", { rain: .8, cloud: .9 }], ["밤", { night: 1 }]]; let look = 0;
 const air = () => { const b = $("#big"); if (!b.open) return; const f = [...b.querySelectorAll("iframe")].pop(), w = f && f.contentWindow; if (w && w.weather) { w.weather(AIR[look][1]); $("#air").hidden = false; } else if ($("#air")) $("#air").hidden = !!w; };
-function openBig(f) {
-  const B = $("#big"), x = shownBig = info(f), all = x.season.drafts.map(d => d[0]), at = all.indexOf(f), go = n => { openBig(all[(at + n + all.length) % all.length]); };
+function openBig(f, q) {
+  const B = $("#big"), x = shownBig = info(f, q), all = x.season.drafts.map(d => d[0]), at = all.indexOf(f), go = n => { openBig(all[(at + n + all.length) % all.length], x.season); };
   if (!B.open) { B.innerHTML = `<div class="top"><h2 id="name"></h2><button class="shut" aria-label="닫기"></button></div><div class="live"></div><div class="body"></div>`; $(".shut", B).onclick = () => B.close(); rest($("#wall"), up); B.showModal(); B.append(SAY); }
-  $("#name").innerHTML = `${x.name}<p>${x.season.name} 화면</p>`; $(".body", B).innerHTML = `<div class="turn">${all.length > 1 ? '<button class="arrow back" aria-label="이전 화면"></button>' : "<span></span>"}<div id="air" hidden>${AIR.map((a, i) => `<button aria-pressed="${i === look}">${a[0]}</button>`).join("")}</div>${all.length > 1 ? '<button class="arrow" aria-label="다음 화면"></button>' : "<span></span>"}</div><p></p><div class="do"></div>`;
+  $("#name").innerHTML = `${x.name}<p>${isAlways(f) ? "일 년 내내 쓰는" : x.season.name} 화면</p>`; $(".body", B).innerHTML = `<div class="turn">${all.length > 1 ? '<button class="arrow back" aria-label="이전 화면"></button>' : "<span></span>"}<div id="air" hidden>${AIR.map((a, i) => `<button aria-pressed="${i === look}">${a[0]}</button>`).join("")}</div>${all.length > 1 ? '<button class="arrow" aria-label="다음 화면"></button>' : "<span></span>"}</div><p></p><div class="do"></div>`;
   $(".body p", B).textContent = x.more; [...$("#air").children].forEach((b, i) => b.onclick = () => { look = i; [...$("#air").children].forEach((q, j) => q.setAttribute("aria-pressed", j === i)); air(); }); const [l, r] = B.querySelectorAll(".arrow"); if (l) { l.onclick = () => go(-1); r.onclick = () => go(1); } drawBig(); run($(".live", B), f);
 }
 function drawBig() {
@@ -84,7 +84,7 @@ function drawBig() {
 function openDay(k) { shownDay = k; const B = $("#dayBox"); drawDay(); if (!B.open) { B.showModal(); B.append(SAY); B.scrollTop = 0; } }
 function drawDay() {
   if (!shownDay) return; const k = shownDay, [y, m, n] = k.split("-").map(Number), d = new Date(y, m - 1, n, 12), own = dayScreens()[k], s = seasonOf(d), l = screensOf(s), f = own || l[0], ev = events(k), B = $("#dayBox"), top = B.scrollTop;
-  if (!B.firstChild) B.append(document.createElement("div")); fill(B.firstChild, `<div class="top"><h2 id="dayName">${full3(d)}${ev.length ? `<p>${ev.join(", ")}</p>` : ""}</h2><button class="shut" aria-label="닫기"></button></div><div class="body"><div class="up">${pic(f)}<div><small>${own ? "이 날만 나오는 화면" : `${s.name} 화면`}</small><b>${info(f).name}${!own && l.length > 1 ? ` 외 ${l.length - 1}개` : ""}</b>${own && ready ? `<br><button data-free="${k}">원래 화면으로 되돌리기</button>` : ""}</div></div>${ready ? `<h3>이 날만 다른 화면 쓰기</h3><div class="grid">${order.filter(made).map(p => p.drafts.map(([q]) => card(q, q === own, "", "day")).join("")).join("")}</div>` : ""}</div>`); $(".shut", B).onclick = () => B.close(); B.scrollTop = top;
+  if (!B.firstChild) B.append(document.createElement("div")); fill(B.firstChild, `<div class="top"><h2 id="dayName">${full3(d)}${ev.length ? `<p>${ev.join(", ")}</p>` : ""}</h2><button class="shut" aria-label="닫기"></button></div><div class="body"><div class="up">${pic(f)}<div><small>${own ? "이 날만 나오는 화면" : `${s.name} 화면`}</small><b>${info(f).name}${!own && l.length > 1 ? ` 외 ${l.length - 1}개` : ""}</b>${own && ready ? `<br><button data-free="${k}">원래 화면으로 되돌리기</button>` : ""}</div></div>${ready ? `<h3>이 날만 다른 화면 쓰기</h3><div class="grid">${order.filter(made).map(p => p.drafts.filter(q => !isAlways(q[0]) || p === order[0]).map(([q]) => card(q, q === own, "", "day")).join("")).join("")}</div>` : ""}</div>`); $(".shut", B).onclick = () => B.close(); B.scrollTop = top;
 }
 const setDay = (k, f) => { const [y, m, n] = k.split("-").map(Number), was = dayScreens()[k] === f; change(() => setDayScreen(k, was || !f ? "" : f), `${m}월 ${n}일${was || !f ? "은 원래 화면으로 되돌렸습니다" : "에 쓰기로 했습니다"}`); };
 
@@ -92,12 +92,13 @@ function draw() { drawWall(); drawAhead(); drawScreens(); drawCalendar(); drawBi
 const show = to => { tab = to; for (const b of $("#tabs").children) b.setAttribute("aria-selected", b.dataset.tab === to); $("#screens").hidden = to !== "screens"; $("#calendar").hidden = to !== "calendar"; };
 
 /* ── touch ── */
+const inSeason = b => { const s = b.closest("[data-season]"); return s && PLAN.find(p => p.id === s.dataset.season); };
 addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || b.disabled) { if (e.target.tagName === "DIALOG") { const r = e.target.getBoundingClientRect(); if (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right || e.clientY > r.bottom) e.target.close(); } return; } const d = b.dataset, f = shownBig && shownBig.page;
   if (d.tab) { if (d.tab !== "calendar") picking = ""; show(d.tab); drawCalendar(); const y = $("main").offsetTop; if (scrollY > y) scrollTo(0, y); }
-  else if (d.tick) use(d.tick);
+  else if (d.tick) use(d.tick, inSeason(b));
   else if (d.open && b.closest("#dayBox")) setDay(shownDay, d.open);
-  else if (d.open) { look = 0; openBig(d.open); }
+  else if (d.open) { look = 0; openBig(d.open, inSeason(b)); }
   else if (d.how) { const p = PLAN.find(q => q.id === b.closest("[data-season]").dataset.season), l = screensOf(p); if (d.how === "many") { turns[p.id] = 1; draw(); } else { turns[p.id] = 0; if (l.length > 1) { const one = l.includes(up) ? up : l[0]; change(() => choose(p, one), `${info(one).name}만 쓰기로 했습니다`); } else draw(); } }
   else if (d.pace) { if (+d.pace !== roundOf()) change(() => setRound(+d.pace), `${PACES[d.pace]}마다 바꾸기로 했습니다`); }
   else if (d.day) { if (picking) setDay(d.day, picking); else openDay(d.day); }

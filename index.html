@@ -33,7 +33,7 @@
 <div id="hand"><h1></h1><p></p><button type="button">가로로 크게 보기</button><a href="preview/">화면 고르기</a></div><div id="turn"></div><div id="tip">누르면 돌아갑니다</div>
 <script>/* never just dark: if nothing has come up, say so */
 setTimeout(function () { if (document.querySelector("iframe")) return; var p = document.createElement("p"); p.style.cssText = "position:absolute;left:0;right:0;top:42%;text-align:center;font:700 28px/1.6 sans-serif;color:#fff"; p.textContent = "화면을 불러오지 못했습니다. 잠시 뒤에 다시 불러옵니다"; document.body.appendChild(p); setTimeout(function () { location.reload(); }, 30000); }, 9000);</script>
-<script src="themes/plan.js?v=39c1f328"></script>
+<script src="themes/plan.js?v=b97b731c"></script>
 <script src="themes/full.js?v=21eae076"></script>
 <script src="themes/link.js?v=718de481"></script>
 <script>
@@ -45,7 +45,7 @@ const hand = !TV && document.body.classList.add("hand") === undefined, $ = q => 
 /* on a telephone: the still picture and the name of the screen, before the screen itself has come */
 function dress(page) {
   if (!hand) return; const d = now(), p = PLAN.find(q => (q.drafts || []).some(e => e[0] === page)), s = seasonOf(d), src = "preview/img/" + page.replace(/^themes\/|\/?(index)?\.html$/g, "").replace("/", "-") + ".jpg"; if (!p) return;
-  for (const i of [$("#back"), $("#still")]) if (i.getAttribute("src") !== src) i.src = src; $("#hand h1").textContent = p.drafts.find(e => e[0] === page)[2]; $("#hand p").textContent = dayScreens()[dayKeyOf(d)] === page ? "오늘 하루만 나오는 화면" : p === s && themeOf(d) === s ? `${p.name} 화면, ${+p.to.slice(0, 2)}월 ${+p.to.slice(3)}일까지` : `${p.name} 화면`;
+  for (const i of [$("#back"), $("#still")]) if (i.getAttribute("src") !== src) i.src = src; $("#hand h1").textContent = p.drafts.find(e => e[0] === page)[2]; $("#hand p").textContent = dayScreens()[dayKeyOf(d)] === page ? "오늘 하루만 나오는 화면" : p === s && themeOf(d) === s ? `${p.name} 화면, ${+p.to.slice(0, 2)}월 ${+p.to.slice(3)}일까지` : isAlways(page) ? "일 년 내내 쓰는 화면" : `${p.name} 화면`;
 }
 /* does it really move? If not it is started once more; if that does not help either, the reason stands under the name, so that it can be read to whoever looks after this */
 let wrong = ""; const clock = f => { try { return f.contentWindow.eval('typeof speed === "number" ? t : T'); } catch (e) { wrong = e.message; return -1; } };

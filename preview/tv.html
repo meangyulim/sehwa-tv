@@ -30,13 +30,13 @@
 <header><div><h1>화면 바꾸기</h1><p>그림을 고르고 확인을 누르면 바로 바뀝니다</p></div><div><button id="wide">전체 화면</button><button id="back">돌아가기</button></div></header>
 <main id="all"></main>
 <div id="hint"></div>
-<script src="../themes/plan.js?v=39c1f328"></script>
+<script src="../themes/plan.js?v=b97b731c"></script>
 <script src="../themes/full.js?v=21eae076"></script>
 <script>
 /* what the remote control is for: pick a picture, press OK, and it is up. The season of today first; a screen of another season comes for today only. Taking turns and days ahead are for the telephone or the computer (index.html) */
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), now = () => { try { return parent.now ? parent.now() : new Date(); } catch (e) { return new Date(); } }, image = f => `img/${f.replace(/^themes\/|\/?(index)?\.html$/g, "").replace("/", "-")}.jpg`;
 const home = () => { try { if (parent !== window && parent.home) { parent.home(); return; } } catch (e) {} location.href = "../"; }, season = seasonOf(now()), up = pageOf(now()), turns = screensOf(season), at = PLAN.indexOf(season);
-$("all").innerHTML = PLAN.slice(at).concat(PLAN.slice(0, at)).filter(p => (p.drafts || []).length).map(p => `<section><h2>${p.name}<span>${p === season ? "지금 계절" : "고르면 오늘 하루만 나옵니다"}</span></h2><div class="row">${p.drafts.map(d => `<button data-page="${d[0]}"><div class="pic"><img src="${image(d[0])}" alt="">${d[0] === up ? "<i>지금 화면</i>" : p === season && turns.length > 1 && turns.includes(d[0]) ? "<i>돌려 쓰는 중</i>" : ""}</div><b>${d[2]}</b></button>`).join("")}</div></section>`).join("");
+$("all").innerHTML = PLAN.slice(at).concat(PLAN.slice(0, at)).filter(p => (p.drafts || []).length).map(p => `<section><h2>${p.name}<span>${p === season ? "지금 계절" : "고르면 오늘 하루만 나옵니다"}</span></h2><div class="row">${p.drafts.filter(d => p === season || !isAlways(d[0])).map(d => `<button data-page="${d[0]}"><div class="pic"><img src="${image(d[0])}" alt="">${d[0] === up ? "<i>지금 화면</i>" : p === season && turns.length > 1 && turns.includes(d[0]) ? "<i>돌려 쓰는 중</i>" : ""}</div><b>${d[2]}</b></button>`).join("")}</div></section>`).join("");
 const all = [...document.querySelectorAll("button")], main = $("all"); let done = false;
 const take = b => { if (done) return; const page = b.dataset.page, name = b.querySelector("b").textContent, ok = showNow(page, now()); done = ok; $("hint").textContent = ok ? `${name}\n화면으로 바꿉니다` : "이 TV의 브라우저는\n고른 화면을 기억하지 못합니다"; $("hint").classList.add("on"); if (ok) setTimeout(home, 1100); else setTimeout(() => $("hint").classList.remove("on"), 4000); };
 main.addEventListener("click", e => { const b = e.target.closest("button"); if (b) take(b); }); $("back").onclick = home;

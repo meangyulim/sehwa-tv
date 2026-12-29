@@ -13,6 +13,9 @@ const PLAN = [
   { id: "lights", name: "늦가을, 첫눈", from: "11-01", to: "11-30", style: "붕어빵 가게의 불빛. 첫눈 오는 날에는 정말 눈이 옵니다", tint: ["#11151f", "#f0b45a", "#8b93a8"], page: "" },
   { id: "christmas", name: "크리스마스", from: "12-01", to: "12-25", style: "기호로 그린 트리", tint: ["#0b0f17", "#2f8f4e", "#a9d0ff"], page: "themes/christmas/index.html", drafts: [["themes/christmas/index.html", "지금 화면", "기호로 그린 트리"]] },
 ];
+/* 일 년 내내 쓰는 화면. 화면이 있는 모든 계절의 목록 끝에 들어가서, 어느 계절에나 고르거나 섞어 돌릴 수 있다 */
+const ALWAYS = [["themes/sky/index.html", "일 년 내내", "오늘의 하늘", "지금 서울의 해와 달, 별이\n학교 남쪽 하늘에 그대로 뜹니다"]], isAlways = f => ALWAYS.some(d => d[0] === f);
+for (const p of PLAN) if (p.drafts) p.drafts = p.drafts.concat(ALWAYS);
 const themeOf = (d = new Date()) => { const k = String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); return PLAN.find(p => p.from <= p.to ? k >= p.from && k <= p.to : k >= p.from || k <= p.to); };
 /* ── what was chosen, and what follows from it ── */
 const { isScreen, dayKeyOf, screensOf, ROUNDS, PACES, roundOf, setRound, screenOf, choose, takeTurns, dayScreens, setDayScreen, seasonOf, pageOf, showNow, WORDS } = (() => {

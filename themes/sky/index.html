@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘의 하늘</title>
+<link rel="stylesheet" href="../common.css?v=d9fbf0e0">
+<style>
+  :root, body.dark { --ground: #0d1a35; --ink: #fff; --soft: rgba(255, 255, 255, .86); --red: #ffc9bd; --hot: #ffdc86; --on: #1d3f78; --halo: 0 0 calc(var(--u) * 1.1) rgba(10, 30, 70, .55), 0 0 calc(var(--u) * .25) rgba(10, 30, 70, .35); }
+  #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; } #month .gone { opacity: .62; }
+  /* what is printed in the book */
+  #hours, #meal { --ink: #2b2620; --soft: #574d40; --hot: #1f4b99; --red: #a8402f; --glow: #d98a1e; --halo: none; top: calc(var(--u) * 81.4); font-family: "Gowun Batang", serif; text-shadow: none; color: var(--ink); } #hours b, #meal b { font-weight: 700; } #meal { width: calc(var(--u) * 57); }
+  /* which sky it is, while the day goes by */
+  #lapse { position: absolute; left: 50%; top: calc(var(--u) * 5.4); width: calc(var(--u) * 46); margin-left: calc(var(--u) * -20); text-align: center; white-space: nowrap; text-shadow: var(--halo); font-size: calc(var(--u) * 3.1); font-weight: 700; line-height: 1.4; opacity: 0; transition: opacity 1.6s; font-variant-numeric: tabular-nums; } #lapse.on { opacity: 1; } #lapse small { display: block; font-size: calc(var(--u) * 2.4); font-weight: 500; color: var(--soft); }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #0d1a35; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<div id="lapse"></div>
+<script src="../plan.js?v=b97b731c"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=95df44c5"></script>
+<script src="stars.js?v=72df0aac"></script>
+<script src="astro.js?v=c711c89c"></script>
+<script>
+/* The sky over the school as it is at this moment, looking south: the east at the left hand, the west at the right. Sun, moon, planets and stars stand where they really stand (astro.js, stars.js), the mountains are the real ground (land.webp: heights of the terrain, seen from here; made taller), lit by the sun from where it is.
+   By day the stars are still there: thin lines behind the blue. The path of the sun lies low in winter and high in summer; beside it, faintly, those of the solstices and the equinox.
+   Below lies the open book of the school's emblem. At midday the sun stands over it, as in the emblem.
+   Whenever the screen comes up, the day passes by from midnight until now; later, now and then, one whole day.
+   Measures: pixels on a picture 1080 high, x from the middle to the right, y downwards */
+const HZ = 806, KX = 7.6, KY = 7.2, RISE = 28, RAD = Math.PI / 180, mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16) / 255), wrap = (x, n) => ((x % n) + n) % n;
+const px = (alt, side) => [KX * side * (.5 + .5 * Math.cos(Math.max(alt, 0) * RAD)), HZ - KY * alt], PX = `vec2 px(vec2 a) { return vec2(${KX} * a.y * (.5 + .5 * cos(max(a.x, 0.) * .01745329)), ${HZ}. - ${KY} * a.x); }`;
+/* from right ascension and declination to height and side; lst: which part of the sky is in the south */
+const SEE = `uniform float lst, wide; ${PX} vec2 see(vec2 q) { float r = .01745329, h = (lst - q.x) * r, d = q.y * r, s = ${Math.sin(ASTRO.LAT * RAD).toFixed(6)}, c = ${Math.cos(ASTRO.LAT * RAD).toFixed(6)}; return vec2(asin(clamp(s * sin(d) + c * cos(d) * cos(h), -1., 1.)), atan(cos(d) * sin(h), cos(h) * cos(d) * s - sin(d) * c)) / r; }
+vec4 on(vec2 p) { return vec4(p.x / (540. * wide), 1. - p.y / 540., 0., 1.); } float near(float a, float b) { return b + mod(a - b + 180., 360.) - 180.; }`;
+
+/* ── the light, by the height of the sun: top, middle and foot of the sky, the glow beside the sun, sunlight and skylight on the clouds ── */
+const LIGHT = [
+  [-18, "#050a1a", "#0a1430", "#16244a", "#000000", "#141b30", "#060a18"],
+  [-11, "#081130", "#13224f", "#2b3c70", "#3a1c22", "#161d38", "#0b1128"],
+  [-6, "#12265a", "#2c4684", "#6f6a92", "#b4441c", "#6a3d4d", "#222c52"],
+  [-2, "#1c3c80", "#4a6aaa", "#a58fa6", "#f0641c", "#e0704c", "#46538a"],
+  [1, "#244f96", "#5f84be", "#c3b0b4", "#ff7a1e", "#ff9a5c", "#63729e"],
+  [6, "#2359a6", "#5f93d0", "#d6d0cc", "#d8701c", "#ffcd98", "#7c94be"],
+  [16, "#1f5aae", "#558fd4", "#c6dbe8", "#4a3414", "#fff0d8", "#8ba9d4"],
+  [40, "#1a53ab", "#4a8bd6", "#b4d6ee", "#20200f", "#fff8ea", "#90b2de"]].map(r => [r[0], ...r.slice(1).map(hex)]);
+function lightAt(alt) { let i = 0; while (i < LIGHT.length - 2 && alt > LIGHT[i + 1][0]) i++; const a = LIGHT[i], b = LIGHT[i + 1], k = clamp((alt - a[0]) / (b[0] - a[0])); return a.slice(1).map((c, n) => mix3(c, b[n + 1], k)); }
+
+/* ── the sky itself ── */
+const skyP = program(FULL, `uniform float wide, W, veil, sheet, dim, night; uniform vec3 Z, M, H, G, S, A, sun; uniform sampler2D noise; varying vec2 uv;
+float h(vec2 a) { return fract(sin(dot(a, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() { vec2 p = vec2((uv.x - .5) * 1080. * wide, (1. - uv.y) * 1080.), d = p - sun.xy; float v = (${HZ}. - p.y) / ${KY * 90}., r = length(d), e = max(v, 0.);
+  vec3 c = mix(mix(H, M, smoothstep(-.02, .36, v)), Z, smoothstep(.14, 1.12, v));
+  c = mix(c, min(G * 1.06 + vec3(0., .10, .06), vec3(1.)), max(max(G.r, G.g), G.b) * .88 * exp(-e / .105) * exp(-sq(d.x / 620.))); c = 1. - (1. - c) * (1. - G * .42 * exp(-e / .30) * exp(-sq(d.x / 420.)));
+  float open = 1. - sheet; vec3 halo = S * (.55 * exp(-r / 58.) + .30 * exp(-r / 190.) + .10 * exp(-r / 520.)) * sun.z * mix(.5, 1., open); c = 1. - (1. - c) * (1. - min(halo, 1.));
+  c = mix(c, vec3(1., .985, .93), smoothstep(27., 25., r) * sun.z * open);
+  /* high, thin clouds, as threads of ice */
+  vec2 q = vec2(p.x * .00105 / (e + .42), .72 / (e + .30)); if (sheet < .98) { float t = texture2D(noise, q * vec2(.42, .30) + vec2(W * .00042, W * .00008)).g * .7 + texture2D(noise, q * vec2(1.05, .62) + vec2(W * .0007, .3)).g * .3;
+  c = mix(c, A * .55 + S * .62, veil * smoothstep(.46, .98, t) * smoothstep(.06, .34, v) * (1. - .55 * smoothstep(.62, .95, v)) * .72); }
+  /* a closed cover */
+  if (sheet > .01) { q = vec2(p.x * .00062, 1.05 * e - .10 * e * e) / (e * .55 + .62); float n = texture2D(noise, q * .75 + vec2(W * .0006, 0.)).r * .60 + texture2D(noise, q * 1.7 + vec2(W * .0010, .4)).r * .30 + texture2D(noise, q * 2.6 + vec2(W * .0014, .1)).b * .10, g0 = mix(dot(M, vec3(.3, .5, .2)), dot(H, vec3(.3, .5, .2)), .35);
+  vec3 lid = mix(vec3(.80, .90, 1.06), vec3(1.), .35) * g0 * mix(1.02, .62, smoothstep(.10, .85, v)) * mix(.84, 1.17, smoothstep(.22, .80, n)) * (1. - .30 * dim); lid += S * .20 * exp(-r / 170.) * sun.z * (1. - .8 * dim);
+  c = mix(c, lid, sheet * mix(.90, 1., smoothstep(.2, .6, n))); }
+  gl_FragColor = vec4(c + (h(p) - .5) * .007, 1.); }`, ["at"]);
+
+/* ── stars, the Milky Way, the lines of the constellations ── */
+const starP = program(`attribute vec4 q; uniform float T, dark, k, faint; varying vec4 ink; ${SEE}
+void main() { vec2 a = see(q.xy); float s = a.y; if (abs(s) > 126. && a.x > 50.) { a = vec2(180. - a.x, s - sign(s) * 180.); } float lim = mix(-5., 5.4, dark), on1 = smoothstep(lim, lim - 1.6, q.z), low = smoothstep(.5, 9., a.x), size = 1.9 + 10.5 * pow(.66, q.z + 1.4) * 1.25;
+  float tw = 1. - (.20 + .25 * (1. - low)) * (.5 + .5 * sin(T * (1.3 + fract(q.x * 7.13) * 2.6) + q.y * 9.)) * step(q.z, 3.5); vec3 c = mix(vec3(.72, .83, 1.), vec3(1., .80, .58), smoothstep(-.1, 1.5, q.w)); float day = faint * smoothstep(3.9, 2.4, q.z) * (1. - dark);
+  float f = max(on1 * tw * clamp(1.15 - q.z * .12, .30, 1.), day) * low; ink = vec4(mix(c, vec3(1.), step(on1, .01)) * f, f); vec2 p = px(a); gl_Position = f < .01 ? vec4(2., 2., 0., 1.) : on(p); gl_PointSize = max(2.2, size * mix(.72, 1., dark)) * k * 2.; }`,
+  `varying vec4 ink; void main() { float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(ink.rgb, 0.) * (smoothstep(.46, .12, r) + .30 * sq(max(1. - r, 0.))); }`, ["q"]);
+const wayP = program(`attribute vec4 q; varying vec2 uv; varying float a; ${SEE} void main() { vec2 s = see(q.xy), m = see(q.zw); s.y = near(s.y, m.y); uv = vec2(q.x / 360., (q.y + 60.) / 135.); a = smoothstep(2., 22., s.x) * step(-8., m.x) * smoothstep(74., 48., s.x) * smoothstep(135., 105., abs(s.y)); gl_Position = on(px(s)); }`,
+  `uniform sampler2D way; uniform float k; varying vec2 uv; varying float a; void main() { float m = texture2D(way, uv).r; gl_FragColor = vec4(mix(vec3(.50, .60, .95), vec3(1., .90, .80), m) * m * a * k, 0.); }`, ["q"]);
+const lineP = program(`attribute vec4 q; attribute vec3 c; uniform float base, focus, much, k; varying float s, a; ${SEE}
+void main() { vec2 A = see(q.xy), B = see(q.zw); B.y = near(B.y, A.y); vec2 P = px(A), O = px(B), d = O - P; float l = max(length(d), 1.), far = step(l, 330.); d /= l; float in1 = min(9., l * .25); vec2 e = mix(P + d * in1, O - d * in1, c.x); float w = 1.1 + .6 / k; s = c.y * w; a = mix(base, .95, much * step(abs(c.z - focus), .5)) * smoothstep(.5, 7., mix(A.x, B.x, c.x)) * step(abs(A.y), 150.);
+  a *= far * mix(1., smoothstep(215., 330., e.y), .75 * smoothstep(230., 330., abs(e.x))); gl_Position = far * step(-6., min(A.x, B.x)) < .5 ? vec4(2., 2., 0., 1.) : on(e + vec2(-d.y, d.x) * s); }`,
+  `uniform float k; varying float s, a; void main() { float m = a * clamp((1.1 - abs(s)) * k + .5, 0., 1.); gl_FragColor = vec4(m); }`, ["q", "c"]);
+const starB = buffer(new Float32Array(STARS)), starN = STARS.length / 4; let wayB, wayN, lineB, lineN;
+{ const f = []; for (let r = 0; r < 360; r += 7.5) for (let d = -60; d < 75; d += 7.5) for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 0], [0, 1], [1, 1]]) f.push(r + x * 7.5, d + y * 7.5, r + 3.75, d + 3.75); wayB = buffer(new Float32Array(f)); wayN = f.length / 4;
+  const l = []; FIGURES.forEach((F, n) => F[1] < 3 && F[4].forEach(s => { for (let i = 0; i + 3 < s.length; i += 2) for (const [x, y] of [[0, -1], [1, -1], [0, 1], [1, -1], [0, 1], [1, 1]]) l.push(s[i], s[i + 1], s[i + 2], s[i + 3], x, y, n); })); lineB = buffer(new Float32Array(l)); lineN = l.length / 7; }
+
+/* ── the path of the sun: passed, a line; still to come, dots ── */
+const pathP = program(`attribute vec4 q; attribute vec2 c; uniform float wide, w; varying float s, t, at; varying vec2 e2; void main() { vec2 e = q.xy + q.zw * c.x * (w + 1.); s = c.x * (w + 1.); t = c.y; at = e.y; e2 = e; gl_Position = vec4(e.x / (540. * wide), 1. - e.y / 540., 0., 1.); }`,
+  `uniform float k, w, now, a, gap; uniform vec3 ink; uniform vec2 sun; varying vec2 e2; varying float s, t, at; void main() { float m = clamp((w - abs(s)) * k + .5, 0., 1.) * smoothstep(${HZ + 6}., ${HZ - 26}., at), ahead = step(now, t), dash = smoothstep(.30, .22, abs(fract(t * gap) - .5)); m *= a * mix(1., .62 * dash, ahead) * smoothstep(33., 46., length(e2 - sun)); gl_FragColor = vec4(ink * m, m); }`, ["q", "c"]);
+function pathOf(points) { const f = []; points.forEach((p, i) => { const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; for (const s of [-1, 1]) f.push(p[0], p[1], ...n, s, p[2]); }); return { b: buffer(new Float32Array(f)), n: f.length / 6 }; }
+const arcOf = de => { const f = []; for (let h = -8; h <= 8; h += .1) { const a = ASTRO.place({ ra: ASTRO.lst(0) - h * 15, de }, 0); if (a.alt > -3) f.push([...px(a.alt, a.side), h]); } return pathOf(f); };
+
+/* ── moon, clouds, and everything that is a small picture ── */
+const boxVS = `attribute vec2 at; uniform vec4 box, cut; uniform vec2 turn; uniform float wide; varying vec2 uv, me; void main() { me = at * 2. - 1.; vec2 o = (at - .5) * box.zw, e = box.xy + vec2(o.x * turn.x - o.y * turn.y, o.x * turn.y + o.y * turn.x); uv = cut.xy + vec2(at.x, 1. - at.y) * cut.zw; gl_Position = vec4(e.x / (540. * wide), 1. - e.y / 540., 0., 1.); }`;
+const cloudP = program(boxVS, `uniform sampler2D light, thick; uniform vec3 S, A, H, sun; uniform vec4 box; uniform float right, a, far; varying vec2 uv, me; void main() { vec3 l = texture2D(light, uv).rgb; float m = texture2D(thick, uv).r; vec2 p = box.xy + me * box.zw * .5; float d = length(p - sun.xy), lit = mix(l.r, l.g, right); lit = lit * lit * (1.6 - .6 * lit);
+  vec3 c = A * (.50 + .56 * l.b) + S * (.13 + .72 * lit); c += S * sun.z * exp(-d / 170.) * (.75 * (1. - m) + .12); c = mix(c, H, far); gl_FragColor = vec4(min(c, 1.), 1.) * m * a; }`, ["at"]);
+const moonP = program(boxVS, `uniform sampler2D face; uniform vec3 to; uniform vec2 north; uniform float night, a; varying vec2 me; void main() { vec2 n = vec2(me.x, -me.y); float r = length(n); if (r > 1.) discard; float z = sqrt(max(0., 1. - r * r)), b = dot(vec3(n, z), to), lit = smoothstep(-.04, .22, b), f = texture2D(face, .5 + .5 * vec2(n.x * north.y - n.y * north.x, n.x * north.x + n.y * north.y) * .985).r, e = smoothstep(1., .93, r);
+  vec3 c = vec3(1., .97, .90) * (f * .95 + .05); float day = lit * (.30 + .62 * f), m = mix(day, .30 + .70 * lit, night) * e * a; gl_FragColor = vec4(mix(vec3(1.) * m, (c * lit + vec3(.10, .13, .20) * (.5 + f)) * e * a, night), m); }`, ["at"]);
+const picP = program(boxVS, `uniform sampler2D pic; uniform vec4 ink; varying vec2 uv; void main() { vec4 t = texture2D(pic, uv); gl_FragColor = vec4(t.rgb * ink.rgb, t.a) * ink.a; }`, ["at"]);
+
+/* ── the ground: mountains, the town, and the book ── */
+const landP = program(FULL.replace("gl_Position", "me = at; gl_Position").replace("varying vec2 uv;", "uniform vec4 box; uniform highp float wide; varying vec2 uv, me;").replace("vec4(at * 2. - 1., 0., 1.)", "vec4((box.x + at.x * box.z) / (540. * wide), 1. - (box.y + (1. - at.y) * box.w) / 540., 0., 1.)"), `uniform sampler2D form, edge, noise; uniform highp float wide; uniform vec3 S, A, H, G, sun, dir; uniform float clear, snow, night, green; varying vec2 uv, me;
+void main() { float y = 1. - me.y, x = (uv.x - .5) * 1080. * wide, X = clamp(x / 1915.2 + .5, .001, .999), m = texture2D(edge, vec2(X, 1. - min(y / .86, .995))).r; vec3 f = texture2D(form, vec2(X, 1. - min(y / .86, .995))).rgb; float slope = (f.r - .5) / .9, km = f.b * f.b * 43.;
+  float g = texture2D(noise, vec2(uv.x * 9., y * 1.4)).b, g2 = texture2D(noise, vec2(uv.x * 3.1, y * .5)).r; vec3 wood = mix(vec3(.30, .27, .22), vec3(.17, .28, .17), green) * (.86 + .26 * g) * (.93 + .14 * g2); wood = mix(wood, vec3(.88, .92, .97), snow * smoothstep(.62, .20, f.g + .25 * g));
+  float side = clamp(-slope * (dir.x + .25 * sign(dir.x)) * 3.6, -1., 1.), up = max(dir.y, 0.); vec3 c = wood * (A * 1.05 + S * (.25 * up + 1.25 * max(side, 0.) + .08)); c *= 1. + .42 * min(side, 0.);
+  float haze = 1. - exp(-km / clear), warm = exp(-sq((x - sun.x) / 520.)); vec3 air = mix(H * vec3(.74, .85, .99), mix(H, G, .45 * max(G.r, G.g)), warm); c = mix(c, air, clamp(haze + .10, 0., 1.)); c = mix(c, air * 1.02, .55 * smoothstep(.62, 1., y) * (1. - .5 * night));
+  gl_FragColor = vec4(c, 1.) * m; }`, ["at"]);
+const towerP = program(boxVS, `uniform sampler2D pic; uniform vec3 S, A, H; uniform float haze, night, T; uniform vec2 sun; varying vec2 uv, me; void main() { vec4 t = texture2D(pic, uv); if (t.a < .01) discard; float r = t.r / t.a; vec3 c = vec3(.72, .77, .84) * (A * .9 + S * .55 * r); c = mix(c, H * vec3(.74, .84, .98), haze); c += vec3(1., .80, .52) * night * (.07 + .05 * uv.y); gl_FragColor = vec4(c, 1.) * t.a; }`, ["at"]);
+const bookP = program(boxVS, `uniform sampler2D book; uniform vec3 lamp; uniform float glow; uniform vec2 sun; uniform vec4 box; varying vec2 uv, me; void main() { vec4 t = texture2D(book, uv); float x = box.x + me.x * box.z * .5; gl_FragColor = vec4(t.rgb * lamp * (1. + glow * exp(-sq((x - sun.x) / 420.)) * vec3(1., .72, .42)), t.a); }`, ["at"]);
+
+const NAMES = ["cloud", "cloud-a", "land", "land-a", "milky", "moon", "noise"], sheet = document.createElement("canvas"), cuts = {};
+/* every word in the sky, written once */
+function words() {
+  const c = sheet, a = c.getContext("2d"), k = canvas.height > 1300 ? 2 : 1; c.width = 2048; c.height = 1024; a.clearRect(0, 0, 2048, 1024); a.fillStyle = "#fff"; a.textBaseline = "middle"; let x = 4, y = 4, row = 0;
+  const put = (id, text, size, font) => { a.font = `${font} ${size * k}px Pretendard, sans-serif`; const w = Math.ceil(a.measureText(text).width) + 12 * k, h = Math.ceil(size * 1.5) * k; if (x + w > 2044) { x = 4; y += row + 4; row = 0; } a.shadowColor = "rgba(12,30,66,.55)"; a.shadowBlur = 5 * k; a.fillText(text, x + 6 * k, y + h / 2); a.shadowColor = "transparent"; a.shadowBlur = 0; cuts[id] = [x / 2048, 1 - (y + h) / 1024, w / 2048, h / 1024, w / k, h / k]; x += w + 4; row = Math.max(row, h); };
+  FIGURES.forEach((f, i) => f[1] < 3 && put("f" + i, f[0], 25, 700)); NAMED.forEach((n, i) => put("n" + i, n[0], 20, 500)); for (const n of ["수성", "금성", "화성", "목성", "토성"]) put(n, n, 23, 700); for (let h = 0; h < 24; h++) put("h" + h, String(h), 21, 700); for (const n of ["하지", "춘분, 추분", "동지", "동", "남", "서", "관악산", "우면산"]) put(n, n, 20, 500);
+  const own = (id, w, h, draw) => { if (x + w * k > 2044) { x = 4; y += row + 4; row = 0; } a.save(); a.translate(x + w * k / 2, y + h * k / 2); a.scale(k, k); draw(a); a.restore(); cuts[id] = [x / 2048, 1 - (y + h * k) / 1024, w * k / 2048, h * k / 1024, w, h]; x += w * k + 4; row = Math.max(row, h * k); };
+  own("dot", 24, 24, a => { a.beginPath(); a.arc(0, 0, 8, 0, TAU); a.fill(); }); own("ring", 84, 84, a => { a.strokeStyle = "#fff"; a.lineWidth = 2; a.beginPath(); a.arc(0, 0, 38, 0, TAU); a.stroke(); });
+  own("glow", 128, 128, a => { const q = a.createRadialGradient(0, 0, 0, 0, 0, 62); q.addColorStop(0, "rgba(255,255,255,1)"); q.addColorStop(.14, "rgba(255,255,255,.62)"); q.addColorStop(.4, "rgba(255,255,255,.16)"); q.addColorStop(1, "rgba(255,255,255,0)"); a.fillStyle = q; a.fillRect(-64, -64, 128, 128); });
+  own("trail", 512, 10, a => { const q = a.createLinearGradient(-256, 0, 250, 0); q.addColorStop(0, "rgba(255,255,255,0)"); q.addColorStop(.7, "rgba(255,255,255,.5)"); q.addColorStop(1, "rgba(255,255,255,1)"); a.fillStyle = q; a.beginPath(); a.moveTo(-256, 0); a.quadraticCurveTo(100, -3.6, 252, -1.6); a.lineTo(252, 1.6); a.quadraticCurveTo(100, 3.6, -256, 0); a.fill(); });
+  own("bird", 72, 40, a => { a.beginPath(); a.moveTo(-34, -13); a.quadraticCurveTo(-17, -12, -5, 0); a.quadraticCurveTo(0, -3, 5, 0); a.quadraticCurveTo(17, -12, 34, -13); a.quadraticCurveTo(17, -6, 6, 5); a.quadraticCurveTo(0, 8, -6, 5); a.quadraticCurveTo(-17, -6, -34, -13); a.fill(); });
+  return c;
+}
+/* the one tall tower of the town, where it stands. R: light side */
+function tower() { const c = document.createElement("canvas"), a = c.getContext("2d"); c.width = 64; c.height = 340; a.scale(2.5, 2.5); const side = (w, l, r) => { a.beginPath(); a.moveTo(12.8 + l * 5.4, 136); a.bezierCurveTo(12.8 + l * 5.4, 70, 12.8 + l * 3.2, 26, 12.8 + l * 1.1, 6); a.lineTo(12.8 + r * 1.1, 6); a.bezierCurveTo(12.8 + r * 3.2, 26, 12.8 + r * 5.4, 70, 12.8 + r * 5.4, 136); a.fillStyle = `rgb(${w},0,60)`; a.fill(); }; side(214, -1, 1); side(120, .15, 1); return c; }
+/* the lights of the town in the evening: under the mist, thicker here and there */
+const lampP = program(`attribute vec4 q; uniform float wide, T, k, night; varying float a; varying vec3 c; void main() { a = night * q.z * (.82 + .18 * sin(T * (.4 + fract(q.w * 9.)) + q.w * 40.)); c = mix(vec3(1., .66, .34), vec3(1., .90, .74), fract(q.w * 7.)); gl_Position = vec4(q.x / 960., 1. - q.y / 540., 0., 1.); gl_PointSize = (3. + 5. * fract(q.w * 3.) * q.z) * k; }`, `varying float a; varying vec3 c; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c, 0.) * a * (smoothstep(.55, .1, d) + .25 * sq(max(1. - d, 0.))); }`, ["q"]);
+const LAMPS = 520, lampB = (() => { const f = []; seed = 31; for (let i = 0; i < LAMPS; i++) { const u = rnd(), x = (rnd() - .5) * 1930, t = u * u; f.push(x + 26 * Math.sin(i * 1.7), 803 + 100 * t + 4 * Math.sin(x * .01), .35 + .6 * rnd() * (.5 + .5 * t), rnd()); } return buffer(new Float32Array(f)); })();
+/* mist that lies in the valley and moves along it, in three sheets */
+const mistP = program(FULL.replace("varying vec2 uv;", "uniform vec4 box; uniform highp float wide; varying vec2 uv;").replace("vec4(at * 2. - 1., 0., 1.)", "vec4((box.x + at.x * box.z) / (540. * wide), 1. - (box.y + (1. - at.y) * box.w) / 540., 0., 1.)"), `uniform sampler2D noise; uniform highp float wide; uniform vec4 box; uniform vec3 S, A, H, G, sun; uniform float W, night, much; varying vec2 uv;
+void main() { float x = (uv.x - .5) * 1080. * wide, y = box.y + (1. - uv.y) * box.w; vec4 o = vec4(0.); float warm = exp(-sq((x - sun.x) / 480.)); vec3 lit = mix(H, vec3(1.), .42) * (A * .52 + S * .52 + .05), low = mix(lit, H * .96, .55); lit = mix(lit, G, .34 * warm * max(G.r, G.g)); low += vec3(.20, .115, .05) * night;
+  for (int i = 0; i < 3; i++) { float f = float(i), n = texture2D(noise, vec2(x * (.00072 - .00012 * f) + W * (.00030 + .00016 * f) + f * .37, .13 + f * .29)).r, n2 = texture2D(noise, vec2(x * .0021 + W * (.0006 + .0003 * f) + f * .21, y * .0032 + f * .4)).r, e = 806. + 25. * f - 44. * much * (n - .30) - 12. * n2, d = y - e, m = smoothstep(0., 20. + 6. * f, d); vec3 c = mix(lit, low, smoothstep(0., 60., d)) * (1. - .05 * f) * (.95 + .10 * n2); o = mix(o, vec4(c, 1.), m * (.62 + .16 * f)); }
+  gl_FragColor = o; }`, ["at"]);
+/* the book of the emblem, wide open. Its upper edge is the emblem's own line. The seal of the school lies across both pages, as a seal does that joins them */
+const BOOK = { y: 836, h: 244, top: 14, dip: 62, x: 300 };
+function book() {
+  const c = document.createElement("canvas"), half = 540 * canvas.width / canvas.height, k = Math.min(canvas.height / 1080, 2048 / half / 2 * (canvas.width > 2600 ? 2 : 1)), W = half * 2, a = c.getContext("2d"); c.width = Math.round(W * k); c.height = Math.round(BOOK.h * k); a.scale(c.width / W, c.height / BOOK.h); a.translate(half, 0); const { top, dip, x, h } = BOOK;
+  const edge = o => { a.moveTo(-half - 4, top + o); a.lineTo(-x, top + o); a.bezierCurveTo(-x * .64, top + o, -x * .26, top + o + dip * .39, 0, top + o * 1.12 + dip); a.bezierCurveTo(x * .26, top + o + dip * .39, x * .64, top + o, x, top + o); a.lineTo(half + 4, top + o); };
+  const page = o => { a.beginPath(); edge(o); a.lineTo(half + 4, h + 4); a.lineTo(-half - 4, h + 4); a.closePath(); };
+  page(0); a.fillStyle = "#c9bda4"; a.fill(); for (const [o, f] of [[2.2, "#efe7d6"], [4.6, "#d8cdb6"], [6.2, "#f1eadb"], [8.8, "#dcd1bb"], [10.4, "#f6f0e3"]]) { page(o); a.fillStyle = f; a.fill(); }
+  a.save(); page(10.4); a.clip(); const s = a.createLinearGradient(-half, 0, half, 0), z = x / W; for (const [q, v] of [[0, .05], [.5 - z * 1.2, 0], [.5 - z * .62, 0], [.5 - z * .2, .07], [.5 - .012, .17], [.5, .30], [.5 + .012, .15], [.5 + z * .2, .05], [.5 + z * .62, 0], [.5 + z * 1.2, 0], [1, .05]]) s.addColorStop(q, `rgba(92,68,38,${v})`); a.fillStyle = s; a.fillRect(-half, 0, W, h);
+  const d = a.createLinearGradient(0, 20, 0, h); d.addColorStop(0, "rgba(255,255,255,.30)"); d.addColorStop(.35, "rgba(255,255,255,0)"); d.addColorStop(1, "rgba(92,68,38,.10)"); a.fillStyle = d; a.fillRect(-half, 0, W, h);
+  seed = 5; for (let i = 0; i < 1500; i++) { a.strokeStyle = rnd() < .5 ? "rgba(120,96,60,.05)" : "rgba(255,255,255,.12)"; a.lineWidth = .7; const X = (rnd() - .5) * W, Y = rnd() * h, q = rnd() * TAU, l = 4 + rnd() * 12; a.beginPath(); a.moveTo(X, Y); a.quadraticCurveTo(X + Math.cos(q) * l * .5 + rnd() * 3, Y + Math.sin(q) * l * .5, X + Math.cos(q + .4) * l, Y + Math.sin(q + .4) * l); a.stroke(); }
+  a.strokeStyle = "rgba(70,50,26,.42)"; a.lineWidth = 1.3; a.beginPath(); a.moveTo(0, top + dip + 11); a.lineTo(0, h); a.stroke(); a.restore();
+  const D = 118, n = Math.round(D * k), e = drawEmblem(n * 2, 5), q = e.getContext("2d"), I = q.getImageData(0, 0, n * 2, n * 2), b = I.data; seed = 9; for (let i = 0; i < b.length; i += 4) { const X = (i / 4 % (n * 2)) / n - 1, Y = Math.floor(i / 4 / (n * 2)) / n - 1, r = Math.hypot(X, Y), ink = (1 - b[i] / 255) * clamp((1 - r) * n) * (.90 + .10 * rnd()); b[i] = 31; b[i + 1] = 75; b[i + 2] = 153; b[i + 3] = 255 * ink * .94; } q.putImageData(I, 0, 0); a.imageSmoothingQuality = "high"; a.drawImage(e, -D / 2, h - D - 18, D, D);
+  return c;
+}
+
+/* ── what hangs in the air: thirteen clouds, the far ones small and low. [picture, where, y, size] ── */
+const CUT = { c1: [72, 7, 479, 244, -8.5, -15], c3: [707, 0, 450, 238, 4, -17], c2: [1243, 101, 718, 104, 2, 33], c6: [2, 374, 624, 93, -6, 28.5], c4: [712, 344, 262, 93, 11, 14.5], c5: [1077, 325, 264, 115, -7, 6.5] };
+const CLOUDS = [["c6", .10, 742, .42], ["c2", .62, 728, .46], ["c4", .36, 716, .50], ["c5", .88, 700, .56], ["c2", .24, 672, .66], ["c6", .74, 648, .74], ["c4", .50, 620, .80], ["c5", .06, 596, .90], ["c3", .40, 548, .84], ["c2", .93, 520, 1.06], ["c1", .69, 500, 1.02], ["c6", .20, 462, 1.20], ["c3", .84, 452, 1.0]], SHOWN = [.30, .16, .60, .44, .10, .36, .74, .24, .52, .66, .04, .82, .92];
+
+const ready = Promise.all([Promise.all(NAMES.map(n => picture(n + ".webp"))), document.fonts ? soft(Promise.all([document.fonts.load("500 20px Pretendard", "목성"), document.fonts.load("700 20px Pretendard", "목성"), document.fonts.load("700 20px 'Gowun Batang'", "오늘")])) : 0]);
+ready.then(([pics]) => {
+  pics.forEach((p, i) => { texture(p, i, i === 6, i === 0 || i === 2 || i === 6 ? g.RGB : g.LUMINANCE); }); g.activeTexture(g.TEXTURE6); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.activeTexture(g.TEXTURE4); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.REPEAT);
+  const soak = (c, unit) => { g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); texture(c, unit, false, g.RGBA); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); }; soak(tower(), 8); let made = "", today = "", P = null, D = null, ref = [], hours = [];
+  const newDay = ms => { if (P) g.deleteBuffer(P.b); D = ASTRO.day(ms); const f = [], H0 = new Date(D.top); H0.setHours(0, 0, 0, 0); D.zero = H0.getTime(); for (let t = D.rise - 9e5; t <= D.set + 9e5; t += 24e4) { const a = ASTRO.place(ASTRO.sun(t), t); f.push([...px(a.alt, a.side), (t - D.zero) / 36e5]); } P = pathOf(f); hours = []; for (let h = 0; h < 24; h++) { const t = D.zero + h * 36e5; if (t > D.rise + 12e5 && t < D.set - 12e5) { const a = ASTRO.place(ASTRO.sun(t), t); hours.push([h, ...px(a.alt, a.side)]); } } D.de = ASTRO.sun(D.top).de; };
+  ref = [["하지", 23.44], ["춘분, 추분", 0], ["동지", -23.44]].map(([n, de]) => [n, de, arcOf(de), HZ - KY * (90 - ASTRO.LAT + de)]);
+  /* the hour of the picture: first from midnight until now, later a whole day now and then */
+  const LAP = 78, EVERY = 600, FIRST = 300; let passing = 0;
+  function moment(T, real) { const m = new Date(real); m.setHours(0, 0, 0, 0); let from = m.getTime(); if (real - from < 7 * 36e5) from -= 6 * 36e5; const long = 8 + (real - from) / 36e5 * 1.15, k = (T - 1.2) / long; passing = 0; if (k < 1) { passing = 1; return from + (real - from) * smooth(Math.max(0, k)); }
+    const s = (T - FIRST) % EVERY; if (T > FIRST && s < LAP) { passing = 2; return real + 864e5 * smooth(s / LAP); } return real; }
+  let early = 0, seenAt = 0, sun, moon, planets, focus = -1, turnAt = -9, told = ""; const say = document.getElementById("lapse");
+  const pic = (id, x, y, a, c = [1, 1, 1], s = 1, w = 0, turn = 0, flat = 1) => { if (a < .01) return; const q = cuts[id], u = picP.u; g.uniform4f(u.cut, q[0], q[1], q[2], q[3]); g.uniform4f(u.box, x, y, (w || q[4]) * s, q[5] * s * flat); g.uniform2f(u.turn, Math.cos(turn), Math.sin(turn)); g.uniform4f(u.ink, c[0], c[1], c[2], a); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); };
+  const set = (u, o) => { for (const n in o) { const v = o[n]; if (u[n] === undefined) continue; if (typeof v === "number") g.uniform1f(u[n], v); else g["uniform" + v.length + "fv"](u[n], v); } }, unit = (u, o) => { for (const n in o) g.uniform1i(u[n], o[n]); };
+  run(T => {
+    const wide = canvas.width / canvas.height, half = 540 * wide, k = canvas.height / 1080, stamp = canvas.width + "x" + canvas.height; if (stamp !== made) { made = stamp; soak(words(), 7); soak(book(), 9); }
+    const own = now(), nine = new Date(own); nine.setHours(21, 0, 0, 0); const to = tried && tried.night ? nine - own : 0; early += (to - early) * (tried === undefined ? 1 : .035); const real = own.getTime() + early, ms = moment(T, real), d = new Date(ms), day = key(d); if (day !== today) { today = day; newDay(ms); }
+    if (!seenAt || Math.abs(ms - seenAt) > 4000) { seenAt = ms; sun = ASTRO.sun(ms); Object.assign(sun, ASTRO.place(sun, ms)); moon = ASTRO.moon(ms); planets = ASTRO.planets(ms); } const lst = ASTRO.lst(ms), [sx, sy] = px(sun.alt, sun.side), [mx, my] = px(moon.alt, moon.side), dark = smooth((-4 - sun.alt) / 9), light = lightAt(sun.alt), hoursNow = (ms - D.zero) / 36e5;
+    const cover = clamp(wx.cloud), shut = Math.max(smooth((cover - .74) / .24), wx.rain * .95, wx.snow * .9), dim = Math.max(wx.rain, wx.snow * .35), dust = wx.dust; let [Z, M, H, G, S, A] = light; const greyOf = c => { const l = c[0] * .3 + c[1] * .5 + c[2] * .2; return [l * .97, l, l * 1.05]; };
+    if (dust > .01) { const q = [.80, .74, .62].map(c => c * (H[1] * .9 + .05)); Z = mix3(Z, mix3(Z, q, .35), dust); M = mix3(M, q, dust * .55); H = mix3(H, q, dust * .8); } S = mix3(S, greyOf(S).map(c => c * .55), shut); A = mix3(A, greyOf(A), shut * .8); G = G.map(c => c * (1 - .85 * shut)); const lidOf = (.35 * greyOf(H)[1] + .65 * greyOf(M)[1]) * (1 - .30 * dim), Hc = mix3(H, [.89 * lidOf, .95 * lidOf, 1.05 * lidOf], shut);
+    const up = smooth((sun.alt + 2.2) / 2.4), sunU = [sx, sy, up], wind = T + (ms - real) / 36e5 * 26, set1 = { wide, S, A, sun: sunU, T };
+    g.disable(g.BLEND); let u = use(skyP, QUAD, [2]); unit(u, { noise: 6 }); set(u, Object.assign({}, set1, { Z, M, H: Hc, G, W: wind % 36000, veil: clamp(.35 + cover * .8) * (1 - .4 * dust), sheet: shut, dim, night: dark })); g.enable(g.SCISSOR_TEST); g.scissor(0, Math.floor((1080 - 912) * k), canvas.width, canvas.height); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.disable(g.SCISSOR_TEST);      // under the book there is nothing to see
+    g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); const through = 1 - .88 * shut, moonlight = clamp(moon.alt / 20) * moon.lit;
+    if (dark > .02) { u = use(wayP, wayB, [4]); unit(u, { way: 4 }); set(u, { lst, wide, k: .62 * dark * through * (1 - .55 * moonlight) }); g.drawArrays(g.TRIANGLES, 0, wayN); }
+    u = use(starP, starB, [4]); set(u, { lst, wide, T: T % 3600, dark: dark * (1 - .14 * moonlight), k, faint: .34 * through }); if (through > .2 || dark < .5) g.drawArrays(g.POINTS, 0, starN);
+    /* planets: steadier and larger than stars */
+    u = use(picP, QUAD, [2]); unit(u, { pic: 7 }); set(u, { wide }); const TINT = { 수성: [1, .94, .86], 금성: [1, .98, .90], 화성: [1, .70, .52], 목성: [1, .95, .84], 토성: [1, .90, .70] }; for (const p of planets) { if (p.alt < 0) continue; const [x, y] = px(p.alt, p.side), b = clamp(1.1 - p.mag * .16, .55, 1.6), a = clamp(p.alt / 6) * mix(.55, 1, dark) * through; pic("glow", x, y, a, TINT[p.name], .30 + .34 * b * mix(.6, 1, dark)); pic("dot", x, y, a, [1, 1, 1], .30 + .16 * b); }
+    if (moon.alt > -3) { const e = sun.side - moon.side, bx = Math.sin(e * RAD) * Math.cos(sun.alt * RAD), by = Math.cos(moon.alt * RAD) * Math.sin(sun.alt * RAD) - Math.sin(moon.alt * RAD) * Math.cos(sun.alt * RAD) * Math.cos(e * RAD), l = Math.hypot(bx, by) || 1, z = 2 * moon.lit - 1, f = Math.sqrt(Math.max(0, 1 - z * z)), N = ASTRO.place({ ra: moon.ra, de: moon.de + 1 }, ms), nx = (N.side - ASTRO.place(moon, ms).side) * Math.cos(moon.alt * RAD), ny = N.alt - ASTRO.place(moon, ms).alt, n = Math.hypot(nx, ny) || 1, a = clamp((moon.alt + 1) / 4) * mix(1, .12, shut);
+      if (dark > .05) pic("glow", mx, my, .55 * moon.lit * dark * a, [.80, .88, 1], 3.6); u = use(moonP, QUAD, [2]); unit(u, { face: 5 }); set(u, { wide, box: [mx, my, 54, 54], cut: [0, 0, 1, 1], turn: [1, 0], to: [bx / l * f, by / l * f, z], north: [nx / n, ny / n], night: dark, a }); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
+    /* clouds */
+    u = use(cloudP, QUAD, [2]); unit(u, { light: 0, thick: 1 }); const Sm = mix3(S, [.20, .25, .38], dark * moonlight * .8), lamp = dark > .5 ? [mx, my, moonlight * .5] : [sx, sy, up * (1 - shut)]; set(u, { wide, S: Sm, A, H: Hc, sun: lamp, turn: [1, 0] });
+    CLOUDS.forEach(([n, x0, y, s], i) => { const a = smooth((cover * 1.02 + .10 - SHOWN[i]) / .10) * (1 - .42 * shut - .18 * dim); if (a < .01) return; const q = CUT[n], w = q[2] * s * 1.06, W2 = half * 2 + w + 60, x = wrap(x0 * W2 + wind * (1.1 + 3.4 * s * s), W2) - half - w / 2 - 30; g.uniform4f(u.box, x + q[4] * s, y + q[5] * s, w, q[3] * s * 1.06); g.uniform4f(u.cut, q[0] / 2048, 1 - (q[1] + q[3]) / 512, q[2] / 2048, q[3] / 512); g.uniform1f(u.right, clamp((lamp[0] - x) / 900 * .5 + .5)); g.uniform1f(u.a, a * (dark > .5 ? .92 : 1)); g.uniform1f(u.far, mix(clamp(.62 - s * .62) * (1 - .3 * dark), Math.max(.52 + .16 * dim, .45 * dust), Math.max(shut, dust))); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); });
+    /* the chart: constellations. One after the other comes forward and says its name */
+    const len = passing ? 6 : 13, turn = Math.floor(T / len) + (passing ? 5000 : 0); if (turn !== turnAt) { turnAt = turn; let most = -1; const last = focus; focus = -1; FIGURES.forEach((f, i) => { if (f[1] > 2 || i === last) return; const a = ASTRO.place({ ra: f[2], de: f[3] }, ms + (passing ? 27e5 : 0)), [x, y] = px(a.alt, a.side); if (a.alt < 18 || Math.abs(x) > half - 170 || y < 330 && Math.abs(x) > 200 || y < 300 || up > .5 && Math.hypot(x - sx, y - sy) < 150) return; const v = wrap(Math.sin(i * 91.7 + turn * 12.9) * 43758.5, 1) + (f[1] === 1 ? .8 : 0); if (v > most) { most = v; focus = i; } }); }
+    const age = T % len, much = focus < 0 ? 0 : smooth(age / 1.8) * smooth((len - age) / 1.8), clearer = 1 - .52 * shut; u = use(lineP, lineB, [4, 3]); set(u, { lst, wide, k, base: mix(.17, .15, dark) * clearer, focus, much: much * clearer * mix(.80, .72, dark) }); g.drawArrays(g.TRIANGLES, 0, lineN);
+    /* the path of the sun, the hours on it, and the paths of the longest, the middle and the shortest day */
+    const shown = 1 - .72 * dark, gold = mix3([1, 1, 1], [1, .93, .74], .6); u = pathP.u; for (const [n, de, r] of ref) if (Math.abs(de - D.de) > 2.2) { use(pathP, r.b, [4, 2]); set(u, { wide, k, w: .7, now: -99, a: .26 * shown, gap: 3.2, ink: [1, 1, 1], sun: [sx, sy] }); g.drawArrays(g.TRIANGLE_STRIP, 0, r.n); } use(pathP, P.b, [4, 2]); set(u, { wide, k, w: 1.25, now: hoursNow, a: .80 * shown, gap: 6, ink: gold, sun: [sx, up > .1 ? sy : -999] }); g.drawArrays(g.TRIANGLE_STRIP, 0, P.n);
+    u = use(picP, QUAD, [2]); unit(u, { pic: 7 }); set(u, { wide }); for (const [h, x, y] of hours) { const hid = up * smooth(1 - (Math.hypot(x - sx, y - sy) - 34) / 26), a = shown * (1 - hid); pic("dot", x, y, a * .95, gold, .46); pic("h" + h, x, y + 24, a * .92); }  for (const [n, de, , y] of ref) if (Math.abs(de - D.de) > 2.2 && !planets.some(q => { const [a, b] = px(q.alt, q.side); return Math.abs(a) < 80 && Math.abs(b - y + 4) < 40; }) && !(up > .2 && Math.abs(sx) < 90 && Math.abs(sy - y) < 50)) pic(n, 0, y - 17, .50 * shown);
+    if (up > .1) pic("ring", sx, sy, up * .85 * smooth((shut - .3) / .5), gold); const placed = hours.filter(() => shown > .5).map(([, x, y]) => [x, y + 24]); if (focus >= 0) { let x0 = 0, n = 0, low = 0, high = 999; FIGURES[focus][4].forEach(l => { for (let i = 0; i < l.length; i += 2) { const a = ASTRO.place({ ra: l[i], de: l[i + 1] }, ms), [x, y] = px(a.alt, a.side); x0 += x; n++; low = Math.max(low, y); high = Math.min(high, y); } }); const x = clamp(x0 / n, 120 - half, half - 120), y = low + 30 < (Math.abs(x) < 420 ? 670 : 740) ? low + 30 : high - 24; pic("f" + focus, x, y, much * clearer); placed.push([x, y]); }
+    const free = (x, y) => clamp(((Math.abs(x + 90) < 420 ? 668 : 742) - y) / 22);      // where the mountains would cut a name in two there is none
+    for (const p of planets) if (p.alt > 3) { const [x, y] = px(p.alt, p.side); const up1 = placed.some(q => Math.abs(q[0] - x) < 74 && Math.abs(q[1] - y - 27) < 26), Y = y + (up1 ? -27 : 27); placed.push([x, Y]); pic(p.name, x, Y, free(x, Y) * mix(.78, .9, dark) * clearer * (Math.hypot(x - sx, y - sy) < 70 ? 1 - up : 1)); } if (dark > .3) NAMED.forEach((n, i) => { if (n[3] > 1.3) return; const a = ASTRO.place({ ra: n[1], de: n[2] }, ms); if (a.alt < 14) return; const [x, y] = px(a.alt, a.side); if (Math.abs(x) > half - 60 || y < 330 && Math.abs(x) > 200) return; if (!placed.some(q => Math.abs(q[0] - x) < 100 && Math.abs(q[1] - y - 24) < 26)) pic("n" + i, x, y + 24, .62 * dark * through * free(x, y + 24)); });
+    /* an aeroplane high up, or by night a falling star */
+    { const s = T % 190; if (dark < .5 && s > 60 && s < 118 && shut < .6) { const q = (s - 60) / 58, x = mix(-half - 80, half + 560, q), y = 392 - 70 * q; pic("trail", x - 250, y + 15, .62 * (1 - dark * 2) * (1 - shut), [1, 1, 1], 1.15, 0, -.06); } const f = T % 23; if (dark > .8 && f < 1.3 && shut < .5) { const q = f / 1.3, i = Math.floor(T / 23), x = (wrap(i * .618, 1) - .5) * half * 1.3; pic("trail", x + 330 * q, 360 + 60 * wrap(i * .37, 1) + 120 * q, Math.sin(q * Math.PI) * .95 * dark, [.94, .97, 1], .55, 0, .35); } }
+    /* the ground */
+    const bx = -half, landTop = HZ - 5.3 * RISE, landH = 6.2 * RISE; u = use(landP, QUAD, [2]); unit(u, { form: 2, edge: 3, noise: 6 }); const month = d.getMonth() + d.getDate() / 31, green = smooth((month - 3) / 1.6) * smooth((10.6 - month) / 1.2); set(u, Object.assign({}, set1, { S: mix3(S, [.10, .13, .22], dark * moonlight), H: Hc, G, box: [bx, landTop, half * 2, landH / .86], clear: mix(15, 3.2, Math.max(dust, dim * .8, wx.snow * .9)), snow: clamp(wx.snow * 1.3), night: dark, green, dir: [Math.sin(sun.side * RAD) * Math.cos(sun.alt * RAD), Math.sin(sun.alt * RAD), up] })); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    const eve = smooth((2 - sun.alt) / 7), hz = Math.max(dust, dim * .8, wx.snow * .9), valley = { S: mix3(S, [.10, .13, .22], dark * moonlight * .6), A, H: Hc, G, wide };
+    u = use(towerP, QUAD, [2]); unit(u, { pic: 8 }); set(u, Object.assign({}, valley, { haze: mix(.66, .97, hz), night: eve, box: [KX * -94.5, HZ - 26, 25.6, 136], cut: [0, 0, 1, 1], turn: [1, 0] })); if (hz < .97) g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    u = use(mistP, QUAD, [2]); unit(u, { noise: 6 }); set(u, Object.assign({}, valley, { box: [-half, 764, half * 2, 160], sun: sunU, W: wind % 36000, night: eve * .8, much: 1 })); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); if (eve > .02) { u = use(lampP, lampB, [4]); set(u, { wide, T: T % 3600, k, night: eve * (1 - .5 * hz) }); g.drawArrays(g.POINTS, 0, LAMPS); }
+    { u = use(picP, QUAD, [2]); unit(u, { pic: 7 }); set(u, { wide }); const a = .62 * (1 - hz) * mix(1, .55, dark); pic("관악산", KX * 20.9, 742, a); pic("우면산", KX * -24.3, 762, a); }
+    /* wild geese from autumn to spring, white herons in summer */
+    if (dark < .4 && dim < .5) { const s = (T + 40) % 128, winter = month > 8.8 || month < 3, n = winter ? 11 : 4; if (s < 74) { const q = s / 74, X = mix(half + 60, -half - 420, q), Y = 610 - 105 * Math.sin(q * 2.2) + 10 * Math.sin(T * .3); u = use(picP, QUAD, [2]); unit(u, { pic: 7 }); set(u, { wide }); for (let i = 0; i < n; i++) { const r = Math.ceil(i / 2), sd = i % 2 ? -1 : 1, x = X + r * 33 + 5 * Math.sin(T * .5 + i), y = Y + sd * r * 11 + 4 * Math.sin(T * .7 + i * 2), f = Math.sin(T * (winter ? 5.4 : 4) - r * .7 + i * .3); pic("bird", x, y, (winter ? .72 : .95) * (1 - dark * 2.5), winter ? mix3([.10, .15, .26], Hc, .18) : [1, 1, 1], .40, 0, 0, .30 + .75 * f); } } }
+    drawFall(T % 3600, [1, 1, 1], mix3([.78, .84, .92], A, .3)); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    const dusk = smooth((sun.alt + 6) / 8) * (1 - smooth((sun.alt - 3) / 12)), bright = smooth((sun.alt + 5) / 16) * (1 - .10 * shut), paper = mix3([.70, .625, .52], [1, .995, .985], bright); u = use(bookP, QUAD, [2]); unit(u, { book: 9 }); set(u, { wide, lamp: mix3(paper, [1, .93, .86].map(c => c * mix(.80, 1, bright)), dusk * .5), glow: dusk * .14 * (1 - shut), sun: [sx, sy], box: [0, BOOK.y + BOOK.h / 2, half * 2, BOOK.h], cut: [0, 0, 1, 1], turn: [1, 0] }); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    document.body.classList.toggle("bare", T < 1.4); const h = d.getHours(), text = passing ? `<small>${passing === 1 ? "오늘 0시부터 지금까지" : "앞으로 하루"}</small>${h < 1 ? "밤" : h < 6 ? "새벽" : h < 12 ? "오전" : h < 13 ? "낮" : h < 18 ? "오후" : h < 21 ? "저녁" : "밤"} ${h % 12 || 12}시` : ""; if (passing && text !== told) { told = text; say.innerHTML = text; } say.classList.toggle("on", passing > 0 && T > .8);
+  });
+}).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
