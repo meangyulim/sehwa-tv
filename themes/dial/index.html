@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>해시계</title>
+<link rel="stylesheet" href="../common.css?v=41c37e77">
+<style>
+  :root, body.dark { --ground: #8d8a83; --ink: #1d1a16; --soft: rgba(29, 26, 22, .84); --red: #9c2f1f; --hot: #1f4b99; --on: #fff; --glow: #b8620c; --halo: 0 0 calc(var(--u) * 1.2) rgba(236, 230, 218, .75), 0 0 calc(var(--u) * .3) rgba(236, 230, 218, .55); }
+  body.eve { --ground: #10141d; --ink: #fff; --soft: rgba(255, 255, 255, .84); --red: #ffb7a6; --hot: #ffd584; --on: #2a2416; --glow: #ffc65a; --halo: 0 0 calc(var(--u) * 1.2) rgba(8, 11, 18, .75), 0 0 calc(var(--u) * .3) rgba(8, 11, 18, .5); }
+  #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; } #meal { width: calc(var(--u) * 57); }
+  #when, #month, #agenda, #hours, #meal, #read { transition: color 1.6s, opacity 2s; }
+  /* what the shadow says */
+  #read { position: absolute; left: 50%; top: calc(var(--u) * 5.4); width: calc(var(--u) * 46); margin-left: calc(var(--u) * -20); text-align: center; white-space: nowrap; text-shadow: var(--halo); font-size: calc(var(--u) * 3.1); font-weight: 700; line-height: 1.4; opacity: 0; font-variant-numeric: tabular-nums; } #read.on { opacity: 1; } #read small { display: block; font-size: calc(var(--u) * 2.4); font-weight: 500; color: var(--soft); }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #8d8a83; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<div id="read"></div>
+<script src="../plan.js?v=f3e1fbe7"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=95df44c5"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* A sundial of the Joseon court (앙부일구, "the cauldron that looks up"): the sky turned over into a bowl of bronze. The tip of the pointer is the middle of the sphere; its shadow falls on the place opposite to the sun, and so tells the hour (lines from rim to rim) and the season (lines across them) at once.
+   Bowl, paving and emblem were built and lit in Blender (tv/dial/): once by an open sky, once by a lantern. The light of the sun is worked out here, for every point, with the sun where it really stands over the school. At night the moon throws the same shadow, when there is one.
+   Whenever the screen comes up, the day passes from before sunrise until now; later, now and then, one whole day.
+   Measures: the inner radius of the bowl is 1; x east, y north, z up, from the tip of the pointer. The eye looks down from the south. */
+const RAD = Math.PI / 180, mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), wrap = (x, n) => ((x % n) + n) % n, dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], v3 = a => `vec3(${a.map(x => x.toFixed(6)).join(", ")})`;
+const TILT = 64 * RAD, FAR = 14, UP = [0, Math.sin(TILT), Math.cos(TILT)], BACK = [0, -Math.cos(TILT), Math.sin(TILT)], EYE = BACK.map((c, i) => c * FAR - UP[i] * 40 / 270), FLOOR = -1.25, POLE = [0, Math.cos(ASTRO.LAT * RAD), Math.sin(ASTRO.LAT * RAD)], SHEET = 2816 / 1296;
+/* a point of the scene on the picture: x and y from -1 to 1 */
+const seen = (p, wide) => { const q = p.map((c, i) => c + UP[i] * 40 / 270), k = FAR / (FAR - dot3(q, BACK)); return [q[0] * k / 2 / wide, dot3(q, UP) * k / 2]; };
+
+/* ── the light, by the height of the sun: of the sun itself, and of the sky ── */
+const LIGHT = [[-14, [0, 0, 0], [.036, .052, .105]], [-7, [0, 0, 0], [.13, .16, .30]], [-2, [.05, .015, .005], [.32, .31, .42]], [1, [1.0, .38, .13], [.46, .41, .48]], [5, [2.9, 1.42, .62], [.52, .50, .58]], [11, [3.5, 2.35, 1.42], [.56, .60, .72]], [22, [2.95, 2.42, 1.84], [.60, .68, .84]], [40, [1.95, 1.74, 1.46], [.62, .72, .90]], [80, [1.40, 1.30, 1.12], [.62, .72, .90]]];
+const lightAt = h => { let i = 1; while (i < LIGHT.length - 1 && h > LIGHT[i][0]) i++; const a = LIGHT[i - 1], b = LIGHT[i], k = clamp((h - a[0]) / (b[0] - a[0])); return [mix3(a[1], b[1], k), mix3(a[2], b[2], k)]; };
+
+const sceneP = program(FULL, `
+uniform sampler2D open, base, form, lamp, shade; uniform float wide, T, wet, snow, leaf, bough, night, mark; uniform vec3 L, S, A, F; uniform vec4 drift; varying vec2 uv;
+const vec3 UP = ${v3(UP)}, BACK = ${v3(BACK)}, EYE = ${v3(EYE)}, POLE = ${v3(POLE)};
+/* how much of the sun a small round thing hides: d, distance of the ray from it; r, its size; w, the soft edge */
+float past(float d, float r, float w) { return smoothstep(r - w, r + w, d); }
+float ring(vec2 p, float t) { vec2 c = floor(p), f = fract(p) - .5; float a = fract(sin(dot(c, vec2(12.99, 78.23))) * 437.5), b = fract(a * 91.7), n = fract(t * (.7 + .5 * a) + b), d = length(f - (vec2(a, b) - .5) * .5) - n * .36; return exp(-sq(d * 46.)) * (1. - n) * (1. - n); }
+void main() {
+  vec2 s = vec2((uv.x - .5) * wide, uv.y - .5) * 4., q = vec2((uv.x - .5) * wide / ${SHEET.toFixed(5)} + .5, uv.y); vec3 V = normalize(-BACK * ${FAR}. + vec3(1., 0., 0.) * s.x + UP * s.y), P = EYE - V * EYE.z / V.z; float r = length(P.xy), lit = 1., inner = 0., stone = 0., rod = 0.;
+  vec3 sky = texture2D(open, q).rgb, col = texture2D(base, q).rgb; sky *= sky; col *= col; vec3 N; N.x = texture2D(form, vec2(q.x, (q.y + 2.) / 3.)).r * 2. - 1.; N.y = texture2D(form, vec2(q.x, clamp((q.y + 1.) / 3., .3345, .6655))).r * 2. - 1.; float metal = texture2D(form, vec2(q.x, q.y / 3.)).r; N.z = sqrt(max(1. - dot(N.xy, N.xy), .02)); N = normalize(N);
+  /* the pointer, seen from the eye: is this it? */
+  vec3 w = cross(POLE, V); float along = clamp(dot(cross(EYE, V), w) / dot(w, w), -1., 0.); vec3 on = POLE * along; float seenBy = length(on - EYE - V * dot(on - EYE, V)), thick = .010 + .055 * pow(-along, 1.3) + .10 * exp(-(along + 1.) * 16.);
+  if (r < 1.) {
+    float b = dot(EYE, V); P = EYE + V * (sqrt(b * b - dot(EYE, EYE) + 1.) - b); inner = 1.;
+    if (seenBy < thick) { P = on; rod = 1.; float m = dot(P, L); vec3 o = P + L * (sqrt(m * m - dot(P, P) + 1.) - m); lit = smoothstep(-.02, .04, o.z); }
+    else { float c = dot(P, L); lit = smoothstep(-.012, .012, P.z - 2. * c * L.z);                                       // the ray leaves the ball through its mouth, or it does not
+      vec3 u = cross(POLE, L); float k = clamp(dot(cross(P, L), u) / dot(u, u), -1., 0.); vec3 o = POLE * k; float away = dot(o - P, L), d = length(o - P - L * away); lit *= mix(1., past(d, .013 + .050 * pow(-k, .8) + .10 * exp(-(k + 1.) * 16.), .0035 + .0062 * max(away, 0.)), step(0., away)); }
+  } else if (r > 1.258) {
+    P = EYE + V * (${FLOOR} - EYE.z) / V.z; stone = 1. - smoothstep(.10, .25, metal) * step(.37, length(P.xy - vec2(0., -1.4)));
+    vec2 m = P.xy + L.xy / max(L.z, .03) * 1.25; float edge = .012 + .010 / max(L.z, .08); vec3 c = P - L * dot(P, L); lit = min(past(length(m), 1.258, edge), max(past(length(c), 1.12, edge), step(0., c.z)));
+  }
+  /* the shade of the trees around, moving a little in the wind, and of the clouds */
+  vec2 h = P.xy + L.xy / max(L.z, .22) * (2.2 - P.z) * .35, g = h * .19 + drift.xy; float big = texture2D(shade, h * .031 + vec2(.31, .12)).b, there = smoothstep(.40, .62, big + .16 * smoothstep(1.2, 3.4, length(P.xy)) - .22 * smoothstep(1.7, .9, length(P.xy)));
+  vec3 one = texture2D(shade, g).rgb, two = texture2D(shade, g * 1.37 + drift.zw + .43).rgb; float dim = mix(1., one.r * mix(1., two.r, .6), leaf) * mix(1., mix(1., one.g * mix(1., two.g, .7), .72), bough); lit *= mix(1., dim, there); lit *= 1. - .55 * smoothstep(.52, .78, texture2D(shade, P.xy * .045 + vec2(T * .004, T * .0016)).b) * F.x;
+  if (snow > .01) { float deep = texture2D(shade, P.xy * .13).b, lay = smoothstep(.90, .52, deep + .50 * (1. - snow) + .10 * (texture2D(shade, P.xy * .61).b - .5)) * smoothstep(.62, .93, N.z) * step(1., r) * mix(.55, 1., stone); lay *= smoothstep(.35, .40, length(P.xy - vec2(0., -1.4))) * smoothstep(1.02, 1.09, r); sky = mix(sky, vec3(.80, .84, .90) * (.35 + .65 * dot(sky, vec3(.33)) / max(dot(col, vec3(.33)), .05)), lay); col = mix(col, vec3(.86, .88, .92), lay); N = normalize(N + vec3(texture2D(shade, P.xy * .13 + vec2(.004, 0.)).b - deep, texture2D(shade, P.xy * .13 + vec2(0., .004)).b - deep, 0.) * lay * 2.2); N = normalize(mix(N, vec3(0., 0., 1.), lay * .7)); metal *= 1. - lay; }
+  N = normalize(mix(N, vec3(0., 0., 1.), stone * .52));
+  float shine = metal; if (wet > .01) { float pool = wet * mix(.35, 1., stone) * (.55 + .45 * smoothstep(.40, .60, texture2D(shade, P.xy * .21).b)); col *= 1. - .46 * pool; sky *= 1. - .40 * pool; float n = 0.; if (stone > .5) n = ring(P.xy * 3.1, T) + ring(P.xy * 2.3 + 7.3, T * 1.13 + .4); sky += A * pool * stone * (.10 + .5 * n * wet); }
+  float face = max(dot(N, L), 0.); vec3 hv = normalize(L - V), c = sky * A + col * S * lit * face + col * S * inner * .07 * max(L.z, 0.);
+  float a = mix(.16, .09, smoothstep(.55, .9, metal)), nh = max(dot(N, hv), 0.), D = a / sq(nh * nh * (a - 1.) + 1.) * .30; c += (metal * col * 1.5 + wet * stone * .05) * S * lit * face * min(D, 5.);
+  c *= 1. + 1.1 * rod * lit;
+  vec3 fire = texture2D(lamp, q).rgb; c += fire * fire * vec3(1.05, .56, .22) * F.y;
+  /* a ring of light around the tip of the shadow, so that it can be read across the room */
+  if (mark > .01 && inner > .5) { float m = length(P + L); c += (exp(-sq((m - .075) / .0085)) + .22 * exp(-sq(m / .10))) * mark * mix(vec3(1.05, .74, .30), vec3(.62, .80, 1.05), night); }
+  /* behind the words the picture is quieter */
+  vec2 e = abs(uv - .5) * vec2(wide, 1.); float words = smoothstep(.21, .31, e.y) * smoothstep(.17, .32, e.x) + .8 * smoothstep(.36, .42, uv.y - .5) * smoothstep(.22, .14, e.x); vec3 calm = A * .36 + S * (.05 + max(L.z, 0.) * .27); c = mix(c, mix(calm * mix(1.12, .30, F.z), c * mix(1., .42, F.z), .30), words * .86);
+  c *= 1. - .16 * sq(length(uv - .5) * 1.3); c = c * (1. + c * .16) / (1. + c * .62); gl_FragColor = vec4(sqrt(max(c * 1.12, 0.)), 1.); }`, ["at"]);
+
+/* leaves, petals and the shadows of birds: small pictures, turned and laid into the scene */
+const boxP = program(`attribute vec2 at; uniform vec4 box, cut, turn; varying vec2 uv; void main() { vec2 p = (at - .5) * box.zw; p = vec2(p.x * turn.x + p.y * turn.y, p.x * turn.z + p.y * turn.w); uv = cut.xy + at * cut.zw; gl_Position = vec4(box.xy + p, 0., 1.); }`, `uniform sampler2D pic; uniform vec4 ink; uniform float flat_; varying vec2 uv; void main() { vec4 t = texture2D(pic, uv); gl_FragColor = vec4(mix(t.rgb * ink.rgb, ink.rgb * t.a, flat_), t.a) * ink.a; }`, ["at"]);
+const KINDS = ["petal", "green", "maple", "ginkgo"], SEASON = [["", 0], ["", 0], ["petal", .5], ["petal", 1], ["petal", .35], ["green", .5], ["green", .5], ["green", .5], ["green", .7], ["ginkgo", .8], ["maple", 1], ["maple", .35]];
+function sheet() {
+  const c = document.createElement("canvas"), a = c.getContext("2d"), n = 128; c.width = n * 8; c.height = n; const cell = (i, draw) => { a.save(); a.translate(i * n + n / 2, n / 2); draw(); a.restore(); };
+  const shade = (c0, c1) => { const q = a.createLinearGradient(-30, -40, 30, 44); q.addColorStop(0, c0); q.addColorStop(1, c1); return q; }, vein = (ink, w, lines) => { a.strokeStyle = ink; a.lineWidth = w; a.lineCap = "round"; for (const l of lines) { a.beginPath(); a.moveTo(l[0], l[1]); a.quadraticCurveTo(l[2], l[3], l[4], l[5]); a.stroke(); } };
+  cell(0, () => { a.fillStyle = shade("#fff3f5", "#f0a9ba"); a.beginPath(); a.moveTo(0, 46); a.bezierCurveTo(-34, 26, -40, -22, -10, -44); a.lineTo(0, -32); a.lineTo(10, -44); a.bezierCurveTo(40, -22, 34, 26, 0, 46); a.fill(); vein("rgba(214,120,146,.35)", 1.6, [[0, 40, -2, 4, -8, -26], [0, 40, 2, 4, 8, -26], [0, 40, 0, 4, 0, -24]]); });
+  cell(1, () => { a.fillStyle = shade("#9cc067", "#4f7f35"); a.beginPath(); a.moveTo(0, 50); a.bezierCurveTo(-32, 22, -28, -26, 0, -52); a.bezierCurveTo(28, -26, 32, 22, 0, 50); a.fill(); vein("rgba(224,238,180,.55)", 1.8, [[0, 58, 1, 0, 0, -46], ...[-26, -10, 6, 22].reduce((q, y) => q.concat([[0, y + 10, -8, y + 4, -18, y - 6], [0, y + 10, 8, y + 4, 18, y - 6]]), [])]); });
+  cell(2, () => { a.fillStyle = shade("#e8743a", "#a8281e"); a.beginPath(); const tips = [[-90, 54, 0], [-45, 50, 1], [-2, 44, 2], [38, 26, 3]]; const all = tips.map(q => q).concat(tips.slice(1).map(q => [-180 - q[0], q[1]])).sort((p, q) => p[0] - q[0]); all.forEach((q, i) => { const t = q[0] * RAD, nx = all[(i + 1) % all.length], m = (q[0] + (i < all.length - 1 ? nx[0] : nx[0] + 360)) / 2 * RAD, k = i < all.length - 1 ? 17 : 10; for (const [d, f] of [[-15, .58], [-5, .82], [0, 1], [5, .82], [15, .58]]) a.lineTo(Math.cos(t + d * RAD) * q[1] * f, Math.sin(t + d * RAD) * q[1] * f + 6); a.lineTo(Math.cos(m) * k, Math.sin(m) * k + 6); }); a.fill(); vein("rgba(255,205,150,.5)", 1.6, all.map(q => [0, 8, 0, 8, Math.cos(q[0] * RAD) * q[1] * .8, Math.sin(q[0] * RAD) * q[1] * .8 + 6])); vein("#8a2a1c", 2.6, [[0, 8, 2, 34, -3, 58]]); });
+  cell(3, () => { a.fillStyle = shade("#ffe07a", "#dba21c"); a.beginPath(); a.moveTo(0, 34); a.bezierCurveTo(-14, 14, -40, 6, -52, -8); a.bezierCurveTo(-44, -34, -22, -44, -4, -42); a.lineTo(0, -22); a.lineTo(4, -42); a.bezierCurveTo(22, -44, 44, -34, 52, -8); a.bezierCurveTo(40, 6, 14, 14, 0, 34); a.fill(); vein("rgba(170,112,10,.32)", 1.2, [-44, -34, -24, -14, -6, 6, 14, 24, 34, 44].map(x => [0, 30, x * .35, 2, x, -14 - (1 - Math.abs(x) / 50) * 20])); vein("#c99322", 3, [[0, 32, 2, 46, 6, 60]]); });
+  for (let k = 0; k < 3; k++) cell(4 + k, () => { a.filter = "blur(3px)"; a.fillStyle = "#000"; const s = [-1, .15, .9][k]; a.beginPath(); a.ellipse(0, 0, 5, 17, 0, 0, TAU); a.fill(); for (const m of [-1, 1]) { a.beginPath(); a.moveTo(0, -9); a.quadraticCurveTo(m * 22, -14 - 10 * s, m * 46, 2 + 14 * s); a.quadraticCurveTo(m * 24, 4 - 2 * s, 0, 8); a.fill(); } a.beginPath(); a.moveTo(-3, 12); a.lineTo(-7, 28); a.lineTo(7, 28); a.lineTo(3, 12); a.fill(); });
+  cell(7, () => { const q = a.createRadialGradient(0, 0, 0, 0, 0, 60); q.addColorStop(0, "#fff"); q.addColorStop(.12, "rgba(255,255,255,.75)"); q.addColorStop(.4, "rgba(255,255,255,.14)"); q.addColorStop(1, "rgba(255,255,255,0)"); a.fillStyle = q; a.fillRect(-64, -64, 128, 128); }); return c;
+}
+/* where they lie: around the dial and in the corners the words leave free; and those that fall */
+const LYING = [...Array(26)].map((_, i) => { const a = rnd() * TAU, r = 1.62 + 1.5 * Math.pow(rnd(), 1.4); return [Math.sin(a) * r * 1.12, Math.cos(a) * r * .86, rnd() * TAU, .8 + .5 * rnd(), i / 26]; }).filter(q => Math.hypot(q[0], q[1] + 1.4) > .42), FALLING = [...Array(7)].map((_, i) => [(i + rnd()) / 7, rnd(), rnd() * TAU, .85 + .4 * rnd(), 19 + 9 * rnd()]);
+
+Promise.all(["open", "base", "form", "lamp", "shade"].map(n => picture(n + ".webp"))).then(pics => {
+  pics.forEach((p, i) => { if (i === 4) return; texture(p, i, false, i === 2 ? g.LUMINANCE : g.RGB); }); texture(pics[4], 4, true, g.RGB); { const c = sheet(); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); texture(c, 5, false, g.RGBA); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); }
+  const read = $("read"), set = (u, o) => { for (const n in o) { const v = o[n]; if (u[n] === undefined) continue; if (typeof v === "number") g.uniform1f(u[n], v); else g["uniform" + v.length + "fv"](u[n], v); } }, unit = (u, o) => { for (const n in o) g.uniform1i(u[n], o[n]); };
+  const dirOf = o => { const a = o.alt * RAD, s = o.side * RAD; return [-Math.sin(s) * Math.cos(a), -Math.cos(s) * Math.cos(a), Math.sin(a)]; };      // side: to the right of south, that is towards the west
+  const LAP = 64, EVERY = 600, FIRST = 300; let passing = 0, early = 0, told = "", day = null, dayOf = "";
+  /* the time that is shown: from before sunrise until now, then now */
+  function moment(T, real) { const from = Math.min(day.rise - 24e5, real - 36e5), long = 7 + (real - from) / 36e5 * 1.25, k = (T - .8) / long; passing = 0; if (k < 1) { passing = 1; return from + (real - from) * smooth(Math.max(0, k)); } const s = (T - FIRST) % EVERY; if (T > FIRST && s < LAP) { passing = 2; return real + 864e5 * smooth(s / LAP); } return real; }
+  run(T => {
+    const wide = canvas.width / canvas.height, own = now(), nine = new Date(own); nine.setHours(21, 0, 0, 0); const to = tried && tried.night ? nine - own : 0; early += (to - early) * (tried === undefined ? 1 : .035); const real = own.getTime() + early; if (dayOf !== key(own)) { dayOf = key(own); day = ASTRO.day(real); }
+    const ms = moment(T, real), d = new Date(ms), sun = ASTRO.sun(ms), month = d.getMonth() + d.getDate() / 31; Object.assign(sun, ASTRO.place(sun, ms)); const moon = ASTRO.moon(ms), byMoon = sun.alt < -5, cover = clamp(wx.cloud), hidden = Math.max(smooth((cover - .55) / .4), wx.rain * .97, wx.snow * .92);
+    let [S, A] = lightAt(sun.alt); const L = dirOf(byMoon ? moon : sun); const night = smooth((-3 - sun.alt) / 7), shine = byMoon ? moon.lit * smooth(moon.alt / 12) * smooth((-5 - sun.alt) / 5) : 1; if (byMoon) S = [.20, .27, .40].map(c => c * shine * 1.5 / Math.max(.45, L[2])); const grey = A.reduce((a, c) => a + c) / 3;
+    A = mix3(A, [.98, 1, 1.04].map(c => c * grey * mix(1, 1.36, 1 - night)), hidden); S = S.map(c => c * (1 - .93 * hidden) * (1 - .45 * wx.dust)); if (wx.dust > .01) A = mix3(A, [1.10, .98, .80].map(c => c * grey * 1.12), wx.dust * .6); const dusk = smooth((9.5 - sun.alt) / 3), eve = sun.alt < 8;
+    const leaf = smooth((month - 3.0) / 1.4) * smooth((10.9 - month) / .9), first = SEASON[d.getMonth()], gust = Math.sin(T * .21) + .6 * Math.sin(T * .37 + 1.7), sway = [.0032 * Math.sin(T * .62) + .0045 * gust, .0026 * Math.sin(T * .53 + 2) + .0018 * gust, .0030 * Math.sin(T * .81 + 1), .0026 * Math.sin(T * .71)];
+    g.disable(g.BLEND); let u = use(sceneP, QUAD, [2]); unit(u, { open: 0, base: 1, form: 2, lamp: 3, shade: 4 }); const strong = S[1] / (S[1] + A[1] + .001), mark = (byMoon ? shine * .55 : smooth((sun.alt - 1) / 6)) * (1 - hidden) * (passing ? .8 : .72 + .28 * Math.sin(T * 1.1));
+    set(u, { wide, T: T % 3600, wet: smooth(wx.rain * 1.6), snow: smooth(wx.snow * 1.5), leaf, bough: 1 - leaf, night, mark, L, S, A, F: [clamp(cover * 1.4) * (1 - hidden) * (1 - night), .95 * smooth((1 - sun.alt) / 7) * (1 + .035 * Math.sin(T * 5.3) + .03 * Math.sin(T * 7.9 + 1)), dusk], drift: sway }); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+
+    /* what lies and what falls */
+    u = use(boxP, QUAD, [2]); unit(u, { pic: 5 }); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); const put = (cell, x, y, size, turn, flip, ink, a, flat = 0) => { const s = size / 2, c = Math.cos(turn), n = Math.sin(turn); set(u, { box: [x, y, s, s], cut: [cell / 8 + .002, 0, .121, 1], turn: [c / wide, -n * flip / wide, n * .9, c * flip * .9], ink: [...ink, a], flat_: flat }); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); };
+    const floor = A.map((c, i) => clamp(c * .92 + S[i] * Math.max(L[2], 0) * .62 + [.42, .24, .10][i] * smooth((1 - sun.alt) / 7), 0, 1.15)), kind = KINDS.indexOf(first[0]), slip = [L[0], L[1]].map(c => c / Math.max(L[2], .3)), dark = .34 * strong + .10; if (kind >= 0 && wx.snow < .3) {
+      const size = [.060, .105, .115, .110][kind]; for (const [x, y, t, s, n] of LYING) if (n < first[1]) { const [a, b] = seen([x, y, FLOOR], wide); put(kind, a - slip[0] * .004 / wide + .002, b - .006, size * s, t, .92, [.05, .05, .08], .42, 1); put(kind, a, b, size * s, t, .92, floor, 1); }
+      for (const [x0, at, t, s, long] of FALLING) { const age = wrap(T / long + at, 1), n = Math.floor(T / long + at), x = (wrap(x0 + n * .381, 1) - .5) * 5.6 + .35 * Math.sin(T * .7 + t) * (1 - age), y = Math.sin(n * 2.4 + t) * 1.5 + .25 * Math.cos(T * .55 + t), fall = Math.min(1, age / .78), z = FLOOR + 3.2 * (1 - fall), out = smooth(age / .06) * smooth((1 - age) / .10), flip = fall < 1 ? .30 + .62 * Math.abs(Math.sin(T * 1.25 + t)) : .92, turn = t + n + (fall < 1 ? .9 * Math.sin(T * .9 + t) : .9 * Math.sin((n - at + .78) * long * .9 + t));
+        const [a, b] = seen([x - slip[0] * (z - FLOOR) * .5, y - slip[1] * (z - FLOOR) * .5, FLOOR], wide), [p, q] = seen([x, y, z], wide), k = FAR / (FAR - z); put(kind, a, b - .004, size * s * (1 + .3 * (z - FLOOR)), turn, flip, [.05, .05, .08], out * (dark + .08) / (1 + 1.1 * (z - FLOOR)), 1); put(kind, p, q, size * s * k * 1.08, turn, flip, floor, out); } }
+    { const s = T % 83; if (!byMoon && sun.alt > 9 && s > 34 && s < 41 && hidden < .5) { const q = (s - 34) / 7, one = Math.floor(T / 83) % 2 ? 1 : -1; for (let i = 0; i < 3; i++) { const x = one * (mix(-3.6, 3.6, q) - i * .55 + .1 * i * i), y = mix(-.7, 1.5, q) - .34 * i + .22 * (i % 2), [a, b] = seen([x, y, FLOOR], wide), f = T * 1.35 + i * .37, beat = f % 2.4 < 1.1 ? [0, 1, 2, 1][Math.floor(f * 8) % 4] : 1; put(4 + beat, a, b, .30, -one * 1.12, 1, [0, 0, 0], .30 * strong, 1); } } }
+    if (month > 5.2 && month < 8.4 && night > .5 && wx.rain < .2) { g.blendFunc(g.ONE, g.ONE); for (let i = 0; i < 9; i++) { const f = i * 2.39, a = Math.pow(.5 + .5 * Math.sin(T * (.7 + .07 * i) + f * 3), 3); put(7, .92 * Math.sin(T * .031 * (1 + i % 3 * .4) + f) , .55 * Math.sin(T * .043 + f * 1.7) - .1, .045 + .05 * a, 0, 1, [.62, .95, .30].map(c => c * a * night), 1); } }
+    drawFall(T % 3600, mix3([.95, .96, 1], [.55, .62, .80], night), mix3([.80, .84, .90], [.45, .52, .66], night)); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+
+    /* the words */
+    document.body.classList.toggle("bare", T < 1.1); if (document.body.classList.contains("eve") !== eve) document.body.classList.toggle("eve", eve); const h = d.getHours(), m = d.getMinutes(), hour = wrap(ASTRO.lst(ms) - sun.ra + 180, 360) / 15, hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60), late = Math.round(wrap(h + m / 60 + d.getSeconds() / 3600 - hour + 12, 24) * 60 - 720), up = new Date(day.rise + (real > day.set ? 864e5 : 0)), clock = q => `${q.getHours()}시 ${q.getMinutes()}분`;
+    const text = passing ? `<small>${passing === 1 ? "오늘 해 뜰 때부터 지금까지" : "앞으로 하루"}</small>${h < 6 ? "새벽" : h < 12 ? "오전" : h < 13 ? "낮" : h < 18 ? "오후" : h < 21 ? "저녁" : "밤"} ${h % 12 || 12}시`
+      : sun.alt > 1 ? hidden > .6 ? `<small>구름이 해를 가려 그림자가 쉽니다</small>해의 시각 ${hh}시 ${mm}분` : `<small>해의 시각은 시계보다 ${Math.abs(late)}분 ${late > 0 ? "늦습니다" : "빠릅니다"}</small>해그림자 ${hh}시 ${mm}분` : `<small>${byMoon && shine > .15 && hidden < .6 ? "지금은 달그림자가 드리웁니다" : "해가 없는 동안 해시계도 쉽니다"}</small>해 뜨는 시각 ${clock(up)}`;
+    if (text !== told) { told = text; read.innerHTML = text; } read.classList.toggle("on", T > 1.4);
+  });
+}).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>

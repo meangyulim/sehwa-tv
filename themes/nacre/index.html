@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>자개</title>
+<link rel="stylesheet" href="../common.css?v=41c37e77">
+<style>
+  :root, body.dark { --ground: #0a0807; --ink: #f6f3ec; --soft: rgba(240, 235, 225, .80); --red: #f0a79a; --hot: #f3cf8e; --on: #1a1410; --glow: #f3cf8e; --halo: 0 0 calc(var(--u) * 1) rgba(8, 6, 6, .9), 0 0 calc(var(--u) * .3) rgba(8, 6, 6, .8); }
+  #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; } #meal { width: calc(var(--u) * 57); } #month .gone { opacity: .6; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #0a0807; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<script src="../plan.js?v=f3e1fbe7"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=95df44c5"></script>
+<script>
+/* Mother-of-pearl in black lacquer (자개, 나전칠기): five peaks over the water, an old pine, the plant of the season, and the school emblem as the moon above them.
+   Every piece of shell was cut by itself and has its own direction (tv/nacre/). In the pictures: red = how much shell, green and blue = its direction as the cosine and sine of twice the angle. From the direction and the place of the light the page works out colour and glint, so that each piece lights up at another moment.
+   The cranes are built of single feathers in space, and beat their wings; clouds drift. Snow falls as flakes of shell, rain as inlaid lines.
+   Measures: pixels on a picture 1080 high, x from the middle to the right, y downwards */
+const mix = (a, b, k) => a + (b - a) * k, wrap = (x, n) => ((x % n) + n) % n, SHEET = 2816 / 1296;
+/* the shell: d, direction as above; l, the light in the same way; q, a slow difference from place to place, as in a real shell */
+const SHELL = `
+vec3 shell(vec2 d, vec2 l, float q, float glint) {
+  float al = dot(d, l), cr = d.y * l.x - d.x * l.y, h = cr * .5 + .5 + q; vec3 c = mix(vec3(.20, .40, .74), vec3(.12, .62, .64), smoothstep(.02, .24, h)); c = mix(c, vec3(.52, .86, .70), smoothstep(.22, .44, h)); c = mix(c, vec3(.98, .92, .80), smoothstep(.42, .58, h)); c = mix(c, vec3(.98, .62, .64), smoothstep(.56, .78, h)); c = mix(c, vec3(.52, .40, .74), smoothstep(.78, 1.02, h));
+  float b = .5 + .5 * al; return c * (.20 + .95 * b * b) + vec3(1., .97, .92) * glint * pow(b, 9.); }`;
+const stillP = program(FULL, `
+uniform sampler2D art; uniform float wide, T, cloud, grow; uniform vec4 lamp; uniform vec3 tone; varying vec2 uv;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } ${SHELL}
+void main() {
+  vec2 p = vec2((uv.x - .5) * wide * 1080., (1. - uv.y) * 1080.), q = vec2((uv.x - .5) * wide / ${SHEET.toFixed(5)} + .5, uv.y); vec4 a = texture2D(art, q);
+  /* the lacquer: many coats of black, a little brown; the light of the room lies on it, broad and soft */
+  float r = length((p - lamp.xy) * vec2(.55, 1.)); vec3 c = vec3(.0030, .0022, .0021) + vec3(.0125, .0085, .0066) * exp(-sq(r / 420.)) * tone + vec3(.0036, .0033, .0040) * exp(-sq((p.x * .82 + p.y - lamp.z) / 210.));
+  vec2 z = abs(uv - .5) * vec2(wide, 1.); float rest = 1. - .66 * smoothstep(.19, .27, z.y) * smoothstep(.20, .33, z.x);      // behind the words the shell is quieter
+  /* fine shell, strewn while the lacquer was wet: denser around the moon and over the peaks */
+  float e = length(p - vec2(0., 432.)), veil = .22 * exp(-sq((e - 205.) / 105.)) + .055 * exp(-sq((p.y - 470. - p.x * .16) / 120.)) + .010; for (int i = 0; i < 2; i++) { float s = i == 0 ? 7. : 12.; vec2 g = floor(p / s) + float(i) * 37., f = fract(p / s) - .5; float n = hash(g); if (n < veil) { float m = hash(g + 3.1), k = hash(g + 9.7); vec2 at = (vec2(m, k) - .5) * .7; float dot_ = smoothstep(.13 + .09 * k, .03, length(f - at)), w = 6.2832 * (m + .5 * k); c += rest * dot_ * shell(vec2(cos(w), sin(w)), vec2(cos(lamp.w * 2.), sin(lamp.w * 2.)), 0., 1.6) * (i == 0 ? .34 : .62) * smoothstep(0., .25, grow - k * .8); } }
+  /* the inlay. Each piece is laid in its own time when the screen begins */
+  if (a.r > .02) { vec2 d = a.gb * 2. - 1.; d /= max(length(d), .001); float ang = lamp.w + p.x * .00062 + p.y * .00038, far = length(p - lamp.xy); vec2 l = vec2(cos(ang * 2.), sin(ang * 2.)); float w = .22 + .11 * sin(p.x * .023 + p.y * .011) + .11 * sin(p.y * .031 - p.x * .013) + (length(vec2(p.x, p.y - 432.)) / 1250.) * .75, on = smoothstep(w, w + .10, grow * 1.75);
+    float grainy = sin(dot(p, vec2(-d.y, d.x)) * 1.15 + sin(dot(p, d) * .05) * 1.6); float band = exp(-sq((p.x * .82 + p.y - lamp.z) / 170.)); vec3 s = shell(d, l, .05 * sin(p.x * .013 + p.y * .021), .55 + 2.6 * band) * (.72 + .55 * exp(-sq(far / 620.)) + .55 * band);
+    s += vec3(1., .9, .75) * 2.2 * on * (1. - smoothstep(w + .08, w + .34, grow * 1.75)); s *= mix(1., .62 / clamp(dot(s, vec3(.3, .5, .2)), .20, .62), .72 * smoothstep(212., 196., e));      // the emblem never goes out
+    c = mix(c, rest * s * tone * (.93 + .07 * grainy), a.r * on); }
+  c = c * (1. + c * .2) / (1. + c * .55); gl_FragColor = vec4(pow(max(c * 1.25, 0.), vec3(.4545)), 1.); }`, ["at"]);
+/* clouds and the bodies of the cranes: pieces of the sheet, turned */
+const partP = program(`attribute vec2 at; uniform vec4 box, cut; uniform vec2 turn; uniform float wide, flip; varying vec2 uv, me; void main() { vec2 p = (at - .5) * box.zw * vec2(1., flip); p = vec2(p.x * turn.x - p.y * turn.y, p.x * turn.y + p.y * turn.x) + box.xy; me = p; uv = cut.xy + vec2(at.x, 1. - at.y) * cut.zw; gl_Position = vec4(p.x / (540. * wide), 1. - p.y / 540., 0., 1.); }`,
+  `uniform sampler2D more, art; uniform vec2 turn; uniform float flip, a, wide, clear; uniform vec4 lamp; uniform vec3 tone, hide; varying vec2 uv, me; ${SHELL}
+void main() { vec4 t = texture2D(more, uv); if (t.r < .02) discard; vec2 d = t.gb * 2. - 1.; d /= max(length(d), .001); d.y *= flip; vec2 k = vec2(turn.x * turn.x - turn.y * turn.y, 2. * turn.x * turn.y); d = vec2(d.x * k.x - d.y * k.y, d.x * k.y + d.y * k.x); float g = lamp.w + me.x * .00062 + me.y * .00038, band = exp(-sq((me.x * .82 + me.y - lamp.z) / 170.)); vec3 c = shell(d, vec2(cos(g * 2.), sin(g * 2.)), 0., .55 + 2.2 * band) * (.78 + .5 * exp(-sq(length(me - lamp.xy) / 620.)) + .5 * band) * tone; c = mix(c, vec3(.40, .030, .020), hide.z * step(hide.x, uv.x) * step(uv.x, hide.y) * step(.6250, uv.y));
+  vec2 z = abs(me / 1080. - vec2(0., .5)); float o = t.r * a * mix(1., smoothstep(205., 270., length(me - vec2(0., 432.))), clear) * (1. - clear * smoothstep(.0, .12, texture2D(art, vec2(me.x / (1080. * ${SHEET.toFixed(5)}) + .5, 1. - me.y / 1080.)).r)) * (1. - .72 * smoothstep(.19, .27, z.y) * smoothstep(.20, .33, z.x)); c = c * (1. + c * .2) / (1. + c * .55); gl_FragColor = vec4(pow(max(c * 1.25, 0.), vec3(.4545)), 1.) * o; }`, ["at"]);
+/* feathers: both wings of a crane. q: which wing (-1 the far one), place along it, row (0 long feathers, 1 the short ones over them), a number of its own */
+const FEATHERS = []; for (const side of [-1, 1]) for (const row of [0, 1]) { const n = row ? 18 : 22; for (let i = 0; i < n; i++) { const own = rnd(); for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 0], [0, 1], [1, 1]]) FEATHERS.push(x, y, side, (i + .5) / n, row, own); } }
+const wingP = program(`
+attribute vec2 at; attribute vec4 q; uniform vec4 beat; uniform vec2 pose, turn, mid; uniform float wide, size, flip; varying vec2 uv, dir, me; varying float ink, own, px;
+/* a wing in space: x forward along the bird, y up, z to the side. The beat runs from the shoulder to the tip */
+vec3 bone(float s) { vec3 p = vec3(0.); float n = s / 6.; for (int i = 0; i < 6; i++) { float k = (float(i) + .5) * n, a = beat.y + beat.x * sin(beat.z - k * 1.5) * (.55 + .6 * k) - .30 * k * k; p += vec3(.42 * (.36 - k) - .10, sin(a), cos(a)) * n; } return p; }
+void main() {
+  float s = mix(.03, .97, q.y), row = q.z, fan = smoothstep(.45, 1., s); vec3 b = bone(s), out_ = normalize(bone(s + .03) - b), back = normalize(vec3(-1., .04, 0.) + out_ * mix(.10, 2.3, fan * fan) * (1. - .2 * row)), across = normalize(out_ - back * dot(out_, back) * .9);
+  float len = row > .5 ? mix(.22, .15, s) : mix(.44, .56, smoothstep(.2, .8, s)) * mix(1., .70, smoothstep(.85, 1., s)), wid = (row > .5 ? .080 : .102) * mix(1.1, .84, s); vec3 p = b + vec3(row > .5 ? .035 : 0., row > .5 ? .012 : 0., 0.) + back * at.x * len + across * (at.y - .5) * wid, d = back;
+  p.z = p.z * q.x + .035 * q.x; d.z *= q.x; vec2 c = cos(pose), n = sin(pose); vec3 r = vec3(p.x, p.y * c.x - p.z * n.x, p.y * n.x + p.z * c.x), e = vec3(d.x, d.y * c.x - d.z * n.x, d.y * n.x + d.z * c.x);
+  vec2 o = vec2(r.x * c.y + r.z * n.y, -r.y * flip), f = vec2(e.x * c.y + e.z * n.y, -e.y * flip); o = vec2(o.x * turn.x - o.y * turn.y, o.x * turn.y + o.y * turn.x); dir = normalize(vec2(f.x * turn.x - f.y * turn.y, f.x * turn.y + f.y * turn.x) + 1e-4);
+  me = mid + o * size; uv = at; ink = row < .5 ? smoothstep(.60, .30, s) : 0.; px = wid * size; own = q.w; gl_Position = vec4(me.x / (540. * wide), 1. - me.y / 540., 0., 1.); }`,
+  `uniform vec4 lamp; uniform vec3 tone; uniform float a, wide, fine; varying vec2 uv, dir, me; varying float ink, own, px; ${SHELL}
+void main() { float u = uv.x, body = .5 * pow(max(sin(3.1416 * clamp(u * .93 + .04, 0., 1.)), 0.), .42) * mix(.72, 1., smoothstep(0., .3, u)), in_ = (body - abs(uv.y - .5)) * px * fine; if (in_ < .0) discard; float w = atan(dir.y, dir.x) + (uv.y < .5 ? .16 : -.16) + (own - .5) * .30, g = lamp.w + me.x * .00062 + me.y * .00038, band = exp(-sq((me.x * .82 + me.y - lamp.z) / 170.)); vec3 c = shell(vec2(cos(w * 2.), sin(w * 2.)), vec2(cos(g * 2.), sin(g * 2.)), 0., .55 + 2.2 * band) * (.80 + .5 * exp(-sq(length(me - lamp.xy) / 620.)) + .5 * band) * tone;
+  c *= mix(1., .10, ink) * mix(.30, 1., smoothstep(.0, 1.7, in_)) * (1. - .30 * smoothstep(1.1, .0, abs(uv.y - .5) * px * fine)); vec2 z = abs(me / 1080. - vec2(0., .5)); c *= 1. - .72 * smoothstep(.19, .27, z.y) * smoothstep(.20, .33, z.x); c = c * (1. + c * .2) / (1. + c * .55); gl_FragColor = vec4(pow(max(c * 1.25, 0.), vec3(.4545)), 1.) * smoothstep(.0, 1., in_) * a; }`, ["at", "q"]);
+/* x from the left edge at the start, height, length of a wing, pixels in a second (to the left if negative), climb, how far it is rolled towards us */
+const CRANES = [[.70, 420, 150, 15, -.10, .56], [.55, 506, 116, 15, -.13, .48], [.47, 372, 100, 15, -.08, .62], [.17, 372, 92, -11, -.05, .52], [.04, 420, 76, -11, -.09, .60]], CLOUDS = [[.10, 402, .86, 0, 6], [.44, 300, .70, 1, 8], [.66, 420, .98, 2, 6], [.90, 384, .76, 0, 7], [.26, 470, .84, 2, 9], [.78, 500, .74, 1, 7], [.54, 380, .80, 0, 5]], CUT = [[20, 40, 560, 250], [660, 50, 480, 180], [1100, 40, 640, 240]];
+const seasonOf4 = m => m > 1 && m < 5 ? "spring" : m > 4 && m < 8 ? "summer" : m > 7 && m < 11 ? "autumn" : "winter";
+
+Promise.all([picture(seasonOf4(now().getMonth()) + ".webp"), picture("sheet.webp")]).then(([art, sheet]) => {
+  texture(art, 0, false, g.RGB); texture(sheet, 1, false, g.RGB); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); let month = seasonOf4(now().getMonth()), beats = 0, before = 0; const wings = buffer(new Float32Array(FEATHERS)), half = FEATHERS.length / 12, set = (u, o) => { for (const n in o) { const v = o[n]; if (u[n] === undefined) continue; if (typeof v === "number") g.uniform1f(u[n], v); else g["uniform" + v.length + "fv"](u[n], v); } };
+  run(T => {
+    const wide = canvas.width / canvas.height, w = 540 * wide, t = T % 36e3, name = seasonOf4(now().getMonth()); if (name !== month) { month = name; picture(name + ".webp").then(p => texture(p, 0, false, g.RGB)); }
+    /* the light: it wanders, and now and then a gleam runs over the whole piece */
+    const s = (T + 15) % 26, gleam = T < 9 ? mix(-1500, 2300, smooth((T - 3.5) / 5.5)) : s < 9 ? mix(-1500, 2300, s / 9) : 9999, lamp = [w * .62 * Math.sin(t * .043 + .6), 430 + 210 * Math.sin(t * .067), gleam, .55 + t * .034 + .22 * Math.sin(t * .11)], grow = clamp(T / 6.5), tone = [mix(1, 1.05, wx.night), mix(.99, .92, wx.night), mix(.97, .80, wx.night)];
+    g.disable(g.BLEND); let u = use(stillP, QUAD, [2]); g.uniform1i(u.art, 0); set(u, { wide, T: t, grow, lamp, tone }); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    const part = (cut, x, y, k, turn, flip, a, clear, hide = [9, 0, 0]) => { u = use(partP, QUAD, [2]); g.uniform1i(u.more, 1); g.uniform1i(u.art, 0); set(u, { wide, lamp, tone, box: [x, y, cut[2] * k, cut[3] * k], cut: [cut[0] / 2048, 1 - (cut[1] + cut[3]) / 1024, cut[2] / 2048, cut[3] / 1024], turn: [Math.cos(turn), Math.sin(turn)], flip, a, clear, hide }); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); };
+    const seenNow = smooth((T - 4.5) / 3); CLOUDS.forEach(([x0, y, k, c, v], i) => { const a = i < 4 ? 1 : smooth(wx.cloud * 2 - .7 - (i - 4) * .2); if (a * seenNow < .02) return; const span = w * 2 + 700, x = wrap(x0 * span + t * v, span) - span / 2; part(CUT[c], x, y + 5 * Math.sin(t * .13 + i * 2), k, 0, 1, .86 * a * seenNow, 1); });
+    CRANES.forEach(([x0, y0, size, v, climb, roll], i) => { const span = w * 2 + 620, x = wrap(x0 * span + 310 * 0 + t * v, span) - span / 2, y = y0 + 22 * Math.sin(t * .17 + i * 1.9) + climb * x * .22 * Math.sign(v), turn = (v < 0 ? Math.PI : 0) + climb * .5 * Math.sign(v) + .05 * Math.cos(t * .17 + i * 1.9), flip = v < 0 ? -1 : 1, ph = t * (1.75 + .09 * i) + i * 1.3, rest = smooth(.5 + 1.5 * Math.sin(t * .21 + i * 1.7)), beat = [mix(.10, .52, rest), mix(.34, .26, rest), ph, 0], a = seenNow, turnV = [Math.cos(turn), Math.sin(turn)], k = size * 2.05 / 760, lift = -size * .05 * Math.sin(ph) * rest * flip * Math.sign(v) * (v < 0 ? 1 : 1);
+      const wing = from => { u = use(wingP, wings, [2, 4]); set(u, { wide, fine: canvas.height / 1080, lamp, tone, beat, pose: [roll, .16], turn: turnV, mid: [x, y + lift * Math.sign(v)], size, flip, a }); g.drawArrays(g.TRIANGLES, from, half / 1); };
+      wing(0); part([40, 340, 760, 220], x - 20 * k * turnV[0], y + lift * Math.sign(v) - 20 * k * turnV[1], k, turn, flip, a, 0, [714 / 2048, 731 / 2048, 1]); wing(half); });
+    drawFall(T % 3600, [.93, .95, .96], [.62, .76, .82]); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); document.body.classList.toggle("bare", T < 5);
+  });
+}).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>

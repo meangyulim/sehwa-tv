@@ -1,0 +1,13 @@
+// rim and medal, drawn by the browser: white = silver. rim.png: x,y from -1.3 to 1.3
+const {chromium}=require('playwright'),fs=require('fs');(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:800,height:600}});await p.goto('file://'+__dirname+'/../font/package/index.css');const css=fs.readFileSync(__dirname+'/../font/package/700.css','utf8').replace(/url\(\.\//g,'url(file://'+__dirname+'/../font/package/');
+fs.writeFileSync(__dirname+'/t.html','<style>'+css+'</style><canvas></canvas><p style="font:700 20px Noto Serif KR">卯辰巳午未申酉冬至大寒雨水春分穀雨小滿夏至小雪霜降秋分處暑大暑南北東西</p>');await p.goto('file://'+__dirname+'/t.html');await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(800);
+const rim=JSON.parse(fs.readFileSync(__dirname+'/rim.json')),common=fs.readFileSync(__dirname+'/../../../themes/common.js','utf8'),em=common.slice(common.indexOf('const EMBLEM'),common.indexOf('/* size: pixels across'));
+const save=(n,u)=>fs.writeFileSync(__dirname+'/'+n,Buffer.from(u.split(',')[1],'base64'));
+save('rim.png',await p.evaluate(rim=>{const N=4096,c=document.createElement('canvas'),a=c.getContext('2d'),k=N/2.6;c.width=c.height=N;a.fillStyle='#000';a.fillRect(0,0,N,N);a.translate(N/2,N/2);a.scale(k,-k);a.strokeStyle=a.fillStyle='#fff';
+ const ring=(r,w)=>{a.lineWidth=w;a.beginPath();a.arc(0,0,r,0,7);a.stroke()};ring(1.018,.007);ring(1.128,.004);ring(1.247,.007);
+ const put=(t,deg,r,size,stack)=>{a.save();a.rotate((deg-90)*Math.PI/180);a.scale(1,-1);a.font=`700 ${size*k}px "Noto Serif KR"`;a.textAlign='center';a.textBaseline='middle';[...t].forEach((q,i)=>{a.save();a.translate(0,-(r-(i-(t.length-1)/2)*stack));a.scale(1/k,1/k);a.fillText(q,0,0);a.restore()});a.restore()};
+ const tick=(deg,r0,r1,w)=>{const t=deg*Math.PI/180;a.lineWidth=w;a.beginPath();a.moveTo(r0*Math.cos(t),r0*Math.sin(t));a.lineTo(r1*Math.cos(t),r1*Math.sin(t));a.stroke()};
+ for(const [t,d] of rim.hours)put(t,d,1.187,.092,0);for(const [t,d] of rim.terms)put(t,d,1.073,.047,.049);
+ for(let i=0;i<rim.hours.length-1;i++){const m=(rim.hours[i][1]+rim.hours[i+1][1])/2;tick(m,1.128,1.247,.004)}
+ return c.toDataURL()},rim));
+save('medal.png',await p.evaluate(em=>{const EMBLEM=new Function(em+';return EMBLEM')();const N=1024,c=document.createElement('canvas'),a=c.getContext('2d'),k=N/2/104;c.width=c.height=N;a.fillStyle='#000';a.fillRect(0,0,N,N);a.translate(N/2,N/2);a.scale(k,k);a.translate(-EMBLEM.x,-EMBLEM.y);a.fillStyle=a.strokeStyle='#fff';a.lineWidth=5;a.beginPath();a.arc(EMBLEM.x,EMBLEM.y,97,0,7);a.stroke();a.lineWidth=3;a.beginPath();a.arc(EMBLEM.x,EMBLEM.y,88,0,7);a.stroke();a.beginPath();a.arc(109.7,57.6,17.4,0,7);a.fill();a.fill(new Path2D(EMBLEM.book));a.fill(new Path2D(EMBLEM.name));return c.toDataURL()},em));await b.close()})()
