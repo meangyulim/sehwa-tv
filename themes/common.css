@@ -25,8 +25,8 @@ body.settled, .settled #sky, .settled #month i, .settled #month .red, .settled #
 #agenda .now { font-weight: 700; } #agenda .now .d { color: var(--hot, var(--red)); }
 /* the figures of the clock turn like ink that dries */
 #clock span { position: relative; display: inline-block; }
-#clock .turn { animation: turn-in 1.6s ease both; } #clock .turn::before { content: attr(data-was); position: absolute; left: 0; top: 0; animation: turn-out 1.6s ease both; }
-@keyframes turn-in { from { color: transparent; } to { color: var(--ink); } } @keyframes turn-out { from { color: var(--ink); } to { color: transparent; } }
+#clock .turn { animation: turn-in .6s ease both; } #clock .turn::before { content: attr(data-was); position: absolute; left: 0; top: 0; color: var(--ink); text-shadow: none; animation: turn-out 1.5s ease both; }      /* the old figure leaves nothing behind, no shadow either */
+@keyframes turn-in { from { color: transparent; text-shadow: none; } } @keyframes turn-out { 0%, 30% { opacity: 1; } 100% { opacity: 0; } }
 /* with data-more: more to know */
 #date small { display: block; font-size: calc(var(--u) * 2.4); line-height: 1.4; font-weight: 400; letter-spacing: 0; color: var(--soft); }
 [data-more] #agenda li { grid-template-columns: calc(var(--u) * 19) auto calc(var(--u) * 10.4); column-gap: calc(var(--u) * 1.8); } #agenda .left { text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; } #agenda .now .left { color: var(--hot, var(--red)); }
