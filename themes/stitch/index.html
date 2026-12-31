@@ -15,7 +15,7 @@
 </head>
 <body data-more class="bare">
 <canvas id="scene"></canvas><div id="tell"></div>
-<script src="../plan.js?v=ab011ff2"></script>
+<script src="../plan.js?v=69fb802c"></script>
 <script src="../agenda.js?v=030d889d"></script>
 <script src="../full.js?v=21eae076"></script>
 <script src="../common.js?v=6ef0aa15"></script>
@@ -65,7 +65,7 @@ Promise.all(["linen.webp", "shade.webp"].map(picture)).then(([img, tree]) => {
     const late = tried && tried.night !== undefined ? tried.night : 0, night = Math.max(late, smooth((1 - place.alt) / 7)), dull = clamp(wx.cloud * .8 + wx.dust * .3), dusk = smooth(1 - Math.abs(place.alt - 3) / 9) * (1 - dull * .6) * (1 - late); document.body.classList.toggle("eve", night > .45);
     /* how far the work is. In the first seconds the morning is caught up with */
     const share = Q.has("done") ? +Q.get("done") : h < FROM ? 0 : clamp((h - FROM) / (TO - FROM)), all = work.n * share, live = share > 0 && share < 1, beat = T / PACE, step_ = Math.floor(beat), k = beat - step_; const target = live ? Math.floor(all / 1) : Math.round(all); if (!live || !heldAt || Math.abs(heldAt + step_ - target) > 60) heldAt = target - step_; const at = live ? clamp(heldAt + step_, 1, work.n - 1) : target, caught = Q.has("t") ? 1 : smooth(T / 9), done = live ? at + 1 : Math.floor(at * caught), grown = live ? smooth((k - .30) / .42) : 1;
-    const sway = .10 * Math.sin(T * .09) + .05 * Math.sin(T * .23), az = clamp(place.side, -1.1, 1.1), low = clamp(place.alt, 18, 50) * Math.PI / 180; let L = [-Math.sin(az + sway) * Math.cos(low), Math.cos(az * .5) * Math.cos(low) * .8, Math.sin(low) + .15]; L = mix3(L, [-.55 + sway, .50 + sway * .5, .62], night); const m = Math.hypot(...L); L = L.map(c => c / m);
+    const sway = .10 * Math.sin(T * .09) + .05 * Math.sin(T * .23), az = clamp(place.side * Math.PI / 180, -1.1, 1.1), low = clamp(place.alt, 18, 50) * Math.PI / 180; let L = [-Math.sin(az + sway) * Math.cos(low), Math.cos(az * .5) * Math.cos(low) * .8, Math.sin(low) + .15]; L = mix3(L, [-.55 + sway, .50 + sway * .5, .62], night); const m = Math.hypot(...L); L = L.map(c => c / m);
     let S = mix3([.80, .77, .70], [.52, .53, .55], dull), A = mix3([.30, .315, .34], [.36, .375, .40], dull); S = mix3(S, [.92, .62, .40], dusk * .7); S = mix3(S, [.80, .655, .47], night); A = mix3(A, [.125, .120, .130], night); const common = { wide, T: T % 3600, eve: night, L, S, A, lampAt: [-.10, .02, 0], done, part_: 1, lift: 0, place: [-9, 0], dirn: [1, 0] };
     g.disable(g.BLEND); let u = use(clothP, QUAD, [2]); g.uniform1i(u.linen, 0); g.uniform1i(u.shadow, 1); set(u, Object.assign({ shade: 1 - dull * .8 }, common)); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
     if (done < work.n) { u = use(penP, drawing.b, [2, 3]); set(u, common); g.drawArrays(g.TRIANGLES, 0, drawing.n); }
