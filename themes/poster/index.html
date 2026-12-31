@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘의 포스터</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root, body.dark { --ground: #f1ece0; --ink: #1c2333; --soft: rgba(28, 35, 51, .86); --red: #b3261e; --hot: #1c2333; --on: #f6f1e6; --glow: #8a4a00; --halo: none; }
+  body.eve { --ground: #171b2a; --ink: #f6f0e2; --soft: rgba(246, 240, 226, .86); --red: #ff9d8a; --hot: #f6f0e2; --on: #171b2a; --glow: #ffd98c; }
+  #clock { letter-spacing: -.045em; } #agenda li:nth-child(n+6) { display: none; } #when, #month, #agenda, #hours, #meal, #tell { transition: color 1.6s, opacity 2.5s; }
+  #tell { position: absolute; left: 50%; bottom: calc(var(--u) * 3.6); width: calc(var(--u) * 44); margin-left: calc(var(--u) * -22); text-align: center; font-size: calc(var(--u) * 2.3); font-weight: 700; line-height: 1; } .bare #tell, #tell.off { opacity: 0; } #tell { transition: opacity .8s; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #ddd6c6; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas><div id="tell"></div>
+<script src="../plan.js?v=a2d02564"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* A press with two inks. Every sheet is made of something true of today: the date, the height of the sun hour by hour, its way across the sky, the moon, the wind, the solar term, the school's emblem, and a pattern that only this date has. The inks lie one over the other and never quite in register; half tones are dots.
+   After some time the next sheet is printed over the old one, first one ink, then the other. For trying things out: ?sheet=moon */
+const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255), W = 2048, H = 1152, HOLD = 42;
+/* two inks for every month: the first is the darker one */
+const INKS = [["#2f55c8", "#ff5a4e"], ["#3b4fb8", "#ff7f8a"], ["#1f8a6b", "#ff8aa0"], ["#2c6fbf", "#ff8fb4"], ["#12806a", "#ffb02e"], ["#1c7fa6", "#ffd02e"], ["#0f6f9f", "#ff6a55"], ["#1a5fb4", "#ffc61f"], ["#2f4d8f", "#ff8a3c"], ["#7a3b52", "#ffa01f"], ["#4a4a86", "#f4703a"], ["#1f6a4f", "#f0453f"]];
+const SHEETS = {
+  date: { say: d => `${d.getMonth() + 1}월 ${d.getDate()}일`, move: [[0, .004, 0], [.030, .018, 0]], draw(A, B, d) { const s = String(d.getDate()), two = s.length > 1; B.disc(two ? -.20 : -.075, two ? .0 : .085, .215, "down"); A.letters(s, 0, two ? -.030 : -.010, two ? .47 : .60); } },
+  sun: { say: d => `오늘 해가 하늘에 있는 높이, 자정부터 자정까지`, move: [[0, 0, 0], [.006, -.006, 0]], draw(A, B, d) { const day = new Date(d); day.setHours(0, 0, 0, 0); const n = 48, w = 1.70 / n, tall = Math.max(42, 53 + Math.asin(Math.sin(23.44 * Math.PI / 180) * Math.sin((d.getMonth() * 30.4 + d.getDate() - 80) / 365 * TAU)) * 180 / Math.PI), h = d.getHours() + d.getMinutes() / 60; for (let i = 0; i < n; i++) { const m = +day + (i + .5) / n * 864e5, alt = ASTRO.place(ASTRO.sun(m), m).alt, x = -.85 + (i + .5) * w, v = alt / tall * .42, now_ = Math.abs((i + .5) / 2 - h) <= .25; if (alt > 0) B.bar(x, -.20, w * .72, v, now_ ? 1 : .30 + .65 * Math.sin(alt * Math.PI / 180)); else A.bar(x, -.20 - Math.min(.075, -v * .30), w * .72, Math.min(.075, -v * .30), .8); if (now_) A.bar(x, -.20, w * .72, Math.max(.012, v), 1); } A.bar(0, -.2015, 1.72, .003, 1); } },
+  arc: { say: d => `동에서 떠서 서로 지는 오늘의 해`, move: [[0, .003, .0], [0, -.004, 0]], draw(A, B, d) { const t = ASTRO.day(+d), k = clamp((+d - t.rise) / (t.set - t.rise)), up = +d > t.rise && +d < t.set, a = Math.PI * (1 - k), y = -.262; for (let i = 0; i < 9; i++) A.arch(0, y, .075 + i * .049, .026, i < 1 ? 1 : 1 - i * .085); if (up) B.disc(.36 * Math.cos(a), y + .36 * Math.sin(a), .098); else B.disc(0, y + .02, .098, "down"); } },
+  moon: { say: d => { const m = ASTRO.moon(+d); return `오늘 달은 ${Math.round(m.lit * 100)}퍼센트 밝습니다`; }, move: [[.0, 0, 0], [.010, .006, .02]], draw(A, B, d, eve) { const m = ASTRO.moon(+d), r = .235; A.moon(0, -.020, r, m.age, eve ? 180 : 0); B.ringDots(0, -.020, r); } },
+  wind: { say: d => wx.wind > 0 ? `지금 바람은 초속 ${(wx.wind / 3.6).toFixed(1)}미터` : `바람의 결`, move: [[.030, .010, 0], [-.034, -.008, 0]], draw(A, B, d) { const s = .35 + clamp((wx.wind || 8) / 30) * .9; for (const [P, ph, y0] of [[A, 0, 0], [B, .9, .012]]) for (let i = 0; i < 13; i++) P.wave(-.232 + y0 + i * .0305, .0150, x => .040 * s * Math.sin(x * 4.6 + ph + i * .20) + .016 * s * Math.sin(x * 10.3 - i * .33 + ph * 2)); } },
+  term: { say: d => { const k = key(d), t = [...TERMS].reverse().find(a => a[0] <= k); return `${t ? t[1] : ""} 무렵`; }, move: [[-.005, .004, 0], [.010, -.008, 0]], draw(A, B, d) { const k = key(d), t = [...TERMS].reverse().find(a => a[0] <= k), w = t ? t[1] : "세화"; A.letters(w[0], -.245, -.040, .46); B.letters(w[1] || "", .225, -.040, .46); B.disc(-.245, -.04, .215, "side"); A.ring(.225, -.04, .212, .011); } },
+  emblem: { say: d => `세화여자고등학교`, move: [[0, .004, 0], [.012, .014, 0]], draw(A, B, d) { B.disc(0, .1395, .0825); B.disc(0, -.018, .30, "up", .55); A.emblem(0, -.018, .30); } },
+  pattern: { say: d => `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일에만 나오는 무늬`, move: [[.004, 0, 0], [-.007, .005, 0]], draw(A, B, d) { seed = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate(); for (let i = 0; i < 6; i++) rnd(); const n = 11, m = 3, s = .1545; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const x = (i - (n - 1) / 2) * s, y = -.045 + (j - (m - 1) / 2) * s, k = Math.floor(rnd() * 7), q = Math.floor(rnd() * 4), P = rnd() < .5 ? A : B, O = P === A ? B : A, tone_ = rnd() < .3 ? .45 : 1; if (k === 0) P.quarter(x, y, s, q, tone_); else if (k === 1) { P.half(x, y, s, q, 1); O.half(x, y, s, q + 2, tone_); } else if (k === 2) P.disc(x, y, s / 2, null, tone_); else if (k === 3) { P.square(x, y, s, 1); O.disc(x, y, s * .27); } else if (k === 4) P.tri(x, y, s, q, tone_); else if (k === 5) { for (let e = 0; e < 4; e++) P.quarterRing(x, y, s, q, (e + .5) / 4, .125); } else { P.quarter(x, y, s, q, 1); O.quarter(x, y, s, q + 2, tone_); } } } },
+};
+const ORDER = ["date", "arc", "pattern", "moon", "sun", "emblem", "wind", "term"];
+/* a plate: grey is how much ink. Coordinates: height 1, middle 0, y upwards */
+function plate() {
+  const c = document.createElement("canvas"), a = c.getContext("2d"); c.width = W; c.height = H; const g_ = t => { const v = Math.round(255 * t); return `rgb(${v},${v},${v})`; }, turn = (x, y, s, q, f) => { a.save(); a.translate(x, y); a.rotate(q * Math.PI / 2); a.beginPath(); f(s / 2); a.fill(); a.restore(); };
+  const P = { c, clear() { a.setTransform(1, 0, 0, 1, 0, 0); a.globalCompositeOperation = "source-over"; a.fillStyle = "#000"; a.fillRect(0, 0, W, H); a.setTransform(H, 0, 0, -H, W / 2, H / 2); a.globalCompositeOperation = "lighten"; },
+    disc(x, y, r, fade, t = 1) { if (fade) { const [dx, dy] = fade === "down" ? [0, -1] : fade === "up" ? [0, 1] : [1, 0], q = a.createLinearGradient(x - dx * r, y - dy * r, x + dx * r, y + dy * r); q.addColorStop(0, g_(t)); q.addColorStop(.25, g_(.92 * t)); q.addColorStop(1, g_(.10)); a.fillStyle = q; } else a.fillStyle = g_(t); a.beginPath(); a.arc(x, y, r, 0, TAU); a.fill(); },
+    ring(x, y, r, w, t = 1) { a.strokeStyle = g_(t); a.lineWidth = w; a.beginPath(); a.arc(x, y, r, 0, TAU); a.stroke(); },
+    arch(x, y, r, w, t) { a.strokeStyle = g_(t); a.lineWidth = w; a.lineCap = "butt"; a.beginPath(); a.arc(x, y, r, 0, Math.PI); a.stroke(); },
+    bar(x, y, w, h, t) { a.fillStyle = g_(t); a.fillRect(x - w / 2, y, w, h); }, square(x, y, s, t) { a.fillStyle = g_(t); a.fillRect(x - s / 2, y - s / 2, s + .0004, s + .0004); },
+    quarter(x, y, s, q, t) { a.fillStyle = g_(t); turn(x, y, s, q, h => { a.moveTo(-h, -h); a.arc(-h, -h, s, 0, Math.PI / 2); }); }, half(x, y, s, q, t) { a.fillStyle = g_(t); turn(x, y, s, q, h => a.arc(-h, 0, h, -Math.PI / 2, Math.PI / 2)); }, tri(x, y, s, q, t) { a.fillStyle = g_(t); turn(x, y, s, q, h => { a.moveTo(-h, -h); a.lineTo(h, -h); a.lineTo(-h, h); }); },
+    quarterRing(x, y, s, q, r, w) { a.save(); a.translate(x, y); a.rotate(q * Math.PI / 2); a.strokeStyle = "#fff"; a.lineWidth = w * s; a.beginPath(); a.arc(-s / 2, -s / 2, r * s, 0, Math.PI / 2); a.stroke(); a.restore(); },
+    wave(y, w, f) { a.fillStyle = "#fff"; a.beginPath(); for (let i = 0; i <= 140; i++) { const x = -.93 + i / 140 * 1.86; a[i ? "lineTo" : "moveTo"](x, y + f(x) + w / 2); } for (let i = 140; i >= 0; i--) { const x = -.93 + i / 140 * 1.86; a.lineTo(x, y + f(x) - w / 2); } a.fill(); },
+    letters(s, x, y, size) { a.save(); a.translate(x, y); a.scale(1, -1); a.font = `700 ${size}px Pretendard, sans-serif`; a.textAlign = "center"; a.textBaseline = "alphabetic"; a.lineJoin = "round"; const k = size / 100; a.scale(k, k); a.font = "700 100px Pretendard, sans-serif"; const m = a.measureText(s), top_ = m.actualBoundingBoxAscent || 72, low_ = m.actualBoundingBoxDescent || 0, z = /\d/.test(s) ? 100 / (top_ + low_) : 100 / (top_ + low_); a.scale(z, z); a.fillStyle = a.strokeStyle = "#fff"; a.lineWidth = 3.4; try { a.letterSpacing = "-3px"; } catch (e) {} a.fillText(s, 0, (top_ - low_) / 2); a.strokeText(s, 0, (top_ - low_) / 2); a.restore(); },
+    /* the dark part of the moon solid, the lit part paper */
+    moon(x, y, r, age, turn_) { const q = (age + turn_) * Math.PI / 180, grow = Math.sin(q) >= 0, k = Math.cos(q); a.fillStyle = "#fff"; a.beginPath(); for (let i = 0; i <= 90; i++) { const t = -Math.PI / 2 + i / 90 * Math.PI; a.lineTo(x - (grow ? 1 : -1) * r * Math.cos(t), y + r * Math.sin(t)); } for (let i = 90; i >= 0; i--) { const t = -Math.PI / 2 + i / 90 * Math.PI; a.lineTo(x + (grow ? 1 : -1) * r * Math.cos(t) * k, y + r * Math.sin(t)); } a.fill(); P.ring(x, y, r + .024, .005); for (let i = 0; i < 28; i++) { const t = i / 28 * TAU; a.save(); a.translate(x, y); a.rotate(t); a.fillStyle = g_(i === Math.round(age / 360 * 28) % 28 ? 1 : .5); a.beginPath(); a.arc(0, r + .058, i === Math.round(age / 360 * 28) % 28 ? .014 : .006, 0, TAU); a.fill(); a.restore(); } },
+    ringDots(x, y, r) { const q = a.createRadialGradient(x - .10, y + .08, .02, x, y, r); q.addColorStop(0, g_(.12)); q.addColorStop(.7, g_(.42)); q.addColorStop(1, g_(.80)); a.fillStyle = q; a.beginPath(); a.arc(x, y, r, 0, TAU); a.fill(); a.save(); a.beginPath(); a.arc(x, y, r, 0, TAU); a.clip(); seed = 41; for (let i = 0; i < 17; i++) { const t = rnd() * TAU, d = Math.sqrt(rnd()) * r, s = .012 + .05 * rnd() * rnd(); a.fillStyle = g_(.62 + .25 * rnd()); a.beginPath(); a.arc(x + d * Math.cos(t), y + d * Math.sin(t), s, 0, TAU); a.fill(); } a.restore(); },
+    emblem(x, y, r) { a.save(); a.translate(x, y); a.scale(r / EMBLEM.r, -r / EMBLEM.r); a.translate(-EMBLEM.x, -EMBLEM.y); a.fillStyle = a.strokeStyle = "#fff"; a.lineWidth = 6; a.beginPath(); a.arc(EMBLEM.x, EMBLEM.y, 94, 0, TAU); a.stroke(); a.fill(new Path2D(EMBLEM.book)); a.fill(new Path2D(EMBLEM.name)); a.restore(); } }; return P;
+}
+const pressP = program(FULL, `
+uniform sampler2D oldS, newS, grain; uniform vec3 inkA, inkB, paper; uniform vec4 moveA, moveB, wasA, wasB; uniform vec2 edge; uniform float wide, T, eve; varying vec2 uv;
+/* moved, turned a little about the middle */
+vec2 put(vec2 p, vec4 m) { p -= m.xy; float c = cos(m.z), s = sin(m.z); p = vec2(c * p.x + s * p.y, c * p.y - s * p.x) / (1. + m.w); return vec2(p.x / 1.77778 + .5, p.y + .5); }
+/* how much ink: solid where the plate is white, dots where it is grey */
+float ink(float t, vec2 p, float turn, float speck) { float c = cos(turn), s = sin(turn); vec2 q = vec2(c * p.x - s * p.y, s * p.x + c * p.y) * 62., f = fract(q) - .5; float r = sqrt(clamp(t, 0., 1.) / 3.1416) * 1.13, d = smoothstep(.055, -.055, length(f) - r) * step(.03, t), solid = smoothstep(.93, .995, t); return max(solid, d) * (1. - speck); }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5); vec3 g1 = texture2D(grain, p * 1.07).rgb; float fiber = (g1.b - .5) * 1.6, sA = g1.r * .62, sB = texture2D(grain, p.yx * vec2(1.07, -1.07) + .31).g * .56;
+  float kB = step(uv.x, edge.x), kA = step(uv.x, edge.y); float a = mix(kB < .5 ? texture2D(oldS, put(p, wasA)).r : 0., texture2D(newS, put(p, moveA)).r, kA), b = mix(texture2D(oldS, put(p, wasB)).g, texture2D(newS, put(p, moveB)).g, kB);
+  a = ink(a, p, .26, sA); b = ink(b, p, 1.31, sB); vec3 c = paper * (1. + fiber * mix(.085, .30, eve)); vec3 day = c * mix(vec3(1.), inkB, b) * mix(vec3(1.), inkA, a * .97); vec3 late = mix(mix(c, inkB * .96, b), inkA, a * .90) + (inkA * inkB) * a * b * .35; c = mix(day, late, eve);
+  /* the roller passes */
+  float r1 = exp(-sq((uv.x - edge.x) * 70.)) + exp(-sq((uv.x - edge.y) * 70.)); c *= 1. - .10 * r1 * step(.001, edge.x) * step(edge.y, .999); gl_FragColor = vec4(c, 1.); }`, ["at"]);
+Promise.all([picture("ink.webp"), soft(document.fonts.load("700 40px Pretendard", "0123456789"))]).then(([grain]) => {
+  texture(grain, 2, true, g.RGB); const A = plate(), B = plate(), both = document.createElement("canvas"), b2 = both.getContext("2d"); both.width = W; both.height = H; const tex = [0, 1].map(i => texture(both, i, false, g.RGB)); let shown = null, was = null, slot = 0, since = -99, sunAt = -1e9, place = null, last = "";
+  /* two grey plates become red and green of one picture */
+  const make = (name, d, unit, eve) => { A.clear(); B.clear(); SHEETS[name].draw(A, B, d, eve); b2.globalCompositeOperation = "source-over"; b2.fillStyle = "#000"; b2.fillRect(0, 0, W, H); const tint = (c, col) => { const q = c.getContext("2d"); q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = "multiply"; q.fillStyle = col; q.fillRect(0, 0, W, H); b2.globalCompositeOperation = "lighter"; b2.drawImage(c, 0, 0); }; tint(A.c, "#f00"); tint(B.c, "#0f0"); g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, tex[unit]); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, both); };
+  const way = (name, i, T) => { const [x, y, z] = SHEETS[name].move[i], s = i ? 1 : -1; return [x * 1.7 * Math.sin(T * .19 + i) + .0022 * s, y * 1.7 * Math.sin(T * .15 + i * 2) + .0016 * s, z * Math.sin(T * .1) + (name === "pattern" || name === "wind" ? 0 : .003 * Math.sin(T * .07 + i)), .014 * Math.sin(T * .16 + i * 1.5)]; };
+  run(T => {
+    document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); } const eve = Math.max(tried && tried.night ? 1 : 0, smooth((1 - place.alt) / 6));
+    const still = Q.has("t"), n = still ? 0 : Math.floor(T / HOLD), name = Q.get("sheet") || ORDER[n % ORDER.length], id = name + n + key(d); if (id !== last) { last = id; was = shown; if (shown) slot = 1 - slot; make(name, d, slot, eve > .5); shown = name; since = was ? T : -99; $("tell").classList.add("off"); setTimeout(() => { $("tell").textContent = SHEETS[name].say(now()); $("tell").classList.remove("off"); }, was ? 1500 : 0); }
+    const k = T - since, e1 = smooth(k / 3.2) * 1.04, e2 = smooth((k - 2.2) / 3.2) * 1.04; const [a0, b0] = INKS[d.getMonth()].map(rgb), night = i => mix3([a0, b0][i], [1, 1, 1], i ? .06 : .30), inkA = mix3(a0, night(0), eve), inkB = mix3(b0, night(1), eve), paper = mix3([.957, .934, .882], [.082, .098, .158], eve); document.body.classList.toggle("eve", eve > .5);
+    g.disable(g.BLEND); const u = use(pressP, QUAD, [2]); g.uniform1i(u.newS, slot); g.uniform1i(u.oldS, was ? 1 - slot : slot); g.uniform1i(u.grain, 2); g.uniform1f(u.wide, wide); g.uniform1f(u.eve, eve); g.uniform3fv(u.inkA, inkA); g.uniform3fv(u.inkB, inkB); g.uniform3fv(u.paper, paper); g.uniform4fv(u.moveA, way(name, 0, T)); g.uniform4fv(u.moveB, way(name, 1, T)); g.uniform4fv(u.wasA, way(was || name, 0, T)); g.uniform4fv(u.wasB, way(was || name, 1, T)); g.uniform2f(u.edge, e1, e2); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND);
+  });
+}).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
