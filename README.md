@@ -60,6 +60,7 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/peaks/`: the sun, the moon and the five peaks, the picture that stood behind the throne of Joseon: the falls and the sea move, the moon has the shape of today
 - `themes/news/`: the front page of today: headline, first story and captions are put together from weather, calendar and solar term, with a photograph in moving dots
 - `themes/word/`: one Korean word a day, cut out of thick paper, with what it means going on behind the letters; rain, snow, dawn and night have words of their own
+- `themes/strata/`: 4.567 thousand million years laid over the calendar year as tilted beds (ages of the International Chronostratigraphic Chart), with today marked
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms
