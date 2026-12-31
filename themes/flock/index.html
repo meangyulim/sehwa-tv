@@ -10,13 +10,15 @@
   body.dark { --ground: #121726; --ink: #fbf3e4; --soft: rgba(251, 243, 228, .94); --red: #ffb09c; --hot: #ffe08f; --on: #1a2032; --glow: #ffe08f; --halo: 0 0 calc(var(--u) * 1) rgba(8, 12, 24, .6); }
   #hours, #meal { --ink: #fbf3e4; --soft: rgba(251, 243, 228, .95); --red: #ffb9a6; --hot: #ffe39c; --glow: #ffe39c; --halo: 0 0 calc(var(--u) * 1) rgba(14, 14, 24, .8), 0 0 calc(var(--u) * .35) rgba(14, 14, 24, .6); }
   /* the birds are the clock: the date moves up into its place */ #clock { visibility: hidden; height: 0; line-height: 0; } #when { top: calc(var(--u) * 5.2); } #date { font-size: calc(var(--u) * 4.4); line-height: 1.2; } #date small { font-size: calc(var(--u) * 2.35); line-height: 1.55; } #sky { font-size: calc(var(--u) * 2.35); }
+  #small { position: absolute; left: 0; right: 0; top: calc(var(--u) * 26.2); text-align: center; transform: translateX(-1.57vh); font: 700 calc(var(--u) * 3.4)/1.2 Pretendard, sans-serif; letter-spacing: -.02em; opacity: 0; transition: opacity 1s, color 1.6s; } .away #small { opacity: 1; }
   #agenda li:nth-child(n+6) { display: none; } #when, #month, #agenda { transition: color 1.6s, opacity 2.5s; }
   @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #4d4650; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
 </style>
 </head>
 <body data-more class="bare">
 <canvas id="scene"></canvas>
-<script src="../plan.js?v=7d883e24"></script>
+<div id="small"></div>
+<script src="../plan.js?v=c06789c3"></script>
 <script src="../agenda.js?v=030d889d"></script>
 <script src="../full.js?v=21eae076"></script>
 <script src="../common.js?v=6ef0aa15"></script>
@@ -47,7 +49,7 @@ const figure = document.createElement("canvas"); function spotsOf(text) { const 
 const birds = new Float32Array(N_ * 5), birdB = g.createBuffer(); let shape = "", old_ = null, new_ = null, since = -99, swarm = false; const load = () => { for (let i = 0; i < N_; i++) birds.set([old_[i][0], old_[i][1], new_[i][0], new_[i][1], (i + .5) / N_], i * 5); g.bindBuffer(g.ARRAY_BUFFER, birdB); g.bufferData(g.ARRAY_BUFFER, birds, g.DYNAMIC_DRAW); };
 Promise.all([soft(document.fonts.load("700 60px Pretendard", "0123456789:"))]).then(() => { seed = 91; texture(drawEmblem(512, 5), 0, false, g.LUMINANCE); return run(T => {
   document.body.classList.toggle("bare", T < 1.2); const d = now(), w = canvas.width, h = canvas.height, sun = ASTRO.place(ASTRO.sun(+d), +d), moon = ASTRO.moon(+d), alt = tried && tried.night ? -16 : sun.alt, day = smooth((alt + 4) / 5), dusk = Math.exp(-Math.pow((alt - 2) / 13, 2)), dull = clamp(wx.cloud * .85 + wx.rain * .5 + wx.snow * .4), dark = day < .5; document.body.classList.toggle("dark", dark);
-  const s = `${d.getHours()}:${pad(d.getMinutes())}`; if (s !== shape) { const p = spotsOf(s); if (!shape) { old_ = new_ = p; since = -99; } else { old_ = new_; new_ = p; since = T; } shape = s; load(); } let go = clamp((T - since) / 13); if (go >= 1 && old_ !== new_) { old_ = new_; load(); go = 0; since = -99; } if (old_ === new_) go = 0;
+  const s = `${d.getHours()}:${pad(d.getMinutes())}`; if (s !== shape) { const p = spotsOf(s); if (!shape) { old_ = new_ = p; since = -99; } else { old_ = new_; new_ = p; since = T; } shape = s; load(); $("small").textContent = s; } let go = clamp((T - since) / 13); if (go >= 1 && old_ !== new_) { old_ = new_; load(); go = 0; since = -99; } if (old_ === new_) go = 0; document.body.classList.toggle("away", go > .10 && go < .72);
   const zen = mix3(mix3([.0065, .0105, .032], [.24, .38, .52], day), [.30, .26, .38], dusk * .75), low = mix3(mix3([.030, .044, .082], [.80, .74, .62], day), [.96, .56, .30], dusk * .72 * day), sunC = mix3([1, .93, .80], [1.05, .66, .38], dusk), grey = c => mix3(c, [.30, .5, .2].reduce((a, k, i) => a + k * c[i], 0) * 1 ? Array(3).fill(c[0] * .3 + c[1] * .5 + c[2] * .2) : c, dull * .6), seat = (o, a) => [clamp(o.side / 100, -1, 1) * .70, .085 + .255 * smooth((a + 2) / 60)]; g.disable(g.BLEND);
   let u = use(viewP, QUAD, [2]); g.uniform1i(u.noi, 1); g.uniform1i(u.seal, 0); g.uniform3fv(u.zen, grey(zen)); g.uniform3fv(u.low, grey(low)); g.uniform3fv(u.sunC, sunC); g.uniform3fv(u.inkC, dark ? [.96, .90, .78] : [.024, .019, .030]); g.uniform2fv(u.sunAt, seat(sun, alt)); g.uniform2fv(u.moonAt, moon.alt > 0 ? seat(moon, moon.alt) : [.62, .26]); g.uniform1f(u.wide, w / h); g.uniform1f(u.T, T % 3600); g.uniform1f(u.day, day); g.uniform1f(u.dusk, dusk); g.uniform1f(u.dull, dull); g.uniform1f(u.lit, moon.age * Math.PI / 180); g.uniform1f(u.season, Math.floor(((d.getMonth() + 10) % 12) / 3)); g.uniform1f(u.snowy, wx.snow); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
   g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); u = use(birdP, birdB, [4, 1]); g.uniform1f(u.wide, w / h); g.uniform1f(u.T, T % 3600); g.uniform1f(u.go, go); g.uniform1f(u.px, h); g.uniform1f(u.fly, dark ? 1 : 0); g.uniform3fv(u.col, dark ? [.92, .88, .34] : [.115, .095, .125]); g.drawArrays(g.POINTS, 0, N_);
