@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>해파리 수조</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root, body.dark { --ground: #06263f; --ink: #f4fbff; --soft: rgba(236, 247, 252, .88); --red: #ffb7ab; --hot: #bff3ee; --on: #06263f; --glow: #ffe2a0; --halo: 0 0 calc(var(--u) * 1.3) rgba(2, 18, 36, .75); }
+  #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #04182a; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<script src="../plan.js?v=32711110"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* Seven moon jellies in a tall tank, one for every day of the week. Today's is the largest and the brightest and keeps to the middle; the days that have gone have sunk a little, the days to come hang higher. The light in the water is the light outside: green and pale by day, violet towards evening, and at night the animals glow by themselves.
+   For trying things out: ?week=0…6 */
+const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k);
+const waterP = program(FULL, `
+uniform vec3 top_, low_, ray; uniform float wide, T; uniform sampler2D sign; varying vec2 uv;
+float h1(float x) { return fract(sin(x * 91.7) * 4375.5); } float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h1(i), h1(i + 1.), f); }
+float g2(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5); vec3 c = mix(low_, top_, smoothstep(-.62, .66, p.y + .05 * sin(p.x * 2. + T * .05)));
+  /* light falls in from above, in shafts that wander */
+  float a = p.x / (1.55 - p.y) * 2.2, s = n1(a * 7. + T * .06) * .55 + n1(a * 17. - T * .09 + 9.) * .30 + n1(a * 39. + T * .13) * .15; s = pow(s, 2.6) * smoothstep(-.60, .62, p.y); c += ray * s * 1.25; c *= 1. - .20 * smoothstep(.55, 1.05, length(p * vec2(1., 1.25)));
+  vec2 m = (p - vec2(-.0157, .3560)) / .1060; float r = length(m); if (r < 1.8) { float e = texture2D(sign, m * .5 + .5).r * step(r, 1.1); float wob = .86 + .14 * sin(m.x * 5. + T * .9 + 2. * sin(m.y * 4. - T * .6)); c = mix(c, vec3(.90, .985, 1.) * wob, e * .93); c += ray * .20 * exp(-r * r * 1.6); }
+  gl_FragColor = vec4(c + (g2(gl_FragCoord.xy) - .5) / 190., 1.); }`, ["at"]);
+/* where a point of the animal is. u: how far round, v: how far from the crown to the rim */
+const BODY = `uniform vec4 at_; uniform vec3 lean; uniform float wide, T, phase; 
+float beat(float t) { float f = fract(t); return smoothstep(0., .22, f) * (1. - smoothstep(.22, .95, f)); }
+vec3 bell(float u, float v) { float c = beat(phase - v * .10), a = v * 1.62, r = sin(a) * (1. - .27 * c * v * v), y = cos(a) * (.60 + .16 * c) - .10 * c * v * v; r *= 1. + .022 * cos(u * 16.) * pow(v, 6.) * (1. - c); return vec3(cos(u) * r, y, sin(u) * r); }
+vec3 turn(vec3 p) { float a = lean.x, b = lean.y, c = lean.z; p = vec3(p.x, p.y * cos(b) - p.z * sin(b), p.y * sin(b) + p.z * cos(b)); p = vec3(p.x * cos(a) + p.y * sin(a), -p.x * sin(a) + p.y * cos(a), p.z); return p; }
+vec4 put(vec3 p) { float k = 1. / (1. - p.z * .12); return vec4((at_.x + p.x * at_.z * k) * 2. / wide, (at_.y + p.y * at_.z * k) * 2., 0., 1.); }`;
+const bellP = program(`attribute vec2 at; varying vec3 n, w; varying vec2 k; ` + BODY + ` void main() { float u = at.x + lean.z, v = at.y; float vn = max(v, .04); vec3 p = bell(u, v), a = bell(u + .02, vn) - bell(u - .02, vn), b = bell(u, vn + .015) - bell(u, vn - .015); n = turn(normalize(cross(a, b) + 1e-6)); k = vec2(at.x, v); w = turn(p); gl_Position = put(w); }`, `
+uniform vec3 tint, glow; uniform float bright; varying vec3 n, w; varying vec2 k;
+void main() { vec3 m = normalize(n); float f = abs(m.z), rim = pow(1. - f, 2.1), v = k.y; vec3 c = tint * (.055 + .50 * rim) * smoothstep(1.02, .90, v); float edge = smoothstep(.80, .985, v) * smoothstep(1.01, .985, v); c += tint * edge * .30;
+  /* fine canals, and the four rings by which one knows a moon jelly */
+  float s = abs(sin(k.x * 16.)); c += tint * pow(1. - s, 18.) * smoothstep(.30, .55, v) * smoothstep(1., .7, v) * .16; vec2 q = vec2(cos(k.x), sin(k.x)) * v; vec2 d = abs(q) - .215; float r = length(d), open_ = smoothstep(-.02, .06, dot(d, vec2(.707)) + .075); float ring = exp(-pow((r - .112) / .030, 2.)); c += glow * ring * (.30 + .70 * open_) * .52; c += glow * exp(-r * r * 160.) * .05;
+  c += vec3(.9, .97, 1.) * pow(max(dot(m, normalize(vec3(-.25, .86, .45))), 0.), 22.) * .30 * step(0., m.z + .3); gl_FragColor = vec4(c * bright, 0.); }`, ["at"]);
+const hairP = program(`attribute vec3 at; varying float a; ` + BODY + ` void main() { float u = at.x + lean.z, s = at.y; vec3 p = bell(u, .985); float len = at.z * (1. + .10 * sin(T * .5 + at.x * 3.)); vec2 o = vec2(cos(u), sin(u)); float w = sin(s * 5.2 - T * 1.25 + at.x * 5.) * .085 + sin(s * 11. - T * 1.9 + at.x * 9.) * .030; p.xz += o * (w - .16 * s) * s; p.x += lean.x * -1.5 * s * s * len; p.x += sin(T * .4 + s * 2.2 + at.x) * .06 * s; p.y -= len * s; a = (1. - s) * (1. - s) + .10; gl_Position = put(turn(p)); }`, `uniform vec3 tint; uniform float bright; varying float a; void main() { gl_FragColor = vec4(tint * a * bright * .42, 0.); }`, ["at"]);
+const armP = program(`attribute vec3 at; varying vec2 k; ` + BODY + ` void main() { float i = at.x, s = at.y, e = at.z, u = i * 1.5708 + .7854 + lean.z; vec2 o = vec2(cos(u), sin(u)), l = vec2(-o.y, o.x); float c = beat(phase - .12 - s * .22), y = .30 - .22 * s - s * 1.50 - .05 * c; float r = .10 + .13 * sin(s * 3.0) + .035 * sin(s * 7. - T * 1.05 + i * 2.1); float wd = (.105 * sin(min(1., s * 5.) * 1.57) * (1. - .72 * s)); float ruf = e * sin(s * 34. - T * .8 + i * 1.7) * .030 * (1. - .4 * s); vec3 p = vec3(o.x * (r + ruf) + l.x * e * wd, y + abs(e) * .02 * sin(s * 47. + i), o.y * (r + ruf) + l.y * e * wd); p.x += lean.x * -1.7 * s * s + sin(s * 3.3 - T * .55 + i) * .075 * s; k = vec2(e, s); gl_Position = put(turn(p)); }`, `uniform vec3 tint; uniform float bright; varying vec2 k; void main() { float s = k.y, a = smoothstep(0., .08, s) * pow(1. - s, .8); float f = .16 + .42 * smoothstep(.55, 1., abs(k.x)) + .22 * exp(-k.x * k.x * 30.); gl_FragColor = vec4(tint * a * f * bright * .62, 0.); }`, ["at"]);
+const snowP = program(`attribute vec4 at; uniform float wide, T, px; varying float a; void main() { vec2 p = vec2((fract(at.x + T * .0016 * (at.z - .5) + .01 * sin(T * .2 + at.w * 40.)) - .5) * wide, fract(at.y - T * (.0025 + .004 * at.z)) - .5); a = (.10 + .35 * at.z) * (.7 + .3 * sin(T * (.3 + at.w) + at.x * 90.)); gl_Position = vec4(p.x * 2. / wide, p.y * 2., 0., 1.); gl_PointSize = (1.2 + 3.6 * at.z * at.z) * px; }`, `uniform vec3 tint; varying float a; void main() { vec2 p = gl_PointCoord * 2. - 1.; gl_FragColor = vec4(tint * a * exp(-dot(p, p) * 3.2) * (1. - smoothstep(.7, 1., length(p))), 0.); }`, ["at"]);
+const strip = (rows, cols, f) => { const v = []; for (let i = 0; i < rows; i++) for (let j = 0; j <= cols; j++) { const a = f(i, j / cols), b = f(i + 1, j / cols); if (j === 0 && i) v.push(...a); v.push(...a, ...b); if (j === cols && i < rows - 1) v.push(...b); } return v; };
+const bellV = strip(22, 64, (i, u) => [u * TAU, Math.pow(i / 22, .85)]), HAIRS = 72, SEG = 13, hairV = []; seed = 3; for (let i = 0; i < HAIRS; i++) { const u = (i + .6 * rnd()) / HAIRS * TAU, l = .75 + .75 * rnd(); for (let j = 0; j < SEG; j++) hairV.push(u, j / SEG, l, u, (j + 1) / SEG, l); }
+const armV = []; for (let i = 0; i < 4; i++) for (let e = 0; e < 4; e++) { const row = []; for (let j = 0; j <= 46; j++) row.push([i, j / 46, -1 + e / 2], [i, j / 46, -.5 + e / 2]); if (armV.length) armV.push(...armV.slice(-3), ...row[0]); armV.push(...[].concat(...row)); }
+const bellB = buffer(new Float32Array(bellV)), hairB = buffer(new Float32Array(hairV)), armB = buffer(new Float32Array(armV)), SNOW = 150, snowB = buffer(new Float32Array(Array.from({ length: SNOW * 4 }, () => rnd())));
+/* homes of the seven: today's in the middle, the others round it */
+const HOMES = [[-.52, .085, .078], [-.735, -.090, .062], [-.315, -.125, .070], [.345, .090, .074], [.560, -.105, .084], [.775, .070, .060]];
+texture(drawEmblem(640, 5), 0, false, g.RGB); let sunAt = -1e9, place = null;
+Promise.resolve().then(() => run(T => {
+  document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); }
+  const eve = Math.max(tried && tried.night ? 1 : 0, smooth((-3 - place.alt) / 7)), dusk = clamp(1 - Math.abs(place.alt - 0) / 8) * (1 - eve), dull = clamp(wx.cloud * .8 + wx.rain * .4 + wx.dust * .3), mood = (a, b, c) => mix3(mix3(a, b, dusk), c, eve), top = mood([.115, .470, .560], [.330, .270, .490], [.040, .110, .235]).map(c => c * (1 - .16 * dull)), low = mood([.012, .135, .235], [.050, .080, .200], [.008, .028, .085]), ray = mood([.20, .33, .33], [.36, .20, .24], [.030, .070, .120]).map(c => c * (1 - .72 * dull)), tint = mood([.70, .93, 1.0], [1.0, .82, .95], [.42, .74, 1.0]), glow = mood([.98, .80, .92], [1.0, .74, .62], [.55, 1.0, .92]), bright = mix(1, .92, eve);
+  g.disable(g.BLEND); let u = use(waterP, QUAD, [2]); g.uniform1i(u.sign, 0); g.uniform3fv(u.top_, top); g.uniform3fv(u.low_, low); g.uniform3fv(u.ray, ray); g.uniform1f(u.wide, wide); g.uniform1f(u.T, T % 7200); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE);
+  u = use(snowP, snowB, [4]); g.uniform1f(u.wide, wide); g.uniform1f(u.T, T % 3600); g.uniform1f(u.px, canvas.height / 430); g.uniform3fv(u.tint, tint.map(c => c * .5)); g.drawArrays(g.POINTS, 0, SNOW);
+  const today = ((Q.has("week") ? +Q.get("week") : d.getDay()) + 6) % 7, animals = []; let h = 0; for (let i = 0; i < 7; i++) { const me = i === today, H = me ? [.010, .020, .1360] : HOMES[h++], o = i * 2.1, sp = .8 + .12 * (i % 3), gone = me ? 0 : i < today ? -.018 : .018, x = H[0] + (me ? .045 : .038) * Math.sin(T * .062 * sp + o) + .012 * Math.sin(T * .17 + o * 2), rate = me ? .235 : .29 + .02 * (i % 4), ph = T * rate + i * .37, f = ph - Math.floor(ph), y = H[1] + gone + (me ? .024 : .030) * Math.sin(T * .081 * sp + o * 1.4) + H[2] * .10 * Math.sin((f - .12) * TAU), vx = Math.cos(T * .062 * sp + o); animals.push({ me, at: [x, y, H[2] * (1 + .03 * Math.sin(T * .05 + o)), 0], lean: [vx * .22 + .10 * Math.sin(T * .11 + o), .74 + .16 * Math.sin(T * .07 + o * 1.3), T * .035 * (i % 2 ? 1 : -1) + o], ph, b: (me ? 1.30 : .50 + .30 * H[2] / .084) * bright }); }
+  animals.sort((a, b) => a.at[2] - b.at[2]); for (const a of animals) { const t = mix3(tint, ray.map(c => c * 2.2), a.me ? 0 : .22); for (const [P, B, size, n, how] of [[hairP, hairB, 3, hairV.length / 3, g.LINES], [armP, armB, 3, armV.length / 3, g.TRIANGLE_STRIP], [bellP, bellB, 2, bellV.length / 2, g.TRIANGLE_STRIP]]) { u = use(P, B, [size]); g.uniform1f(u.wide, wide); g.uniform1f(u.T, T % 3600); g.uniform1f(u.phase, a.ph % 1000); g.uniform4fv(u.at_, a.at); g.uniform3fv(u.lean, a.lean); g.uniform3fv(u.tint, P === armP ? mix3(t, glow, .45) : t); g.uniform1f(u.bright, a.b); if (u.glow !== undefined) g.uniform3fv(u.glow, glow); g.drawArrays(how, 0, n); } }
+  g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+})).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
