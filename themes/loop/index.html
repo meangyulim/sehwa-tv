@@ -27,19 +27,15 @@
 <body data-more class="bare">
 <canvas id="scene"></canvas>
 <div id="map"><svg viewBox="0 0 1778 1000"></svg><div id="sign"><div class="a"></div><div class="m"></div><div class="c"></div></div><div id="led"><span></span></div></div>
-<script src="../plan.js?v=0c0f1d00"></script>
+<script src="../plan.js?v=477cf744"></script>
 <script src="../agenda.js?v=030d889d"></script>
 <script src="../full.js?v=21eae076"></script>
 <script src="../common.js?v=6ef0aa15"></script>
 <script src="../sky/astro.js?v=c711c89c"></script>
+<script src="../sky/year.js?v=e65334df"></script>
 <script>
 /* The year as a line that runs in a circle, with the twenty-four solar terms for stations and the holidays between them. The pin stands where the sun stands today; the sign tells this station and the next, the board of lights the length of the day and the next full moon. All dates are reckoned from the sun and the moon themselves, so the plan holds for every year */
-const NAMES = ["소한", "대한", "입춘", "우수", "경칩", "춘분", "청명", "곡우", "입하", "소만", "망종", "하지", "소서", "대서", "입추", "처서", "백로", "추분", "한로", "상강", "입동", "소설", "대설", "동지"], SAY = ["한 해 가운데 가장 추운 때", "큰 추위 끝에 봄이 가까운 때", "봄으로 들어서는 날", "눈이 녹아 비가 되는 때", "겨울잠에서 깨어나는 때", "낮과 밤의 길이가 같은 날", "하늘이 맑아지는 때", "봄비가 곡식을 깨우는 때", "여름으로 들어서는 날", "햇볕이 넉넉해 만물이 자라는 때", "보리를 거두고 모를 심는 때", "한 해에 낮이 가장 긴 날", "작은 더위가 시작되는 때", "한 해 가운데 가장 더운 때", "가을로 들어서는 날", "더위가 물러가는 때", "풀잎에 흰 이슬이 맺히는 때", "낮과 밤의 길이가 다시 같은 날", "이슬이 차가워지는 때", "첫서리가 내리는 때", "겨울로 들어서는 날", "첫눈이 내리는 때", "눈이 많이 내리는 때", "한 해에 밤이 가장 긴 날"];
-const DAY = 864e5, sunLong = ms => { const s = ASTRO.sun(ms).ra * Math.PI / 180, l = Math.atan2(Math.sin(s) / .917482, Math.cos(s)) * 180 / Math.PI; return (l % 360 + 360) % 360; }, midnight = (y, m, d) => new Date(y, m, d).getTime(), gapTo = (ms, to) => { const a = (to - sunLong(ms) + 540) % 360 - 180; return a; };
-/* the moment when the sun reaches a longitude, near a guess */
-const reach = (to, near) => { let t = near; for (let i = 0; i < 6; i++) t += gapTo(t, to) / .98565 * DAY; return t; }, dawn = ms => { const d = new Date(ms); return midnight(d.getFullYear(), d.getMonth(), d.getDate()); };
-const termsOf = y => NAMES.map((_, i) => reach((285 + 15 * i) % 360, midnight(y, 0, 5.5 + 15.22 * i))), newMoon = ms => { let t = dawn(ms); for (let i = 0; i < 32; i++, t = dawn(t - DAY / 2)) if (ASTRO.moon(t + DAY).age < ASTRO.moon(t).age) return t; return t; };
-function feasts(y, T_) { const plus = (t, n) => dawn(t + n * DAY + DAY / 2); return [[midnight(y, 2, 1), "삼일절"], [midnight(y, 4, 5), "어린이날"], [midnight(y, 5, 6), "현충일"], [midnight(y, 7, 15), "광복절"], [midnight(y, 9, 3), "개천절"], [midnight(y, 9, 9), "한글날"], [midnight(y, 11, 25), "성탄절"], [newMoon(T_[3]), "설날"], [plus(newMoon(T_[9]), 7), "부처님오신날"], [plus(newMoon(T_[17]), 14), "추석"]]; }
+const SAY = ["한 해 가운데 가장 추운 때", "큰 추위 끝에 봄이 가까운 때", "봄으로 들어서는 날", "눈이 녹아 비가 되는 때", "겨울잠에서 깨어나는 때", "낮과 밤의 길이가 같은 날", "하늘이 맑아지는 때", "봄비가 곡식을 깨우는 때", "여름으로 들어서는 날", "햇볕이 넉넉해 만물이 자라는 때", "보리를 거두고 모를 심는 때", "한 해에 낮이 가장 긴 날", "작은 더위가 시작되는 때", "한 해 가운데 가장 더운 때", "가을로 들어서는 날", "더위가 물러가는 때", "풀잎에 흰 이슬이 맺히는 때", "낮과 밤의 길이가 다시 같은 날", "이슬이 차가워지는 때", "첫서리가 내리는 때", "겨울로 들어서는 날", "첫눈이 내리는 때", "눈이 많이 내리는 때", "한 해에 밤이 가장 긴 날"];
 /* the line: round corners, twelve stations above, twelve below */
 const L = 96, R = 1682, A = 372, B = 716, C = 120, X0 = 232, STEP = (1546 - X0) / 11, side = B - A - 2 * C, arc = Math.PI / 2 * C, round_ = [R - C - L - C, arc, side, arc, R - C - L - C, arc, side, arc], ALL = round_.reduce((a, b) => a + b);
 function spot(s) { s = (s % ALL + ALL) % ALL; const o = [[L + C, A, 1, 0], [R - C, A, 0], [R, A + C, 0, 1], [R - C, B - C, 1], [R - C, B, -1, 0], [L + C, B, 2], [L, B - C, 0, -1], [L, A + C, 3]]; let i = 0; while (s > round_[i]) s -= round_[i++]; const p = o[i]; if (i % 2 === 0) return [p[0] + p[2] * s, p[1] + p[3] * s, Math.atan2(p[3], p[2])]; const a = s / C, c = [[R - C, A + C, -Math.PI / 2], [R - C, B - C, 0], [L + C, B - C, Math.PI / 2], [L + C, A + C, Math.PI]][(i - 1) / 2], t = c[2] + a; return [c[0] + C * Math.cos(t), c[1] + C * Math.sin(t), t + Math.PI / 2]; }
