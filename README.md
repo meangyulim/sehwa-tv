@@ -64,6 +64,7 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/brush/`: a landscape in oil that never dries: every moment a few strokes are painted anew with the colour that their place has now
 - `themes/gem/`: the birthstone of the month, cut and turning: rays are followed through the stone with its real refractive index; mineral, formula, hardness and crystal system beside it
 - `themes/jar/`: a moon jar of Joseon porcelain with a branch of the month; the sun walks over it by day, and at night it is lit as the moon is tonight
+- `themes/atom/`: one element a day in the order of the periodic table: nucleus and shells with the real numbers of protons, neutrons and electrons, atomic weights as published by the IUPAC commission
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms
