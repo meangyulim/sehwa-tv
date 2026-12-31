@@ -43,6 +43,7 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/week/`: the name of the day made of the thing the day is named after: moon rock, embers, water, walnut, hammered gold, moss, sunlight (`?week=0…6`). Letters: Black Han Sans and Do Hyeon (SIL Open Font License 1.1)
 - `themes/tree/`: one old cherry tree that keeps the calendar, grown when the page opens (space colonisation): rime in winter, blossom in April, green shade, red leaves that fall one after another; by night it is lit from below
 - `themes/record/`: the year as one side of a record, a groove for every day, the needle on today; the sleeve is drawn anew every day. The player is made in Blender
+- `themes/marble/`: a clock that counts with beads of jade: every minute one falls and rolls to its place on the rail for minutes, five minutes or hours, past the loop and the bell. The rails are made in Blender
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>구슬 시계</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root, body.dark { --ground: #e6ddcd; --ink: #2a2018; --soft: rgba(42, 32, 24, .88); --red: #a32a1b; --hot: #2a2018; --on: #f6efe2; --glow: #8a4a00; --halo: 0 0 calc(var(--u) * 1.2) rgba(255, 250, 240, .5); }
+  body.eve { --ground: #3a3027; --ink: #fffaf0; --soft: rgba(255, 250, 240, .9); --red: #ffb8a4; --hot: #ffdf9e; --on: #2a2018; --glow: #ffdf9e; --halo: 0 0 calc(var(--u) * 1.2) rgba(20, 12, 4, .7); }
+  #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; } #when, #month, #agenda, #hours, #meal { transition: color 1.6s, opacity 2.5s; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #d8cfbf; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<script src="../plan.js?v=04198670"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* A clock that counts with beads of jade. Every minute one bead falls down the pipe on the right and rolls to its place: on the lowest rail for a minute, every fifth minute on the middle rail, every hour on the uppermost, past the bell. When a rail is full its beads roll away and one bead comes to rest a rail higher. Below, one bead rocks in a cradle, two seconds there and two back.
+   The rails are made in Blender (tv/works/marble/scene.py has the same lines), the beads are drawn here */
+const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), R = .0205, STEP = .0505, ROWS = [.128, -.030, -.198], line = (k, x) => ROWS[k] + .024 * (x + .78);
+/* the way of a bead on rail k: place, length, time */
+function way(k) {
+  const p = []; for (let y = .172; y > line(k, .755) + .045; y -= .004) p.push([.80, y]); const pipe = p.length + 16; for (let i = 0; i <= 16; i++) { const a = i / 16 * Math.PI / 2; p.push([.755 + .045 * Math.cos(a), line(k, .755) + .045 - .045 * Math.sin(a)]); } let loop = k === 1;
+  for (let x = .751; x > -1.02; x -= .004) { if (loop && x <= .36) { const cy = line(1, .36) + .038; for (let i = 0; i <= 64; i++) { const a = i / 64 * TAU; p.push([.36 - .038 * Math.sin(a), cy - .038 * Math.cos(a)]); } loop = false; continue; } let y = line(k, x); if (k === 2 && x > .02 && x < .62) y += .024 * Math.pow(Math.sin((x - .02) / .60 * 3 * Math.PI), 2); p.push([x, y]); }
+  let s = 0, t = 0, v = .1; const S = [0], C = [0], low = line(k, .755); for (let i = 1; i < p.length; i++) { const d = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]), want = i < pipe ? Math.sqrt(.012 + 1.0 * (.172 - p[i][1])) : Math.sqrt(Math.max(.007, .038 + .95 * (low - p[i][1]))); v += (want - v) * Math.min(1, d / .035); s += d; t += d / v; S.push(s); C.push(t); }
+  const seat = n => { const x = -.78 + (n - 1) * STEP; let i = p.length - 1; while (p[i][0] < x) i--; return i; }; return { p, S, C, seat, bell: C[p.findIndex(q => q[0] < .46)] };
+}
+const WAYS = [0, 1, 2].map(way), at_ = (w, t, end) => { if (t >= w.C[end]) { const o = t - w.C[end], b = .0045 * Math.exp(-o * 5) * Math.abs(Math.sin(o * 13)); return [w.p[end][0] + b, w.p[end][1], w.S[end]]; } let a = 0, b = end; while (b - a > 1) { const m = (a + b) >> 1; if (w.C[m] <= t) a = m; else b = m; } const k = (t - w.C[a]) / (w.C[b] - w.C[a]); return [mix(w.p[a][0], w.p[b][0], k), mix(w.p[a][1], w.p[b][1], k), mix(w.S[a], w.S[b], k)]; };
+/* where all beads are at this moment */
+function beads(d) {
+  const s = d.getSeconds() + d.getMilliseconds() / 1000 - .5, m = d.getMinutes(), h = d.getHours() % 12 || 12, list = [], full = [h, Math.floor(m / 5), m % 5], news = m === 0 ? 0 : m % 5 === 0 ? 1 : 2; let ring = -1;
+  full.forEach((n, k) => { const w = WAYS[k]; for (let i = 1; i <= n; i++) { const end = w.seat(i); if (k === news && i === n && s < w.C[end] + 2) { if (s > 0) { list.push([...at_(w, s, end), k * 20 + i]); if (k === 0) ring = s - w.bell; } } else list.push([w.p[end][0], w.p[end][1], w.S[end], k * 20 + i]); } });
+  const gone = (k, n) => { for (let i = 1; i <= n; i++) { const t = Math.max(0, s - .2 - i * .22), end = WAYS[k].seat(i), x = WAYS[k].p[end][0] - .11 * t * t - .03 * t; if (x > -.94) list.push([x, line(k, x), WAYS[k].S[end] + WAYS[k].p[end][0] - x, k * 20 + i]); } }; if (s < 7) { if (m % 5 === 0) gone(2, 4); if (m === 0) { gone(1, 11); if (h === 1) gone(0, 12); } } return { list, ring };
+}
+const wallP = program(FULL, `
+uniform sampler2D sky, left_, right_, tree; uniform vec3 wS, wL, wR; uniform float wide, T, shade, ring; varying vec2 uv;
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5), v = vec2(p.x / 1.77778 + .5, uv.y); vec3 S = texture2D(sky, v).rgb, A = texture2D(left_, v).rgb, B = texture2D(right_, v).rgb; S *= S; A *= A * 1.5; B *= B * 1.5; vec2 k = p * mat2(.94, .34, -.34, .94) * .56, m = vec2(sin(T * .43 + p.y * 3.), sin(T * .35 + p.x * 2.6)) * .009 + vec2(sin(T * .09), cos(T * .11)) * .020; float leaf = (1. - .72 * texture2D(tree, k + m).r) * (1. - .66 * texture2D(tree, k * .8 + .37 - m * 1.4).g);
+  vec3 c = S * wS + (A * wL + B * wR) * mix(1., .34 + .78 * leaf, shade); if (ring > 0. && ring < 3.) { float r = length(p - vec2(.46, .185)); c += vec3(.34, .24, .10) * exp(-pow((r - .02 - ring * .055) / .0035, 2.)) * exp(-ring * 1.5) + vec3(.30, .20, .08) * exp(-r * r * 900.) * exp(-ring * 2.); }
+  gl_FragColor = vec4(sqrt(clamp(1. - exp(-c * 1.32), 0., 1.) * 1.03), 1.); }`, ["at"]);
+const quad_ = `attribute vec2 at; uniform vec4 where_; uniform float wide; varying vec2 v, w; void main() { v = at * where_.w; w = where_.xy + at * where_.w * where_.z; gl_Position = vec4(w.x * 2. / wide, w.y * 2., 0., 1.); }`;
+const shadeP = program(quad_, `uniform float dark; varying vec2 v, w; void main() { float r = length(v * vec2(1., 1.)); float a = dark * smoothstep(1.25, .55, r) * step(w.y, .169); gl_FragColor = vec4(.07 * a, .045 * a, .02 * a, a); }`, ["at"]);
+const beadP = program(quad_, `
+uniform vec3 key, keyC, skyC; uniform vec2 turn; uniform float seed, px; varying vec2 v, w;
+void main() { float r = length(v); float a = smoothstep(1. + px, 1. - px, r) * step(w.y, .169); if (a <= 0.) discard; vec3 n = vec3(v, sqrt(max(0., 1. - r * r))); vec2 q = vec2(n.x * turn.x + n.y * turn.y, n.y * turn.x - n.x * turn.y); float s = seed * 2.4; float m = sin(q.x * 3.1 + 2.1 * sin(q.y * 2.7 + s) + n.z * 2. + s) * .5 + .5, vein = pow(abs(sin(q.x * 2.2 - q.y * 3.4 + 1.7 * sin(q.x * 4. + s * 1.7) + s)), 14.); vec3 jade = mix(vec3(.235, .470, .330), vec3(.560, .740, .600), m); jade = pow(jade, vec3(1.35, 1.12, 1.22)) * .90; jade = mix(jade, vec3(.80, .88, .80), vein * .45);
+  float l = dot(n, key), wrap = clamp((l + .45) / 1.45, 0., 1.); vec3 c = jade * (skyC * (.62 + .38 * n.y) + keyC * wrap * wrap * 1.05); c += jade * vec3(.9, 1., .75) * keyC * pow(clamp(-dot(n.xy, key.xy) * .9, 0., 1.), 1.6) * .55; vec3 h = normalize(key + vec3(0., 0., 1.)); c += keyC * pow(max(dot(n, h), 0.), 160.) * 1.5 + skyC * smoothstep(.62, .74, n.y) * smoothstep(.98, .86, n.y) * smoothstep(.45, .2, abs(n.x)) * .20; c *= 1. - .38 * smoothstep(.72, 1., r); c *= 1. - .30 * smoothstep(-.5, -1., n.y); gl_FragColor = vec4(sqrt(clamp(1. - exp(-c * 1.5), 0., 1.)) * a, a); }`, ["at"]);
+Promise.all(["sky", "left", "right"].map(n => picture(n + ".webp")).concat([picture("../stitch/shade.webp")])).then(all => {
+  [0, 1, 2].forEach(i => texture(all[i], i, false, g.RGB)); texture(all[3], 3, true, g.RGB); const corner = buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])); let sunAt = -1e9, place = null;
+  run(T => {
+    document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); }
+    const eve = Math.max(tried && tried.night ? 1 : 0, smooth((2 - place.alt) / 8)), dull = clamp(wx.cloud * .9 + wx.rain * .4 + wx.dust * .3), low = 1 - smooth((place.alt - 2) / 24), sunny = (1 - dull) * smooth((place.alt + 1) / 8), noon = smooth((place.side + 16) / 32); document.body.classList.toggle("eve", eve > .5);
+    const wS = mix3(mix3([.60, .62, .66], [.92, .94, .98], dull), [.070, .075, .090], eve), sunC = mix3([1.0, .95, .85], [1.0, .78, .52], low), wL = mix3(sunC.map(c => c * .82 * sunny * (1 - noon) + .02), [.42, .275, .155], eve), wR = mix3(sunC.map(c => c * .82 * sunny * noon + .02), [.045, .03, .018], eve), left = mix(1 - noon, 1, eve), key_ = [mix(.41, -.41, left), .455, .79], keyC = wL.map((c, i) => c + wR[i]), all_ = beads(d);
+    const sec = d.getSeconds() + d.getMilliseconds() / 1000, x = .158 * Math.cos(sec * Math.PI / 2); all_.list.push([x, -.392 + .34 - Math.sqrt(.34 * .34 - x * x), -x, 70]);
+    g.disable(g.BLEND); let u = use(wallP, QUAD, [2]); ["sky", "left_", "right_", "tree"].forEach((n, i) => g.uniform1i(u[n], i)); g.uniform3fv(u.wS, wS); g.uniform3fv(u.wL, wL); g.uniform3fv(u.wR, wR); g.uniform1f(u.wide, wide); g.uniform1f(u.T, T % 7200); g.uniform1f(u.shade, (1 - dull * .8) * (1 - eve * .55)); g.uniform1f(u.ring, all_.ring); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    u = use(shadeP, corner, [2]); g.uniform1f(u.wide, wide); for (const b of all_.list) { g.uniform1f(u.dark, .20 + .10 * dull); g.uniform4f(u.where_, b[0], b[1] - .004, R, 1.35); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.uniform1f(u.dark, .42 * Math.max(sunny, eve * .9)); g.uniform4f(u.where_, b[0] - key_[0] * .034, b[1] - .0135, R, 1.3); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
+    u = use(beadP, corner, [2]); g.uniform1f(u.wide, wide); g.uniform3fv(u.key, key_); g.uniform3fv(u.keyC, keyC.map(c => c * 1.5)); g.uniform3fv(u.skyC, wS.map(c => c * 1.1)); g.uniform1f(u.px, 1 / (R * canvas.height)); for (const b of all_.list) { const a = b[2] / R; g.uniform2f(u.turn, Math.cos(a), -Math.sin(a)); g.uniform1f(u.seed, b[3]); g.uniform4f(u.where_, b[0], b[1], R, 1.08); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
+    drawFall(T % 3600, [1, 1, 1], [.45, .52, .60]);
+  });
+}).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
