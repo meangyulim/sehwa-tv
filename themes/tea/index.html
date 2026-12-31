@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>창가의 찻잔</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root { --ground: #cfc4b2; --ink: #2c241c; --soft: rgba(44, 36, 28, .95); --red: #9c2c1a; --hot: #2c241c; --on: #efe7d9; --glow: #2c241c; --halo: none; }
+  body.dark { --ground: #3a2413; --ink: #fff3de; --soft: rgba(255, 243, 222, .95); --red: #ffb49c; --hot: #ffe0a2; --on: #2c1a0d; --glow: #ffe0a2; --halo: 0 0 calc(var(--u) * .7) rgba(30, 15, 4, .55); }
+  #when, #month, #agenda, #hours, #meal { transition: color 1.6s, opacity 2.5s; }
+  #agenda li:nth-child(n+6) { display: none; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #6f6252; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<script src="../plan.js?v=f8d053e7"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* A cup of tea by the window. The table was built and lit in Blender five times over: by the sky, by the sun of morning, noon and evening through one window, and by a lamp; here the five are mixed by where the sun stands and what the weather is. The shadows on the wall stir a little, and the tea steams, more when it is cold */
+const mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), CUP = [-.0157, -.066];
+const mixP = program(FULL, `uniform sampler2D sky, one, two, three, lamp, seal; uniform vec3 skyC, sunC, lampC, inkC, part; uniform float wide; varying vec2 uv; vec3 li(sampler2D s, vec2 q) { vec3 c = texture2D(s, q).rgb; return c * c; } void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5), q = vec2(p.x / 1.7777778 + .5, uv.y); vec3 c = li(sky, q) * skyC + lampC * li(lamp, q); if (part.x + part.y + part.z > .001) c += sunC * (li(one, q) * part.x + li(two, q) * part.y + li(three, q) * part.z); c = 1. - exp(-c * 1.6); c = pow(c, vec3(.92)); { vec2 z = (p - vec2(-.0157, .3560)) / .1060 / 2.; if (max(abs(z.x), abs(z.y)) < .5) c = mix(c, inkC, texture2D(seal, z + .5).r); } gl_FragColor = vec4(sqrt(clamp(c, 0., 1.)), 1.); }`, ["at"]);
+const showP = program(FULL, `uniform sampler2D base, wall, noi; uniform vec3 mist; uniform float wide, T, stir, steam; varying vec2 uv; float n1(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return texture2D(noi, (i + f + .5) / 256.).r; }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5), k = vec2(p.x / 1.7777778 + .5, uv.y); vec2 w = vec2(sin(T * .50 + p.y * 5. + p.x * 2.) + .5 * sin(T * 1.07 + p.x * 9.), .6 * sin(T * .41 + p.x * 4. + 1.)) * stir * smoothstep(-.14, .06, p.y); float a = texture2D(wall, k).r * texture2D(wall, k + w * vec2(.5625, 1.) * 1.5).r * texture2D(wall, k - w * vec2(.5625, 1.) * 1.5).r * (1. - smoothstep(.225, .245, p.y) * step(abs(p.x + .0157), .125)); vec3 c = texture2D(base, uv + w * vec2(1. / wide, 1.) * step(.98, a)).rgb;
+  vec2 q = p - vec2(${CUP}); float h = q.y / .27; if (h > 0. && h < 1. && abs(q.x) < .16) { float x = q.x + .012 * sin(q.y * 21. - T * .62) * h + .010 * sin(q.y * 11. - T * .37 + 2.) * h; float wd = .034 + .040 * h; vec2 u = vec2(x * 25., q.y * 9. - T * .36); float wp = n1(u * .7 + 3.) - .5; float d1 = n1(vec2(u.x + wp * 5., u.y) + 11.), d2 = n1(vec2(u.x * 1.9 - wp * 6., u.y * 1.7 - T * .10) + 40.); float r = 1. - abs(d1 * .72 + d2 * .28 - .5) * 2.9; float d = smoothstep(.10, 1., r); d = (d * .62 + .62 * smoothstep(.30, .85, d1)) * exp(-x * x / (wd * wd)) * smoothstep(0., .10, h) * (1. - smoothstep(.35, 1., h)); c = mix(c, mist, clamp(d * steam, 0., .8)); }
+  gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 200., 1.); }`, ["at"]);
+/* dust in the sunbeam */ const moteP = program(`attribute vec4 at; uniform float wide, T, px, on; varying float a; void main() { vec2 p = vec2((fract(at.x + .004 * T * (at.z - .4) + .01 * sin(T * .13 + at.w * 50.)) - .5) * wide, fract(at.y + .0022 * T * (at.w - .3) + .012 * sin(T * .11 + at.z * 40.)) * .55 - .27); gl_Position = vec4(p.x / wide * 2., p.y * 2., 0., 1.); gl_PointSize = px * (.0022 + .0046 * at.z * at.z); a = on * (.18 + .30 * (.5 + .5 * sin(T * (.3 + at.w * .5) + at.x * 90.))) * smoothstep(.27, .15, abs(p.y)); }`, `varying float a; void main() { gl_FragColor = vec4(1., .97, .88, 1.) * a * smoothstep(1., .2, length(gl_PointCoord - .5) * 2.); }`, ["at"]);
+(() => { const c = new Uint8Array(256 * 256); seed = 5; for (let i = 0; i < c.length; i++) c[i] = rnd() * 256; const t = g.createTexture(); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texImage2D(g.TEXTURE_2D, 0, g.LUMINANCE, 256, 256, 0, g.LUMINANCE, g.UNSIGNED_BYTE, c); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.REPEAT], [g.TEXTURE_WRAP_T, g.REPEAT]].forEach(a => g.texParameteri(g.TEXTURE_2D, a[0], a[1])); })();
+const base = { t: g.createTexture(), f: g.createFramebuffer(), key: "" }, motes = g.createBuffer(); { const v = []; seed = 23; for (let i = 0; i < 46; i++) v.push(rnd(), rnd(), rnd(), rnd()); g.bindBuffer(g.ARRAY_BUFFER, motes); g.bufferData(g.ARRAY_BUFFER, new Float32Array(v), g.STATIC_DRAW); }
+Promise.all(["sky", "morning", "noon", "evening", "lamp"].map(n => picture(`${n}.jpg?v=1`)).concat(picture("wall.png?v=1"))).then(im => { texture(drawEmblem(512, 5), 0, false, g.LUMINANCE); im.forEach((m, i) => texture(m, 2 + i, false, i < 5 ? g.RGB : g.LUMINANCE)); return run(T => {
+  const d = now(), alt = tried && tried.night ? -16 : ASTRO.place(ASTRO.sun(+d), +d).alt, day = smooth((alt + 5) / 9), dark = day < .5, dull = clamp(wx.cloud * .9 + wx.rain * .7 + wx.snow * .5), h = d.getHours() + d.getMinutes() / 60, up = smooth((alt - 1) / 8) * (1 - .92 * dull), am = smooth((11.4 - h) / 1.2), pm = smooth((h - 13.6) / 1.2), high = smooth(alt / 34), cw = canvas.width, ch = canvas.height; document.body.classList.toggle("bare", T < 1.2); document.body.classList.toggle("dark", dark);
+  const key_ = `${cw}.${ch}.${Math.round(day * 60)}.${Math.round(up * 60)}.${Math.round(am * 40)}.${Math.round(pm * 40)}.${Math.round(high * 40)}.${Math.round(dull * 20)}`; if (key_ !== base.key) { const fit = base.key.split(".").slice(0, 2).join() === [cw, ch].join(); base.key = key_; g.activeTexture(g.TEXTURE8); g.bindTexture(g.TEXTURE_2D, base.t); if (!fit) { g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, cw, ch, 0, g.RGBA, g.UNSIGNED_BYTE, null); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(a => g.texParameteri(g.TEXTURE_2D, a[0], a[1])); g.bindFramebuffer(g.FRAMEBUFFER, base.f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, base.t, 0); }
+    g.bindFramebuffer(g.FRAMEBUFFER, base.f); g.viewport(0, 0, cw, ch); g.disable(g.BLEND); const u = use(mixP, QUAD, [2]); ["sky", "one", "two", "three", "lamp"].forEach((n, i) => g.uniform1i(u[n], 2 + i)); g.uniform1i(u.seal, 0); g.uniform1f(u.wide, cw / ch); const e = 1 / .72, s = 1 / .80 * 1.05 * up; g.uniform3fv(u.skyC, mix3([.012, .017, .035], mix3([.45, .48, .54], [.50, .53, .57], high), day).map(v => v * e * (1 + .45 * dull * day))); g.uniform3fv(u.sunC, mix3([1., .60, .30], [1., .92, .78], high).map(v => v * s)); g.uniform3f(u.part, am, Math.max(0, 1 - am - pm), pm); g.uniform3fv(u.lampC, [.375, .235, .118].map(v => v * e * (1 - day))); g.uniform3fv(u.inkC, dark ? [1., .89, .72] : [.026, .017, .010]); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.bindFramebuffer(g.FRAMEBUFFER, null); g.activeTexture(g.TEXTURE9); }
+  g.viewport(0, 0, cw, ch); g.disable(g.BLEND); let u = use(showP, QUAD, [2]); g.uniform1i(u.base, 8); g.uniform1i(u.wall, 7); g.uniform1i(u.noi, 1); g.uniform1f(u.wide, cw / ch); g.uniform1f(u.T, T % 7200); g.uniform1f(u.stir, .0022 * up); g.uniform1f(u.steam, .46 + .18 * clamp((14 - (wx.temp === undefined ? 8 : wx.temp)) / 20)); g.uniform3fv(u.mist, dark ? [.97, .84, .66] : [1., .985, .955]); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  if (up > .03) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); u = use(moteP, motes, [4]); g.uniform1f(u.wide, cw / ch); g.uniform1f(u.T, T % 36000); g.uniform1f(u.px, ch); g.uniform1f(u.on, up); g.drawArrays(g.POINTS, 0, 46); }
+}); }).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
