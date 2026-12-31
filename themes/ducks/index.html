@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>졸졸졸, 오리 선생님</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root { --ground: #dcebf7; --ink: #3b3350; --soft: #5d5674; --red: #c8412f; --hot: #2f4690; --on: #fff; --glow: #f2a72e; --face: Jua, Pretendard; --bold: 400; }
+  body.dark { --ground: #232a55; --ink: #fff8ea; --soft: #d5d6f0; --red: #ffb3a6; --hot: #ffd36b; --on: #2a2a55; --glow: #ffd36b; }
+  #date, #month .today, #agenda .now, #hours p b, #hours li b, #meal p b, #meal li b { font-weight: 400; } #clock { letter-spacing: 0; } #date { margin-top: calc(var(--u) * .6); font-size: calc(var(--u) * 3.3); } #month { font-size: calc(var(--u) * 2.3); } #month i { font-size: .92em; } #agenda { font-size: calc(var(--u) * 2.8); } #agenda .now span:nth-child(2) { color: var(--hot); } #agenda li:nth-child(n+6) { display: none; }
+  svg .ink { fill: #8f9bc0; opacity: 1; } svg .line, svg .dots { stroke: #6d86c6; } .dark svg .ink { fill: #b9c2e6; } .dark svg .line, .dark svg .dots { stroke: #b9c9ff; }
+  /* what the teacher says, and the count */
+  #says { position: absolute; left: calc(50% + var(--u) * 53); top: calc(var(--u) * 30.6); height: calc(var(--u) * 6.4); line-height: calc(var(--u) * 6.3); padding: 0 calc(var(--u) * 2.3); font-size: calc(var(--u) * 2.9); color: #3b3350; background: #fffdfa; border: calc(var(--u) * .36) solid #5b5470; border-radius: calc(var(--u) * 3.2); white-space: nowrap; transform: translate(-50%, 0); transition: opacity 1s; box-sizing: content-box; opacity: 0; } #says.on { opacity: 1; } .bare #says { opacity: 0; }
+  #says::before, #says::after { content: ""; position: absolute; left: 50%; border: solid transparent; border-bottom-width: 0; } #says::before { top: 100%; margin-left: calc(var(--u) * -1.3); border-width: calc(var(--u) * 2.1) calc(var(--u) * 1.3) 0; border-top-color: #5b5470; } #says::after { top: 99%; margin-left: calc(var(--u) * -.82); border-width: calc(var(--u) * 1.4) calc(var(--u) * .82) 0; border-top-color: #fffdfa; }
+  .count { position: absolute; width: calc(var(--u) * 10); margin-left: calc(var(--u) * -5); text-align: center; font-size: calc(var(--u) * 6.2); line-height: 1; color: #fffdfa; -webkit-text-stroke: calc(var(--u) * .2) #7a4a32; opacity: 0; } .count.on { animation: pop 2.2s ease both; }
+  @keyframes pop { 0% { opacity: 0; transform: translateY(2vh) scale(.4); } 14% { opacity: 1; transform: translateY(0) scale(1.18); } 24% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-1.6vh); } }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #dcebf7; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<div id="says"></div>
+<script src="../plan.js?v=77144a98"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* A teacher and her five ducklings on a walk through the snow. Every bird was modelled once and drawn in twelve steps; the feet stay where they are set down, so the way passes exactly as fast as they walk. Now and then the teacher stops, turns round and counts them */
+const UNIT = .125, FEET = -.232, STEP = .76, PACE = 1.36;                          // picture heights to one unit of the models; how far a duckling comes in one round of steps, and how long it takes
+const SPEED = STEP * .88 * UNIT / PACE;
+/* who, where, how large, its own round of steps */
+const FLOCK = [["T", .545, 1, 1.25], ["A", .262, 1, 1], ["B", .040, 1, 1], ["C", -.182, 1, 1], ["D", -.404, 1, 1], ["E", -.650, .84, .84]].map(([n, x, s, r], i) => ({ n, x, s, r, off: [0, .3, .72, .1, .55, .85][i], y: FEET + [0, .004, -.003, .003, -.002, .001][i], blink: 0, look: 0 }));
+const FRAMES = { walk: 0, s0: 12, s1: 13, b0: 14, v0: 15, v1: 16, l0: 15, l1: 16, l2: 17 };
+const GRID = [6, 3], SIZE = { T: [3.0, 2.72], x: [2.4, 2.24] }, FOOT = .13;
+/* what they pass: picture, place on a loop, size, height of its foot */
+const PIECE = { fir1: [2.7, 3.5], fir2: [2.5, 2.4], fir3: [2.6, 4.1], puff1: [2.9, 3.0], puff2: [1.7, 2.1], snowduck: [2.9, 2.3], school: [6.6, 4.0], lamp: [1.0, 3.7], sign: [2.7, 2.0], fence: [4.4, 1.25] };
+const LAYERS = [
+  { v: .13, loop: 3.4, base: .003, size: .052, fade: .62, set: [["fir1", .10], ["fir2", .24], ["fir3", .55], ["fir1", .68], ["puff2", .95], ["fir3", 1.30], ["fir2", 1.42], ["fir1", 1.86], ["puff2", 2.02], ["fir3", 2.40], ["fir2", 2.55], ["fir1", 2.95], ["fir3", 3.08]] },
+  { v: .40, loop: 5.6, base: -.098, size: .077, fade: .26, set: [["puff1", .20], ["fir1", .52], ["school", 1.15], ["fir2", 1.66], ["fir3", 1.92], ["puff2", 2.30], ["puff1", 2.75], ["fir1", 3.25], ["fir2", 3.52], ["puff1", 4.02], ["fir3", 4.45], ["puff2", 4.72], ["fir1", 5.18]] },
+  { v: 1, loop: 6.6, base: -.180, size: .104, fade: 0, set: [["lamp", .30], ["fence", .95], ["fence", 1.42], ["snowduck", 2.15], ["fir1", 2.90], ["lamp", 3.55], ["sign", 4.10], ["fir2", 4.72], ["puff2", 5.25], ["fence", 5.85]] }];
+const paintP = program(FULL, `uniform vec3 top, low, snowA, snowB, inkC, moonC; uniform vec3 way; uniform float wide, T, night, spark; uniform sampler2D seal; varying vec2 uv;
+float h21(vec2 p) { p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
+float puff(vec2 p, vec2 c, float s) { p = (p - c) / s; float d = min(min(length(p * vec2(1., 1.15)) - .30, length((p - vec2(.31, -.05)) * vec2(1., 1.1)) - .21), min(length((p + vec2(.32, .06)) * vec2(1., 1.1)) - .20, length((p - vec2(-.12, .13))) - .22)); d = max(d, -.16 - p.y); return smoothstep(.012, -.012, d); }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5); vec3 c = mix(low, top, smoothstep(-.08, .46, p.y));
+  /* clouds in no hurry */
+  for (int i = 0; i < 4; i++) { float f = float(i), x = mod(f * .63 + .2 + T * (.0022 + .0007 * f), 2.6) - 1.3; float a = puff(p, vec2(x, .115 + .045 * sin(f * 2.4)), .22 + .07 * sin(f * 5.)); c = mix(c, mix(vec3(1.), vec3(.36, .42, .72), night), a * (.62 - .30 * night)); }
+  if (night > .02) { vec2 g_ = floor(p * 26.), q = fract(p * 26.) - .5; float r = h21(g_ + 7.); vec2 o = (vec2(h21(g_ + 3.), h21(g_ + 11.)) - .5) * .6; float s = smoothstep(.10 + .05 * r, .02, length(q - o)) * step(.80, r) * (.65 + .35 * sin(T * (.6 + r) + r * 90.)); c += vec3(1., .96, .82) * s * night * smoothstep(.02, .14, p.y); vec2 m = p - vec2(.205, .335); float moon = smoothstep(.0365, .0345, length(m)) * smoothstep(.0315, .0335, length(m - vec2(.016, .009))); c = mix(c, vec3(1., .90, .60), moon * night); }
+  /* three hills of snow, each nearer and quicker */
+  float a1 = p.x + way.x, a2 = p.x + way.y, a3 = p.x + way.z; float w1 = 6.2831853 / 3.4, w2 = 6.2831853 / 5.6, w3 = 6.2831853 / 6.6;
+  float y1 = .004 + .020 * sin(a1 * w1 * 2.) + .010 * sin(a1 * w1 * 5. + 1.), y2 = -.100 + .013 * sin(a2 * w2 * 3. + .6) + .007 * sin(a2 * w2 * 7.), y3 = -.176 + .0045 * sin(a3 * w3 * 5.) + .002 * sin(a3 * w3 * 13. + 2.);
+  float e = 1.3 / 1080.; vec3 s1 = mix(low, snowA, .55), s2 = mix(low, snowA, .84);
+  c = mix(c, mix(s1, mix(low, snowB, .60), smoothstep(0., .11, y1 - p.y)), smoothstep(-e, e, y1 - p.y)); c = mix(c, mix(s2, mix(low, snowB, .82), smoothstep(0., .10, y2 - p.y)), smoothstep(-e, e, y2 - p.y)); float d = y3 - p.y; vec3 g3 = mix(snowA, snowB, .55 * smoothstep(.0, .035, d) * smoothstep(.11, .03, d) * (.5 + .5 * sin(a3 * w3 * 9. + d * 40.)) + .30 * smoothstep(.16, .34, d)); c = mix(c, g3, smoothstep(-e, e, d));
+  if (d > .004 && spark > .01) { vec2 q = vec2(a3, p.y) * vec2(60., 95.), i = floor(vec2(mod(q.x, 6.6 * 60.), q.y)), f = fract(q) - .5; float r = h21(i + 5.); c += vec3(1., .98, .92) * step(.955, r) * smoothstep(.16, .0, length(f)) * pow(.5 + .5 * sin(T * (.8 + r * 1.4) + r * 400.), 6.) * spark; }
+  vec2 z = (p - vec2(-.0157, .3560)) / .1060 / 2.; if (max(abs(z.x), abs(z.y)) < .5) c = mix(c, inkC, texture2D(seal, z + .5).r); gl_FragColor = vec4(c, 1.); }`, ["at"]);
+/* a picture without ground: place and size in heights; part of the sheet; how far it fades into the air */
+const sprite = program(`attribute vec2 at; uniform vec4 box, part; uniform vec2 lean; uniform float wide; varying vec2 uv; void main() { uv = part.xy + at * part.zw; vec2 p = box.xy + at * box.zw; p.x += lean.x * (at.y - lean.y) * box.w; gl_Position = vec4(p.x / wide * 2., p.y * 2., 0., 1.); }`, `uniform sampler2D img; uniform vec4 air; uniform vec3 tint; uniform float night, a; varying vec2 uv; void main() { vec4 c = texture2D(img, uv); if (c.a < .003) discard; vec3 k = c.rgb / c.a, l = k * tint; if (night > .01) { float w = smoothstep(.13, .05, distance(k, vec3(.749, .878, .953))) + smoothstep(.12, .05, distance(k, vec3(1., .914, .659))); l = mix(l, vec3(1., .85, .46), min(w, 1.) * night * step(.5, a)); } l = mix(l, air.rgb, air.a); gl_FragColor = vec4(l * c.a, c.a); }`, ["at"]);
+const blot = program(`attribute vec2 at; uniform vec4 box; uniform float wide; varying vec2 q; void main() { q = at * 2. - 1.; vec2 p = box.xy + q * box.zw; gl_Position = vec4(p.x / wide * 2., p.y * 2., 0., 1.); }`, `uniform vec4 ink; uniform float hard; varying vec2 q; void main() { float d = smoothstep(1., hard, length(q)); gl_FragColor = vec4(ink.rgb * ink.a * d, ink.a * d * step(0., ink.a)); }`, ["at"]);
+const glowP = program(`attribute vec2 at; uniform vec4 box; uniform float wide; varying vec2 q; void main() { q = at * 2. - 1.; vec2 p = box.xy + q * box.zw; gl_Position = vec4(p.x / wide * 2., p.y * 2., 0., 1.); }`, `uniform vec3 ink; varying vec2 q; void main() { float d = max(0., 1. - length(q)); gl_FragColor = vec4(ink * d * d, 0.); }`, ["at"]);
+/* the mark of a webbed foot */
+const printC = (() => { const c = document.createElement("canvas"), a = c.getContext("2d"); c.width = 128; c.height = 64; a.fillStyle = "#fff"; for (const [x, y, w, h] of [[52, 32, 40, 17], [92, 14, 24, 10], [100, 32, 26, 11], [92, 50, 24, 10]]) { a.beginPath(); a.ellipse(x, y, w, h, 0, 0, TAU); a.fill(); } return c; })();
+const sheet = img => { const t = g.createTexture(); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, img); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(a => g.texParameteri(g.TEXTURE_2D, a[0], a[1])); return t; };
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), WHOLE = [0, 0, 1, 1]; let pics = {}, u;
+const put = (t, box, part, tint, air = [1, 1, 1, 0], lean = [0, 0], lit = 1) => { g.bindTexture(g.TEXTURE_2D, t); g.uniform4fv(u.box, box); g.uniform4fv(u.part, part); g.uniform3fv(u.tint, tint); g.uniform4fv(u.air, air); g.uniform2fv(u.lean, lean); g.uniform1f(u.a, lit); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); };
+/* the walk: how far they have come, and the stop to count */
+let S = 1.2, go = 1, halt = 26, stop = -1, counted = 0; const COUNT = ["하나", "둘", "셋", "넷", "다섯"], tags = FLOCK.slice(1).map((d, i) => { const b = document.createElement("b"); b.className = "count"; b.textContent = COUNT[i]; b.style.left = `calc(50% + var(--u) * ${d.x * 100 + 3})`; b.style.top = `calc(var(--u) * ${(.5 - d.y - 2.02 * UNIT * d.s) * 100 - 6})`; document.body.append(b); return b; });
+const words = (h, dark) => dark ? "별 보러 갈까요?" : h < 9 ? "모두 학교에 가요!" : h < 11.8 ? "천천히, 한 줄로!" : h < 13.5 ? "점심 먹으러 가요!" : h < 16.3 ? "조금만 더 힘내요!" : "오늘도 잘했어요!"; const says = $("says"); let sayAt = 3;
+const names = ["T", "A", "B", "C", "D", "E", ...Object.keys(PIECE)];
+Promise.all(names.map(n => picture(`${n}.webp?v=1`)).concat(soft(document.fonts ? document.fonts.load("30px Jua", "오리") : 0))).then(im => { texture(drawEmblem(512, 5), 0, false, g.LUMINANCE); names.forEach((n, i) => pics[n] = sheet(im[i])); pics.print = sheet(printC); let last = 0; return run(T => {
+  const dt = clamp(T - last, 0, .2), d = now(), h = d.getHours() + d.getMinutes() / 60, alt = tried && tried.night ? -16 : ASTRO.place(ASTRO.sun(+d), +d).alt, night = smooth((0 - alt) / 6), low_ = smooth((13 - alt) / 13) * (1 - night), dull = clamp(wx.cloud * .8 + wx.rain * .6 + wx.snow * .5), dark = alt < -3; last = T; document.body.classList.toggle("bare", T < .8); document.body.classList.toggle("dark", dark);
+  /* stopping, counting, going on */
+  if (stop < 0 && T > halt) { stop = T; counted = 0; } const q = stop < 0 ? -1 : T - stop; if (q > 9.2) { stop = -1; halt = T + 38 + Math.random() * 30; } const want = q >= 0 && q < 8.2 ? 0 : 1; go += clamp(want - go, -dt / .5, dt / .6); S += SPEED * dt * go; if (q >= 0) while (counted < 5 && q > 2.2 + counted * .85) { const b = tags[counted++]; b.classList.remove("on"); void b.offsetWidth; b.classList.add("on"); }
+  if (T > sayAt && stop < 0) { if (says.classList.contains("on")) { says.classList.remove("on"); sayAt = T + 16; } else { says.textContent = words(h, dark); says.classList.add("on"); sayAt = T + 9; } } if (stop >= 0 && says.classList.contains("on")) { says.classList.remove("on"); sayAt = T + 14; }
+  const tint = mix(mix([1, 1, 1], [1, .945, .90], low_ * (1 - dull)), [.55, .58, .84], night), top = mix(mix(mix([.60, .79, .945], [.74, .80, .90], dull), [.60, .68, .93], low_ * (1 - dull)), [.100, .125, .300], night), low = mix(mix(mix([.875, .940, .985], [.88, .91, .95], dull), [1., .835, .735], low_ * (1 - dull)), [.230, .270, .520], night), sA = mix(mix([1, 1, 1], [1, .975, .95], low_), [.520, .570, .840], night), sB = mix(mix([.865, .905, .975], [.90, .87, .955], low_), [.370, .420, .700], night), wide = canvas.width / canvas.height;
+  g.disable(g.BLEND); u = use(paintP, QUAD, [2]); g.uniform1i(u.seal, 0); g.uniform3fv(u.top, top); g.uniform3fv(u.low, low); g.uniform3fv(u.snowA, sA); g.uniform3fv(u.snowB, sB); g.uniform3fv(u.inkC, dark ? [1, .97, .90] : [.184, .275, .565]); g.uniform1f(u.wide, wide); g.uniform1f(u.T, T % 7200); g.uniform3f(u.way, S * .13 % 3.4, S * .40 % 5.6, S % 6.6); g.uniform1f(u.night, night); g.uniform1f(u.spark, .8 * (1 - .6 * dull) * (1 - .5 * night)); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); const halos = [];
+  u = use(sprite, QUAD, [2]); g.uniform1i(u.img, 1); g.activeTexture(g.TEXTURE1); g.uniform1f(u.wide, wide); g.uniform1f(u.night, night);
+  LAYERS.forEach((L, li) => { const off = S * L.v, hill = [x => .020 * Math.sin(x * TAU / 3.4 * 2) + .010 * Math.sin(x * TAU / 3.4 * 5 + 1), x => .013 * Math.sin(x * TAU / 5.6 * 3 + .6) + .007 * Math.sin(x * TAU / 5.6 * 7), x => .0045 * Math.sin(x * TAU / 6.6 * 5) + .002 * Math.sin(x * TAU / 6.6 * 13 + 2)][li];
+    for (const [n, at] of L.set) { let x = ((at - off) % L.loop + L.loop) % L.loop; if (x > L.loop / 2) x -= L.loop; const [w, hh] = PIECE[n], bw = w * L.size, bh = hh * L.size; if (Math.abs(x) - bw / 2 > wide / 2 + .02) continue; const y = L.base + hill(at) - (n === "school" ? .006 : 0); put(pics[n], [x - bw / 2, y - .12 * L.size, bw, bh], WHOLE, tint, [...mix(low, sA, .35), L.fade], [n[0] === "f" && n !== "fence" || n[0] === "p" ? .006 * Math.sin(T * .7 + at * 9) : 0, .1]); if (n === "lamp" && night > .02) halos.push([x, y + 2.9 * L.size]); } });
+  /* marks in the snow, where they have been */
+  for (const f of FLOCK) { const half = STEP * f.r * .88 * UNIT / 2, n0 = Math.floor((S + f.x) / half); for (let k = 0; k < 16; k++) { const i = n0 - k, x = i * half - S; if (x < -wide / 2 - .03 || f.x - x > .30) break; if (x > f.x - .012) continue; const a = smooth((.30 - (f.x - x)) / .08) * smooth((f.x - x - .010) / .02), s = UNIT * f.s * (f.n === "T" ? .46 : .36), side = (i % 2 + 2) % 2; g.uniform1f(u.a, 0); g.bindTexture(g.TEXTURE_2D, pics.print); g.uniform4fv(u.box, [x - s / 2, f.y - .004 + (side ? .010 : -.008) * f.s, s, s * .24]); g.uniform4fv(u.part, WHOLE); g.uniform2fv(u.lean, [0, 0]); g.uniform3fv(u.tint, mix(sA, mix(sB, [.45, .45, .75], .22), a)); g.uniform4fv(u.air, [1, 1, 1, 0]); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); } }
+  u = use(blot, QUAD, [2]); g.uniform1f(u.wide, wide); g.uniform1f(u.hard, .35); for (const f of FLOCK) { const s = UNIT * f.s * (f.n === "T" ? 1.18 : 1); g.uniform4fv(u.box, [f.x + .010, f.y - .001, .68 * s, .105 * s]); g.uniform4fv(u.ink, [...mix([.55, .58, .82], [.13, .15, .38], night), .42]); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
+  u = use(sprite, QUAD, [2]); g.uniform1f(u.wide, wide); g.uniform1f(u.night, 0); g.uniform1i(u.img, 1);
+  FLOCK.forEach((f, i) => { const teacher = !i, ph = (S / (STEP * f.r * .88 * UNIT) + f.off) % 1; let n, hop = 0; if (T > f.blink + .15) f.blink = T + 2 + Math.random() * 4; const shut = T > f.blink && T < f.blink + .15;
+    const still = q >= 0 && q > .30 + i * .10 && q < 8.35 + i * .10; if (!still) n = Math.floor(ph * 12) % 12; else if (teacher) n = q < 1.2 ? FRAMES.s0 : q < 1.5 ? FRAMES.l0 : q < 6.5 ? (shut ? FRAMES.l1 : FRAMES.l1) : q < 7.7 ? FRAMES.l2 : q < 8.0 ? FRAMES.l0 : FRAMES.s0; else { const my = q - 2.2 - (i - 1) * .85; n = my > 0 && my < 1.5 ? FRAMES.v1 : shut ? FRAMES.s1 : my > -.8 && my < 3 ? FRAMES.v0 : FRAMES.s0; if (my > 0 && my < .42) hop = .030 * Math.sin(my / .42 * Math.PI); }
+    const [w, hh] = SIZE[f.n] || SIZE.x, s = UNIT * f.s, bw = w * s, bh = hh * s; put(pics[f.n], [f.x - bw / 2, f.y - FOOT * s + hop, bw, bh], [(n % 6) / 6, 1 - (Math.floor(n / 6) + 1) / 3, 1 / 6, 1 / 3], mix(tint, [1, .97, .93], night * .75), [1, 1, 1, 0], [0, 0], 0); });
+  if (halos.length) { g.blendFunc(g.ONE, g.ONE); u = use(glowP, QUAD, [2]); g.uniform1f(u.wide, wide); g.uniform3fv(u.ink, [.62 * night, .46 * night, .20 * night]); for (const [x, y] of halos) { g.uniform4fv(u.box, [x, y, .20, .20]); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); } }
+  drawFall(T, dark ? [.92, .94, 1] : [1, 1, 1], dark ? [.7, .75, 1] : [.42, .52, .78]); g.activeTexture(g.TEXTURE0);
+}); }).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
