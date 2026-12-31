@@ -68,6 +68,7 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/sea/`: the open sea with a lighthouse on basalt columns: every slope of the water mirrors the sky of this hour, and at dusk the lamp turns round once in ten seconds
 - `themes/flock/`: six thousand birds are the clock: every minute they pour out of the old figure, wheel over the lake and gather into the new one; after dark fireflies do it
 - `themes/chrome/`: the time in liquid metal: figures and drops are one field that runs together, mirrors a room in the light of the hour and melts into the next minute
+- `themes/town/`: a small town on a round board with a train going round it, built and lit in Blender; lamps, blossom, autumn leaves and snow follow the hour and the season, and the tower clock is right
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms

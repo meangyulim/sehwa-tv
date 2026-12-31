@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>작은 동네</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root { --ground: #cfdfe2; --ink: #2c3a42; --soft: rgba(44, 58, 66, .93); --red: #b8442f; --hot: #2c3a42; --on: #e6eff0; --glow: #b8442f; --halo: none; }
+  body.dark { --ground: #161e33; --ink: #f7efe0; --soft: rgba(247, 239, 224, .93); --red: #ffa590; --hot: #ffd98c; --on: #1b2438; --glow: #ffd98c; }
+  #when, #month, #agenda, #hours, #meal { transition: color 1.6s, opacity 2.5s; }
+  #agenda li:nth-child(n+6) { display: none; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #8fa3aa; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<script src="../plan.js?v=1ccf7679"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* A small town on a round board, with a train that goes round it. The town was built and lit in Blender: sun, sky, street lamps and two sets of windows apart, so that the page can light it as the hour asks. The leaves take the colour of the month, the snow lies where it can, and the clock on the tower is right */
+const mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), hex = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2)), CARS = 5, K = .90, U_ = .106 * K, CX = -.0157, CY = -.046, E_ = 32 * Math.PI / 180;
+/* leaves, the other leaves, grass: month by month */
+const YEAR = [["#8fa79c", "#b9c1b4", "#cfcab2"], ["#8fa79c", "#b4bba6", "#cdc9a8"], ["#a9bd84", "#f3c4cf", "#bfcb8d"], ["#9cc470", "#f5b9c9", "#aecb78"], ["#7db35c", "#a5cb6c", "#9ec56c"], ["#5fa052", "#86b95c", "#8cba62"], ["#4f9550", "#76ad55", "#82b25c"], ["#55964e", "#7faa50", "#8bb25c"], ["#7fa24e", "#b7b052", "#a3b765"], ["#dd8a3a", "#e6b545", "#bdb76f"], ["#c8573a", "#dd9340", "#c6b57a"], ["#8fa59b", "#a9aea0", "#cbc4a6"]].map(a => a.map(hex));
+const viewP = program(FULL, `
+uniform sampler2D noi, seal, light, masks, train; uniform vec3 sunC, skyC, tableA, tableB, leafA, leafB, grassC, inkC; uniform vec4 car[${CARS}]; uniform float wide, T, night, snowy, winA, winB, street, shade; uniform vec2 hands; varying vec2 uv; const float K = ${K.toFixed(2)};
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n2(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return texture2D(noi, (i + f + .5) / 256.).r; }
+vec3 sq(vec3 c) { return c * c; } float seg(vec2 p, vec2 a, float w) { float k = clamp(dot(p, a) / dot(a, a), 0., 1.); return smoothstep(w, w * .35, length(p - a * k)); }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5), o = p - vec2(${CX}, ${CY}); vec3 c = mix(tableB, tableA, smoothstep(.95, .05, length((p - vec2(-.15, .18)) * vec2(.72, 1.)))); c *= .985 + .03 * n2(p * 420.);
+  /* the board's shadow on the table */ { vec2 e = (o - vec2(.055, -.062)) / vec2(.505, .268); float r = length(e); c *= 1. - mix(.34, .5, night) * smoothstep(1.16, .74, r); }
+  vec2 q = (p - vec2(${CX}, ${(CY - .015 * K).toFixed(4)})) / vec2(1.2 * K, 1.2 * K * 736. / 1296.) + .5; float inn = 0.;
+  if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { vec3 m2 = texture2D(masks, vec2(q.x, q.y / 3.)).rgb; float all_ = smoothstep(.04, .96, m2.r); inn = m2.b; if (all_ > .003) {
+      vec3 A = sq(texture2D(light, vec2(q.x, .5 + q.y * .5)).rgb) / .72, B = sq(texture2D(light, vec2(q.x, q.y * .5)).rgb) / .92, m1 = texture2D(masks, vec2(q.x, (1. + q.y) / 3.)).rgb, L = sq(texture2D(masks, vec2(q.x, (2. + q.y) / 3.)).rgb) / .9;
+      float cs = 1. - shade * smoothstep(.46, .66, n2(p * vec2(2.6, 4.6) + vec2(-T * .045, T * .012)) * .7 + .3 * n2(p * vec2(7., 12.) - T * .06));
+      vec3 lit = A * sunC * cs + B * skyC, tint = vec3(1.); float k = smoothstep(.42, .58, n2(o * 30. + 3.)); vec3 leaf = mix(leafA, leafB, k) * (.86 + .3 * n2(o * 52.)); tint = mix(tint, leaf / .62, m1.r); tint = mix(tint, grassC * (.92 + .16 * n2(o * 90.)) / .62, m1.g);
+      vec3 chroma = B / max(.04, dot(B, vec3(.33))); vec3 lamps = (L.r * winA + L.g * winB) * vec3(1., .60, .25) * 1.05 + L.b * street * vec3(1., .70, .38) * 1.25; vec3 t = lit * tint + lamps * mix(vec3(1.), chroma, .55) * mix(vec3(1.), tint, .8);
+      /* snow */ float sn = m2.g * snowy * (1. - m1.b); float lum = dot(A * sunC * cs + B * skyC, vec3(.3, .55, .15)); t = mix(t, vec3(.93, .97, 1.05) * (dot(B, vec3(.33)) / .52 * .0 + lit / max(vec3(.18), chroma * .55)) * .92 + lamps * .9, sn * .80);
+      /* the pond */ if (m1.b > .3) { float w = n2(vec2(o.x * 60. + T * .22, o.y * 170. - T * .35)); t = mix(t, skyC * vec3(.42, .60, .70) * 1.1 + lamps * .5, .35); t += (sunC * .32 + vec3(1., .7, .4) * street * .10) * smoothstep(.70, .90, w); t = mix(t, vec3(.86, .92, .98) * (skyC * .55 + sunC * .4), snowy * .55); }
+      /* the clock on the tower */ { vec2 e = (o - vec2(0., ${(1.024 * U_).toFixed(4)})) / (.160 * ${U_.toFixed(5)}) ; e.y /= .848; if (dot(e, e) < 1.) { float h = max(seg(e, .52 * vec2(sin(hands.x), cos(hands.x)), .15), seg(e, .80 * vec2(sin(hands.y), cos(hands.y)), .105)); float a = atan(e.x, e.y) / 6.2831853 * 12.; h = max(h, smoothstep(.10, .05, abs(fract(a + .5) - .5)) * smoothstep(.76, .80, length(e)) * smoothstep(.95, .91, length(e)) * .8); t = mix(t, vec3(.05, .05, .06), h * .92); } }
+      c = mix(c, t, all_); } }
+  /* the train */ for (int i = 0; i < ${CARS}; i++) { vec4 v = car[i]; vec2 e = (p - v.xy) / vec2(${(112 / 1080 * K).toFixed(5)}, ${(96 / 1080 * K).toFixed(5)}) + .5; if (e.x > .02 && e.x < .98 && e.y > .02 && e.y < .98) { float f0 = floor(v.z), kf = v.z - f0; vec3 col = vec3(0.); float al = 0., wn = 0., sh = 0.; for (int j = 0; j < 2; j++) { float f = mod(f0 + float(j), 60.), w = j == 0 ? 1. - kf : kf; vec2 g_ = vec2(mod(f, 6.), floor(f / 6.)); vec2 s = vec2((g_.x + e.x) / 6., 1. - (g_.y + 1. - e.y) / 20.); vec3 d = texture2D(train, s).rgb, m = texture2D(train, s - vec2(0., .5)).rgb; col += d * w; al += m.r * w; wn += m.g * w; vec2 s2 = clamp(e + vec2(-.07, .09), .02, .98); s2 = vec2((g_.x + s2.x) / 6., .5 - (g_.y + 1. - s2.y) / 20.); sh += texture2D(train, s2).r * w; } float vis = v.w > .5 ? 1. - inn : 1.; c *= 1. - sh * .30 * vis; vec3 tc = sq(col) / .62 * (sunC * .30 + skyC * .62) + wn * vec3(1., .68, .32) * street * .95; c = mix(c, tc, smoothstep(.1, .9, al) * vis); } }
+  if (street > .01) { vec2 e = p - car[0].xy; c += vec3(1., .74, .42) * exp(-dot(e, e) * 900.) * .16 * street * (car[0].w > .5 ? 1. - inn : 1.); }
+  { vec2 z = (p - vec2(-.0157, .3560)) / .1060 / 2.; if (max(abs(z.x), abs(z.y)) < .5) c = mix(c, inkC, texture2D(seal, z + .5).r); }
+  gl_FragColor = vec4(sqrt(clamp(c, 0., 1.)) + (h2(gl_FragCoord.xy) - .5) / 200., 1.); }`, ["at"]);
+(() => { const c = new Uint8Array(256 * 256 * 4); seed = 5; for (let i = 0; i < c.length; i++) c[i] = rnd() * 256; const t = g.createTexture(); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 256, 256, 0, g.RGBA, g.UNSIGNED_BYTE, c); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.REPEAT], [g.TEXTURE_WRAP_T, g.REPEAT]].forEach(a => g.texParameteri(g.TEXTURE_2D, a[0], a[1])); })();
+/* a place on the ring of rails, seen from the camera */ const R0 = 4.40, spot = (th, h) => { const x = Math.cos(th) * R0, y = Math.sin(th) * R0; return [CX + (x + y) * Math.SQRT1_2 * U_, CY + ((-x + y) * Math.SQRT1_2 * Math.sin(E_) + h * Math.cos(E_)) * U_, (-x + y) > 0 ? 1 : 0]; };
+Promise.all(["light.jpg", "masks.jpg", "train.png"].map(n => picture(n + "?v=1"))).then(a => { a.forEach((m, i) => texture(m, 2 + i, false, g.RGB)); texture(drawEmblem(512, 5), 0, false, g.LUMINANCE); const cars = new Float32Array(CARS * 4); return run(T => {
+  document.body.classList.toggle("bare", T < 1.2); const d = now(), alt = tried && tried.night ? -16 : ASTRO.place(ASTRO.sun(+d), +d).alt, day = smooth((alt + 4) / 6), dusk = Math.exp(-Math.pow((alt - 2) / 8, 2)), dull = clamp(wx.cloud * .8 + wx.rain * .5 + wx.snow * .35), dark = day < .5, m = d.getMonth() + (d.getDate() - 15) / 30, m0 = Math.floor(m), y0 = YEAR[(m0 + 12) % 12], y1 = YEAR[(m0 + 13) % 12], k = smooth((m - m0 - .3) / .4), hour = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; document.body.classList.toggle("dark", dark);
+  /* lamps are lit at dusk; windows one set after the other, and go out late */ const street = smooth((3 - alt) / 6), late = (h0, h1) => { const h = hour < 12 ? hour + 24 : hour; return smooth((1 - alt) / 6) * (alt > 0 ? 1 : h > 12 && h < 30 ? 1 - smooth((h - h0) / h1) * .94 : 1); };
+  for (let i = 0; i < CARS; i++) { const th = -T * .0465 * (1) - 1.2 + i * .2215, s = spot(th, .25); cars.set([s[0], s[1], ((((th + Math.PI / 2) / Math.PI * 60) % 60) + 60) % 60, s[2]], i * 4); }
+  const grey = 1 - .72 * dull, sunC = mix3(mix3([.035, .045, .085], [1.02, .96, .84], day), [1.05, .60, .34], dusk * .55 * day).map(c => c * mix3([1], [.62 * grey + .0], day)[0]), skyC = mix3(mix3([.028, .040, .088], [.58, .69, .84], day), [.62, .50, .60], dusk * .45 * day).map((c, i) => c * (1 + .22 * dull * day)), base = mix3(mix3([.0085, .0135, .034], mix3([.60, .74, .76], [.62, .65, .68], dull), day), [.86, .60, .48], dusk * .5 * day); g.disable(g.BLEND); const u = use(viewP, QUAD, [2]);
+  g.uniform1i(u.noi, 1); g.uniform1i(u.seal, 0); g.uniform1i(u.light, 2); g.uniform1i(u.masks, 3); g.uniform1i(u.train, 4); g.uniform3fv(u.sunC, sunC); g.uniform3fv(u.skyC, skyC); g.uniform3fv(u.tableA, base.map(c => c * 1.06)); g.uniform3fv(u.tableB, base.map(c => c * .72)); g.uniform3fv(u.leafA, mix3(y0[0], y1[0], k)); g.uniform3fv(u.leafB, mix3(y0[1], y1[1], k)); g.uniform3fv(u.grassC, mix3(y0[2], y1[2], k)); g.uniform3fv(u.inkC, dark ? [.93, .86, .74] : [.026, .042, .055]); g.uniform4fv(u.car, cars);
+  g.uniform1f(u.wide, canvas.width / canvas.height); g.uniform1f(u.T, T % 7200); g.uniform1f(u.night, 1 - day); g.uniform1f(u.snowy, wx.snow); g.uniform1f(u.winA, late(22.4, 1.2)); g.uniform1f(u.winB, late(23.6, 1.6)); g.uniform1f(u.street, street); g.uniform1f(u.shade, day * (1 - dull) * .55); const mi = d.getMinutes() + d.getSeconds() / 60; g.uniform2f(u.hands, (d.getHours() % 12 + mi / 60) / 12 * Math.PI * 2, mi / 60 * Math.PI * 2); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  g.enable(g.BLEND); drawFall(T % 3600, [1, 1, 1], dark ? [.7, .76, .86] : [.42, .48, .56]);
+}); }).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
