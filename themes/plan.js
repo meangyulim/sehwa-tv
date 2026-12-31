@@ -50,7 +50,8 @@ const ALWAYS = [["themes/sky/index.html", "일 년 내내", "오늘의 하늘", 
   ["themes/tone/index.html", "일 년 내내", "시간의 음정", "시각마다 다른 음정을 진자가 그립니다\n7시는 완전5도, 두 음의 비 2 대 3"],
   ["themes/hanok/index.html", "일 년 내내", "대청마루", "한옥 문 너머로 보이는 마당\n계절과 날씨, 해와 달이 지금 그대로"],
   ["themes/stamp/index.html", "일 년 내내", "오늘의 우표", "해, 달, 기온, 절기, 학교 일정이 우표 다섯 장\n계절마다 네 가지 잉크로 다시 찍습니다"],
-  ["themes/prism/index.html", "일 년 내내", "창가의 선캐처", "크리스털이 천천히 돌 때마다\n벽 위로 작은 무지개가 지나갑니다"]], isAlways = f => ALWAYS.some(d => d[0] === f);
+  ["themes/prism/index.html", "일 년 내내", "창가의 선캐처", "크리스털이 천천히 돌 때마다\n벽 위로 작은 무지개가 지나갑니다"],
+  ["themes/globe/index.html", "일 년 내내", "사계절 스노볼", "유리구슬 네 개에 담긴 봄, 여름, 가을, 겨울\n지금 계절이 흩날리고 정각에는 모두 흔들립니다"]], isAlways = f => ALWAYS.some(d => d[0] === f);
 for (const p of PLAN) if (p.drafts) p.drafts = p.drafts.concat(ALWAYS);
 const themeOf = (d = new Date()) => { const k = String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); return PLAN.find(p => p.from <= p.to ? k >= p.from && k <= p.to : k >= p.from || k <= p.to); };
 /* ── what was chosen, and what follows from it ── */

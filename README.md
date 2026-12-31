@@ -54,6 +54,7 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/hanok/`: the view from the wooden hall of an old house into its yard: jars, a stone lantern, a persimmon tree; sun, moon, rain and snow as they are now
 - `themes/stamp/`: five postage stamps of today: the way of the sun, the moon as it stands, the temperature, the solar term, the next school day; the inks change with the season
 - `themes/prism/`: crystals on threads before a wall; every facet throws its small rainbow where its angle sends it, and the light of the window moves with the real sun
+- `themes/globe/`: four snow globes, one for each season; what whirls in the globe of the season that it is now, and all four are shaken at every full hour
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms
