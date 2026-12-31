@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>유리 온도계</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root, body.dark { --ground: #dfe9ee; --ink: #14222b; --soft: rgba(20, 34, 43, .9); --red: #a3261c; --hot: #14222b; --on: #f2f7f9; --glow: #8a4a00; --halo: 0 0 calc(var(--u) * 1.2) rgba(255, 255, 255, .45); }
+  body.eve { --ground: #101a2a; --ink: #fffaf2; --soft: rgba(255, 250, 242, .92); --red: #ffbcab; --hot: #ffdf9e; --on: #101a2a; --glow: #ffdf9e; --halo: 0 0 calc(var(--u) * 1.3) rgba(8, 12, 24, .6); }
+  #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; } #when, #month, #agenda, #hours, #meal { transition: color 1.6s, opacity 2.5s; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #10181c; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<script src="../plan.js?v=ca68bfbc"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* The temperature of this moment, cast in clear glass. Everything behind it takes its colour from the same number: violet and ice blue in deep frost, aqua near nought, green and lemon in spring, apricot and coral in the heat. The round lights behind wander slowly, and the glass bends them */
+const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255), GW = 1024, GH = 512, SPAN = 1.26;
+/* degrees: ground above, ground below, great light, second light, small light */
+const WARMTH = [[-16, "#b9c4ea", "#dfe3f6", "#5b62c9", "#8fa6ee", "#f4c9d6"], [-7, "#b7d3f0", "#e2edf8", "#3f79d2", "#86bdf0", "#ffd2b8"], [2, "#b4e0ea", "#e4f3f3", "#1f9fc0", "#7fd6e0", "#ffcf9e"], [11, "#c3e8d6", "#eff6e4", "#2fae8e", "#a5dfa8", "#ffc86b"], [19, "#dcebc0", "#fbf5dc", "#7dbb4e", "#f1d85e", "#ff9f68"], [26, "#f9e2ae", "#fff3dc", "#f2a52f", "#ffcf6b", "#ee6a4d"], [34, "#fbc9ae", "#ffeadb", "#e8573b", "#ff9d63", "#ffd36a"]].map(r => r.map((c, i) => i ? hex(c) : c));
+/* how far every point lies inside the letters (two passes of the exact distance transform), then a smooth cushion of glass from it */
+function far(f, w, h) { const n = Math.max(w, h), v = new Int32Array(n), z = new Float64Array(n + 1), a = new Float64Array(n), out = new Float64Array(n), line = (get, put, len) => { for (let i = 0; i < len; i++) a[i] = get(i); let k = 0; v[0] = 0; z[0] = -1e20; z[1] = 1e20; for (let q = 1; q < len; q++) { let s; do { const r = v[k]; s = (a[q] + q * q - a[r] - r * r) / (2 * q - 2 * r); } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = 1e20; } k = 0; for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; const r = v[k]; put(q, (q - r) * (q - r) + a[r]); } }; for (let x = 0; x < w; x++) line(i => f[i * w + x], (i, d) => { f[i * w + x] = d; }, h); for (let y = 0; y < h; y++) line(i => f[y * w + i], (i, d) => { f[y * w + i] = d; }, w); return f; }
+const blur = (a, w, h, r, times) => { const b = new Float32Array(a.length); for (let n = 0; n < times; n++) { for (let y = 0; y < h; y++) { let s = 0; for (let x = -r; x < w; x++) { if (x + r < w) s += a[y * w + x + r]; if (x - r - 1 >= 0) s -= a[y * w + x - r - 1]; if (x >= 0) b[y * w + x] = s / (2 * r + 1); } } for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y < h; y++) { if (y + r < h) s += b[(y + r) * w + x]; if (y - r - 1 >= 0) s -= b[(y - r - 1) * w + x]; if (y >= 0) a[y * w + x] = s / (2 * r + 1); } } } return a; };
+const castT = g.createTexture(); let wide_ = 1;
+function cast(words) { const c = document.createElement("canvas"); c.width = GW; c.height = GH; const q = c.getContext("2d"), size = 408; q.font = `800 ${size}px Pretendard, sans-serif`; q.textBaseline = "alphabetic"; const num = words.replace("°", ""), m = q.measureText(num).width, ring = words.includes("°") ? 118 : 0, k = Math.min(1, (GW - 90) / (m + ring)), x0 = (GW - (m + ring) * k) / 2, y0 = GH / 2 + size * .357 * k; q.save(); q.translate(x0, y0); q.scale(k, k); q.lineWidth = 16; q.lineJoin = "round"; q.fillText(num, 0, 0); q.strokeText(num, 0, 0); if (ring) { q.lineWidth = 38; q.beginPath(); q.arc(m + 62, -size * .625, 41, 0, TAU); q.stroke(); } q.restore();
+  const p = q.getImageData(0, 0, GW, GH).data, N = GW * GH, f = new Float64Array(N), o = new Float64Array(N); for (let i = 0; i < N; i++) { const a = p[i * 4 + 3] / 255; f[i] = a >= .5 ? 1e10 : 0; o[i] = a >= .5 ? 0 : 1e10; } far(f, GW, GH); far(o, GW, GH); const H = new Float32Array(N), R = 42, sh = new Float32Array(N); for (let i = 0; i < N; i++) { const d = Math.min(1, Math.sqrt(f[i]) / R); H[i] = Math.sqrt(1 - (1 - d) * (1 - d)); sh[i] = f[i] > 0 ? 1 : 0; } blur(H, GW, GH, 4, 3); blur(sh, GW, GH, 13, 3);
+  const out = new Uint8Array(N * 4); for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const i = y * GW + x, j = (GH - 1 - y) * GW + x, gx = (H[i + (x < GW - 1 ? 1 : 0)] - H[i - (x ? 1 : 0)]) * 11, gy = (H[i - (y ? GW : 0)] - H[i + (y < GH - 1 ? GW : 0)]) * 11, l = 1 / Math.sqrt(1 + gx * gx + gy * gy), sd = (f[i] > 0 ? Math.sqrt(f[i]) - .5 : .5 - Math.sqrt(o[i])) + (f[i] > 0 && o[i] === 0 ? 0 : 0); out[j * 4] = 127.5 - gx * l * 127; out[j * 4 + 1] = 127.5 - gy * l * 127; out[j * 4 + 2] = sh[i] * 255; out[j * 4 + 3] = clamp(.5 + sd / 8) * 255; }
+  g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, castT); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, GW, GH, 0, g.RGBA, g.UNSIGNED_BYTE, out); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(a => g.texParameteri(g.TEXTURE_2D, a[0], a[1])); }
+const glassP = program(FULL, `
+uniform vec3 up, down, c1, c2, c3; uniform vec4 d1, d2, d3; uniform vec2 key; uniform float wide, T, here, night, ink_, dull; uniform sampler2D sign, lens; varying vec2 uv;
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec3 ball(vec3 c, vec2 p, vec4 d, vec3 k) { vec2 q = (p - d.xy) / d.z; float r = length(q), a = smoothstep(1.006, .994, r); float s = dot(q, vec2(-.55, .84)) * .5 + .5; return mix(c, mix(k, mix(down, vec3(1.), .25 * (1. - night)), d.w * (1. - s) * (1. - s) * .95), a); }
+vec3 back(vec2 p) { vec3 c = mix(down, up, smoothstep(-.5, .5, p.y + p.x * .12)); c = ball(c, p, d1, c1); c = ball(c, p, d2, c2); return ball(c, p, d3, c3); }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5), q = (p - vec2(-.004, -.036)) / vec2(${SPAN.toFixed(3)}, ${(SPAN / 2).toFixed(3)}) + .5; q.y -= .004 * sin(T * .35); vec3 c; vec4 t = vec4(.5, .5, 0., 0.); float inside = step(abs(q.x - .5), .499) * step(abs(q.y - .5), .499); if (inside > 0.) t = texture2D(lens, q); float a = smoothstep(.40, .60, t.a) * here;
+  if (a > .004) { vec2 n = (t.xy - .498) * 2.; float e = min(1., dot(n, n)), nz = sqrt(1. - min(.96, e)); vec2 b = n * (.125 + .13 * e); vec2 w = p - vec2(0., .008); c = vec3(back(w - b * .93).r, back(w - b).g, back(w - b * 1.08).b); c = mix(c, c * mix(vec3(1.), c1 * .5 + .62, .30), .8); c *= 1. - .46 * e * e * (1. - .7 * night); c = mix(c, vec3(1.), .13 + .10 * e * night);
+    /* what the glass throws back: a tall window high on the left, a second one low on the right, and a bright rim */
+    vec3 r = vec3(2. * nz * n, 2. * nz * nz - 1.); vec2 s = r.xy - key; float win = smoothstep(.20, .14, abs(s.x + s.y * .3)) * smoothstep(.34, .26, abs(s.y)) * step(.0, r.z + .5); float win2 = smoothstep(.10, .03, abs(length(r.xy + key * .95) - .10)); float fres = pow(1. - nz, 2.6); c += vec3(1., .985, .96) * (win * .80 + win2 * .16) * mix(1., .62, night) * mix(1., .6, dull); c = mix(c, mix(vec3(1.), c3 * .4 + .55, .25), fres * .85 * mix(1., .72, night)); c += c3 * .18 * pow(max(0., dot(n, -key)), 2.) * e; float sweep = p.x + p.y * .5 - (fract(T / 26.) * 3.4 - 1.7); c += .10 * exp(-sweep * sweep * 60.) * (.3 + e); if (a < .996) c = mix(back(p), c, a); }
+  else { c = back(p); float s = 0., s2 = 0.; vec2 o = q - vec2(.016, -.052); if (abs(o.x - .5) < .499 && abs(o.y - .5) < .499) s = texture2D(lens, o).b; o = q - vec2(.022, -.074); if (abs(o.x - .5) < .499 && abs(o.y - .5) < .499) s2 = texture2D(lens, o).b; s *= here; s2 *= here; c = mix(c, c * mix(vec3(.62, .66, .74), c1 * .5 + .35, .35), s * .80 * mix(1., .8, dull)); c += (c2 * .5 + .3) * s2 * s2 * s2 * .30 * (1. - .6 * dull) * mix(1., .35, night); }
+  vec2 m = (p - vec2(-.0157, .3560)) / .1060; if (dot(m, m) < 1.3) c = mix(c, ink_ > .5 ? vec3(1., .97, .90) : vec3(.075, .13, .17), texture2D(sign, m * .5 + .5).r * .93);
+  gl_FragColor = vec4(c + (h2(gl_FragCoord.xy) - .5) * .022, 1.); }`, ["at"]);
+texture(drawEmblem(640, 5), 0, false, g.RGB); let shown_ = "", here = 0, warm = null, sunAt = -1e9, place = null;
+const deg_ = Q.get("deg"), wordsOf = d => { const m = deg_ !== null ? [0, deg_] : /([−-]?\d+)°/.exec($("sky").textContent || ""); return m ? m[1].replace("-", "−") + "°" : d.getDate() + "일"; }, usual = d => 12.5 - 14.5 * Math.cos((d.getMonth() * 30.4 + d.getDate() - 21) / 365 * TAU);
+Promise.all(["800 100px Pretendard"].map(f => document.fonts.load(f, "−0123456789일"))).catch(() => 0).then(() => run(T => {
+  document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); }
+  /* a new number: the old glass clears away, the new one comes */
+  const w = wordsOf(d); if (w !== shown_ && here < .02) { here = shown_ === "" && T > 4 ? 1 : 0; shown_ = w; cast(w); } here = clamp(here + (w === shown_ ? .012 : -.02));
+  const aim = /°/.test(w) ? parseFloat(w.replace("−", "-")) : usual(d); warm = warm === null ? aim : warm + (aim - warm) * .01; const v = clamp(warm, WARMTH[0][0], WARMTH[WARMTH.length - 1][0]); let i = 0; while (i < WARMTH.length - 2 && v > WARMTH[i + 1][0]) i++; const k = clamp((v - WARMTH[i][0]) / (WARMTH[i + 1][0] - WARMTH[i][0])), alt = tried && tried.night ? -16 : place.alt, night = 1 - smooth((alt + 7) / 11), dull = clamp(wx.cloud * .8 + wx.rain * .5 + wx.snow * .3 + wx.dust * .4), light = night > .5; document.body.classList.toggle("eve", light);
+  let [up, down, c1, c2, c3] = [1, 2, 3, 4, 5].map(n => mix3(WARMTH[i][n], WARMTH[i + 1][n], k)); const grey = (c, a) => { const l = c[0] * .3 + c[1] * .59 + c[2] * .11; return mix3(c, [l, l, l * 1.02], a); }; [up, down, c1, c2, c3] = [up, down, c1, c2, c3].map(c => grey(c, dull * .28)); up = mix3(up, mix3(c1.map(c => c * .13), [.030, .045, .095], .55), night); down = mix3(down, mix3(c1.map(c => c * .30), [.055, .085, .165], .5), night); c1 = mix3(c1, c1.map(c => c * .62), night); c2 = mix3(c2, c2.map(c => c * .58), night); c3 = mix3(c3, c3.map(c => c * .82), night);
+  g.disable(g.BLEND); const u = use(glassP, QUAD, [2]), day_ = clamp((d.getHours() + d.getMinutes() / 60) / 24), S = T * .045; g.uniform1i(u.sign, 0); g.uniform1i(u.lens, 1); g.uniform3fv(u.up, up); g.uniform3fv(u.down, down); g.uniform3fv(u.c1, c1); g.uniform3fv(u.c2, c2); g.uniform3fv(u.c3, c3);
+  g.uniform4f(u.d1, -.24 + .10 * Math.sin(S * 1.3), -.045 + .035 * Math.sin(S * 1.9 + 1), .285, .85); g.uniform4f(u.d2, .26 + .12 * Math.sin(S * .9 + 2), -.010 + .045 * Math.sin(S * 1.5), .195, .75); g.uniform4f(u.d3, .03 + .33 * Math.sin(S * .7 + 4.2), -.115 + .055 * Math.sin(S * 1.1 + 3), .086, .35);
+  g.uniform2f(u.key, mix(-.62, .30, day_), .58); g.uniform1f(u.wide, wide); g.uniform1f(u.T, T % 7200); g.uniform1f(u.here, smooth(here)); g.uniform1f(u.night, night); g.uniform1f(u.ink_, light ? 1 : 0); g.uniform1f(u.dull, dull); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+  drawFall(T % 3600, [1, 1, 1], light ? [.62, .74, .84] : [.30, .42, .52]);
+})).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>

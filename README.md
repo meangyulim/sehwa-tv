@@ -49,3 +49,4 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms
 - weather: Open-Meteo, school lunch: NEIS open data; both asked by the page itself, no keys
 - `themes/christmas/index.html`: built by `python3 tv/build.py` from `wallpaper/index.html` (never changed) and the parts in `tv/`
+- `themes/glass/`: the temperature of this moment cast in clear glass that bends the round lights behind it; all colours follow the temperature
