@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>물 위의 마블링</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root { --ground: #e6e2d8; --ink: #1f2d3a; --soft: rgba(31, 45, 58, .93); --red: #b2402c; --hot: #1f2d3a; --on: #f1ede4; --glow: #1f2d3a; --halo: none; }
+  body.dark { --ground: #161d26; --ink: #f5f0e4; --soft: rgba(245, 240, 228, .92); --red: #ffa18c; --hot: #ffdf9f; --on: #18202a; --glow: #ffdf9f; }
+  #when, #month, #agenda, #hours, #meal, #tell { transition: color 1.6s, opacity 2.5s; } .bare #tell { opacity: 0; }
+  #agenda li:nth-child(n+6) { display: none; }
+  #tell { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 6.4); text-align: center; transform: translateX(-1.57vh); color: var(--soft); font: 500 calc(var(--u) * 2.1)/1.6 Pretendard, sans-serif; } #tell b { display: block; color: var(--ink); font-size: calc(var(--u) * 3.6); line-height: 1.35; letter-spacing: -.01em; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #8f8b82; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<div id="tell"></div>
+<script src="../plan.js?v=40cc7cbf"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* Marbling: ink dropped on water. A drop pushes all that is there aside without crushing it, a comb and a stirred ring drag it along; each keeps areas as they are, so the pattern never blurs. One drop falls a minute, every hour begins a new sheet.
+   Where a point of the finished sheet came from can be worked out backwards through all the strokes, exactly; only the newest stroke is worked out live, over the picture of all before it */
+const mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), CX = -.0157, CY = -.040, HW = .815, HH = .238, OPS = 94, STRIPS = 24;
+const BACK = `vec2 undo(vec2 p, vec4 a, float k, out float got) { got = -1.; if (a.w >= 0.) { /* a drop: middle, radius, ink */ vec2 e = p - a.xy; float d2 = dot(e, e), r = a.z * k; if (d2 < r * r) { got = a.w; return p; } if (d2 < (r + .0011) * (r + .0011)) { got = 9.; return p; } return a.xy + e * sqrt(1. - r * r / d2); }
+  if (a.w > -1.5) { /* a comb: way, spacing, pull */ vec2 m = vec2(cos(a.x), sin(a.x)), n = vec2(-m.y, m.x); float w = abs(fract(dot(p, n) / a.y * .5) - .5) * 4. - 1., s = w < 0. ? -1. : 1.; return p - m * s * a.z * pow(abs(w), 1.9) * k; }
+  /* a stirred ring: middle, turn */ vec2 e = p - a.xy; float d = length(e), t = a.z * k * exp(-d * d / .0110); return a.xy + vec2(cos(t) * e.x - sin(t) * e.y, sin(t) * e.x + cos(t) * e.y); }`;
+const wayP = program("attribute vec2 at; uniform vec2 band; varying vec2 uv; void main() { uv = vec2(at.x, mix(band.x, band.y, at.y)); gl_Position = vec4(uv * 2. - 1., 0., 1.); }", `
+uniform vec4 op[${OPS}]; uniform int many; uniform vec3 pal[10]; uniform vec2 px; varying vec2 uv; ${BACK}
+vec3 ink(float w) { int k = int(w + .5); for (int i = 0; i < 10; i++) if (i == k) return pal[i]; return pal[0]; }
+vec3 see(vec2 p) { float got; for (int i = ${OPS - 1}; i >= 0; i--) { if (i >= many) continue; p = undo(p, op[i], 1., got); if (got >= 0.) return ink(got); } return pal[0]; }
+void main() { vec2 p = (uv * 2. - 1.) * vec2(${HW}, ${HH}); vec3 c = see(p + px * vec2(-.25, -.12)) + see(p + px * vec2(.12, -.25)) + see(p + px * vec2(.25, .12)) + see(p + px * vec2(-.12, .25)); gl_FragColor = vec4(sqrt(c * .25), 1.); }`, ["at"]);
+const trayP = program(FULL, `
+uniform sampler2D noi, seal, one, two; uniform vec4 op; uniform vec3 pal[10], ground, inkC, lamp; uniform float wide, T, k, swap_, night; varying vec2 uv; ${BACK}
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n1(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return texture2D(noi, (i + f + .5) / 256.).r; }
+vec3 ink(float w) { int j = int(w + .5); for (int i = 0; i < 10; i++) if (i == j) return pal[i]; return pal[0]; } vec3 tap(sampler2D s, vec2 p) { vec3 c = texture2D(s, p / vec2(${HW}, ${HH}) * .5 + .5).rgb; return c * c; }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5), o = p - vec2(${CX}, ${CY}); vec2 q = abs(o) - vec2(${HW}, ${HH}) + .016; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .016; vec3 c;
+  if (d < 0.) { /* the water breathes */ vec2 f = vec2(sin(o.y * 13. + T * .23) + .6 * sin(o.x * 9. - T * .17 + 2.), sin(o.x * 11. - T * .19 + 1.) + .6 * sin(o.y * 15. + T * .21)) * .0021; vec2 w = o + f; float got; vec2 b = undo(w, op, k, got); c = got >= 0. ? ink(got) : tap(one, b); if (swap_ > 0.) c = mix(c, tap(two, w), swap_);
+    float g1 = n1(o * vec2(190., 210.)), g2 = n1(o * 520. + 9.); c *= .955 + .06 * g1 + .04 * g2; /* pigment */ float s = n1(o * vec2(7., 15.) + vec2(T * .10, -T * .05)) * .6 + n1(o * vec2(15., 33.) + vec2(-T * .13, T * .08)) * .4; c += lamp * (smoothstep(.60, .86, s) * .055 + .02 * smoothstep(-.3, .5, o.x * -.4 + o.y)); /* light of the room on the water */ float e = smoothstep(0., -.022, d); c *= .70 + .30 * e; c = mix(c, c * lamp, .45); }
+  else { c = ground * (1.02 - .22 * length(o * vec2(.55, .9)) + .05 * (n1(p * 340.) - .5) + .05 * (n1(p * vec2(5., 4.)) - .5)); float sh = smoothstep(.045, .0, d - .012 * step(0., o.x) ) ; vec2 z = abs(o - vec2(.008, -.014)) - vec2(${HW}, ${HH}) + .02; float ds = length(max(z, 0.)) - .012; c *= 1. - .34 * exp(-max(0., ds) * 60.); /* a thin white rim */ c = mix(mix(vec3(.80, .79, .76), vec3(.13, .15, .18), night) * (1. + .16 * smoothstep(-.2, .2, o.y)), c, smoothstep(.0085, .0100, d)); }
+  { vec2 z = (p - vec2(-.0157, .3560)) / .1060 / 2.; if (max(abs(z.x), abs(z.y)) < .5) c = mix(c, inkC, texture2D(seal, z + .5).r); } gl_FragColor = vec4(sqrt(clamp(c, 0., 1.)) + (h2(gl_FragCoord.xy) - .5) / 200., 1.); }`, ["at"]);
+(() => { const c = new Uint8Array(256 * 256); seed = 5; for (let i = 0; i < c.length; i++) c[i] = rnd() * 256; const t = g.createTexture(); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texImage2D(g.TEXTURE_2D, 0, g.LUMINANCE, 256, 256, 0, g.LUMINANCE, g.UNSIGNED_BYTE, c); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.REPEAT], [g.TEXTURE_WRAP_T, g.REPEAT]].forEach(a => g.texParameteri(g.TEXTURE_2D, a[0], a[1])); })();
+/* inks: 0 the bare size, then five, 9 the clear line round a drop */ const hex = s => [1, 3, 5].map(i => Math.pow(parseInt(s.slice(i, i + 2), 16) / 255, 2)), SETS = [["#f2ecdf", "#17395a", "#57bfc4", "#c3e6e1", "#e58a6b", "#0f2438"], ["#f3ede1", "#24476b", "#8fb7cf", "#d9b26a", "#fbf8f1", "#101d33"], ["#f1ebdc", "#2d5b52", "#9cc3ab", "#e9b7a4", "#d1dfc9", "#183631"], ["#f3ece4", "#5b2f4b", "#e0a3a0", "#f0d3c2", "#7fa9b8", "#2c1a2e"], ["#efebe2", "#23262b", "#8d9092", "#cfcdc6", "#c4482f", "#111316"], ["#f2ecdd", "#1f5673", "#74c6c0", "#f0cf8e", "#e7efe6", "#16324a"], ["#f3ebe0", "#8a3a2c", "#e3a45f", "#f2d6b0", "#355a6b", "#4a1f1c"]].map(a => { const c = a.map(hex), o = []; for (let i = 0; i < 9; i++) o.push(...c[Math.min(i, 5)]); return new Float32Array(o.concat(hex("#fffdf6"))); });
+/* the strokes of one hour */ const sheetOf = (d, h) => { let s = (d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate()) * 24 + h; s = Math.imul(s ^ 0x1b873593, 0x2545f491) | 0; const r = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, ops = [], drop = (x, y, z, w) => ops.push([x, y, z, w]), ORDER = [1, 0, 2, 3, 5, 0, 1, 3, 2, 4]; for (let i = 0; i < 8; i++) r();
+  for (let i = 0; i < 27; i++) { const x = ((i * .618034 + r() * .12) % 1) * 2 - 1, y = r() * 2 - 1; drop(x * HW * .96, y * HH * .92, .045 + .075 * r() * r() + .02, ORDER[(i + Math.floor(r() * 3)) % 10]); } ops.push([0, .050 + .020 * r(), .075 + .03 * r(), -1], [1.5708, .070 + .045 * r(), .060 + .03 * r(), -1]); for (let i = 0; i < 4; i++) drop((r() * 2 - 1) * HW * .8, (r() * 2 - 1) * HH * .6, .035 + .02 * r(), ORDER[i * 2 + 1 & 7]);
+  let cx = 0, cy = 0; const first = ops.length; for (let m = 1; m < 60; m++) { if (m === 15 || m === 35 || m === 50) ops.push([m === 35 ? 0 : 1.5708, .05 + .05 * r(), .06 + .04 * r(), -1]); else if (m === 25 || m === 45) ops.push([(r() * 2 - 1) * HW * .6, (r() * 2 - 1) * HH * .3, (r() < .5 ? -1 : 1) * (2.2 + 1.6 * r()), -2]); else { if (m % 5 === 1) { cx = (r() * 2 - 1) * HW * .82; cy = (r() * 2 - 1) * HH * .62; } drop(cx + (r() - .5) * .008, cy + (r() - .5) * .008, .030 + .022 * r(), [1, 0, 2, 0, m % 10 < 5 ? 5 : 4][m % 5]); } }
+  const all = new Float32Array(OPS * 4); ops.slice(0, OPS).forEach((o, i) => all.set(o, i * 4)); return { all, first }; };
+const pots = [2, 3, 4].map(unit => ({ unit, t: g.createTexture(), f: g.createFramebuffer(), key: "" })); let potW = 0, potH = 0, jobs = []; const units = () => { pots.forEach(q => { g.activeTexture(g.TEXTURE0 + q.unit); g.bindTexture(g.TEXTURE_2D, q.t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, potW, potH, 0, g.RGBA, g.UNSIGNED_BYTE, null); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(a => g.texParameteri(g.TEXTURE_2D, a[0], a[1])); g.bindFramebuffer(g.FRAMEBUFFER, q.f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, q.t, 0); q.key = ""; }); g.bindFramebuffer(g.FRAMEBUFFER, null); g.activeTexture(g.TEXTURE5); };
+/* a sheet as it stands after m minutes */ const work = (q, sh, m, pal, from, to) => { g.bindFramebuffer(g.FRAMEBUFFER, q.f); g.viewport(0, 0, potW, potH); g.disable(g.BLEND); const u = use(wayP, QUAD, [2]); g.uniform4fv(u.op, sh.all); g.uniform1i(u.many, sh.first + m); g.uniform3fv(u.pal, pal); g.uniform2f(u.px, 2 * HW / potW, 2 * HH / potH); g.uniform2f(u.band, from / STRIPS, to / STRIPS); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.bindFramebuffer(g.FRAMEBUFFER, null); };
+const order = (tag, sh, m, pal) => { if (pots.some(q => q.key === tag) || jobs.some(j => j.tag === tag)) return; jobs.push({ tag, sh, m, pal, at: 0, pot: null }); };
+let shown = "", told = "", keep = [];
+Promise.resolve().then(() => { texture(drawEmblem(512, 5), 0, false, g.LUMINANCE); return run(T => {
+  const d = now(), alt = tried && tried.night ? -16 : ASTRO.place(ASTRO.sun(+d), +d).alt, day = smooth((alt + 4) / 5), dark = day < .5, h = d.getHours(), m = d.getMinutes(), s = d.getSeconds() + d.getMilliseconds() / 1000, cw = canvas.width, ch = canvas.height; document.body.classList.toggle("bare", T < 1.2); document.body.classList.toggle("dark", dark);
+  const W = Math.round(ch * HW * 2), H = Math.round(ch * HH * 2); if (W !== potW || H !== potH) { potW = W; potH = H; units(); jobs = []; keep = []; }
+  const hour = i => { const e = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h + i), t = `${e.getMonth()}.${e.getDate()}.${e.getHours()}`; let q = keep.find(z => z.t === t); if (!q) { q = { t, sh: sheetOf(e, e.getHours()), pal: SETS[(e.getDate() * 24 + e.getHours()) % SETS.length] }; keep.push(q); if (keep.length > 4) keep.shift(); } return q; };
+  const me = hour(0), tag = (q, n) => `${q.t}/${n}`, base = Math.max(0, m - 1), here = tag(me, base), nextUp = m < 59 ? tag(me, m) : tag(hour(1), 0); let pot = pots.find(q => q.key === here);
+  if (!pot) { const busy = jobs[0]; if (!shown || !pots.some(q => q.key === shown)) { pots[0].key = here; work(pots[0], me.sh, base, me.pal, 0, STRIPS); jobs = []; pot = pots[0]; } else { jobs = jobs.filter(j => j.tag === here); if (!jobs.length) order(here, me.sh, base, me.pal); pot = pots.find(q => q.key === shown); } } else { shown = here; if (s > 12) m < 59 ? order(nextUp, me.sh, m, me.pal) : order(nextUp, hour(1).sh, 0, hour(1).pal); }
+  if (jobs.length) { const j = jobs[0]; if (!j.pot) { j.pot = pots.find(q => q !== pot && q.key !== shown); j.pot.key = ""; } work(j.pot, j.sh, j.m, j.pal, j.at, j.at + 1); if (++j.at === STRIPS) { j.pot.key = j.tag; jobs.shift(); } }
+  if (pot.key === here) shown = here; const fresh = pot.key === here, i = (me.sh.first + m - 1) * 4, live = fresh && m > 0 ? me.sh.all.subarray(i, i + 4) : [9, 9, .0001, 0], kind_ = live[3], dur = kind_ >= 0 ? 7 : 11, k = m > 0 && fresh ? smooth(Math.min(1, s / dur)) : 0, coming = pots.find(q => q.key === nextUp && m === 59), fade = coming ? smooth((s - 55) / 4.5) : 0;
+  const text = `<b>${h}시의 마블링</b>${m ? `1분에 한 방울, 지금 ${m}번째` : "새 물에 첫 방울을 기다립니다"}`; if (text !== told) $("tell").innerHTML = told = text;
+  g.viewport(0, 0, cw, ch); g.disable(g.BLEND); const u = use(trayP, QUAD, [2]); g.uniform1i(u.noi, 1); g.uniform1i(u.seal, 0); g.uniform1i(u.one, pot.unit); g.uniform1i(u.two, (coming || pot).unit); g.uniform4fv(u.op, live); g.uniform3fv(u.pal, me.pal); g.uniform3fv(u.ground, mix3([.0130, .0185, .0270], [.76, .735, .675], day)); g.uniform3fv(u.inkC, dark ? [.92, .88, .78] : [.017, .031, .048]); g.uniform3fv(u.lamp, mix3([.66, .60, .52], [1., .99, .96], day)); g.uniform1f(u.wide, cw / ch); g.uniform1f(u.T, T % 7200); g.uniform1f(u.k, k); g.uniform1f(u.swap_, fade); g.uniform1f(u.night, 1 - day); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+}); }).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
