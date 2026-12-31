@@ -87,6 +87,7 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/soap/`: a soap bubble an hour, its colours worked out from the thickness of its skin
 - `themes/suns/`: the figure of eight the sun draws in a year, for twelve hours of the day over Seoul
 - `themes/tea/`: a cup of tea by the window, lit by the sun of the hour
+- `themes/swing/`: the pendulum of Foucault as a clock: over Seoul it goes round nine degrees an hour
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms
