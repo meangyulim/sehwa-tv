@@ -70,6 +70,7 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/chrome/`: the time in liquid metal: figures and drops are one field that runs together, mirrors a room in the light of the hour and melts into the next minute
 - `themes/town/`: a small town on a round board with a train going round it, built and lit in Blender; lamps, blossom, autumn leaves and snow follow the hour and the season, and the tower clock is right
 - `themes/shore/`: the time written in the sand with a finger: at every full minute a long wave runs up, takes the figures away and leaves the next ones on wet sand
+- `themes/window/`: a street of seven houses: after dark the rooms with the light on are the time, by day the rooms with the blind let down; every room has depth and somebody's things
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms
