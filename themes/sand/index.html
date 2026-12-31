@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>모래와 구슬</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root, body.dark { --ground: #d9cdb8; --ink: #2a231a; --soft: rgba(42, 35, 26, .84); --red: #a5341f; --hot: #1f4b99; --on: #fff; --glow: #b8620c; --halo: 0 0 calc(var(--u) * 1.3) rgba(240, 232, 218, .85), 0 0 calc(var(--u) * .35) rgba(240, 232, 218, .6); }
+  body.eve { --ground: #141a26; --ink: #fff; --soft: rgba(255, 255, 255, .82); --red: #ffb7a6; --hot: #ffd584; --on: #2a2416; --glow: #ffc65a; --halo: 0 0 calc(var(--u) * 1.3) rgba(10, 13, 22, .85), 0 0 calc(var(--u) * .35) rgba(10, 13, 22, .6); }
+  #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; } #meal { width: calc(var(--u) * 57); }
+  #when, #month, #agenda, #hours, #meal { transition: color 1.6s; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #b9ad98; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<script src="../plan.js?v=38670c7e"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* A tray of fine sand and one steel ball. The ball never leaves the sand and never stops: in half an hour it writes one figure, always a function of the angle, from the ring of the emblem out to the edges, and then rubs it out by writing the next.
+   What is kept is not a height but how the sand lies: red and green the slope, blue how deep. The ball ploughs its furrow into that picture; light is worked out from it for every point. By day the light comes low from where the sun stands; after dark there is a light in the ball itself.
+   For trying things out: ?figure=petals, ?s=300 (seconds since it began) */
+const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), LAST = 1800, OPEN = 16, INNER = .178, wrap = (x, n) => ((x % n) + n) % n;
+/* ── the figures. k from 0 to 1: the way so far; answer: place of the ball, height of the picture = 1. The rings lie about .0165 apart, so that furrow stands beside furrow ── */
+const PITCH = .0168, REACH = 1.03, TURNS = (REACH - INNER - .02) / PITCH, polar = (r, a) => [r * Math.cos(a), r * Math.sin(a)], sharp = (x, p) => Math.sign(x) * Math.pow(Math.abs(x), p);
+/* most of them: a spiral whose radius breathes with the angle. shape(a, r): how far out, as a share; it grows from nothing at the emblem */
+const spiral = shape => k => { const a = TAU * TURNS * k, r = INNER + .02 + PITCH * a / TAU, g = smooth((r - INNER - .02) / .16); return polar(r * (1 + g * shape(a, r)), a + Math.PI / 2); };
+const FIGURES = {
+  petals: spiral((a, r) => .13 * Math.pow(Math.abs(Math.cos(2.5 * a)), .7) - .06 - .05 * Math.pow(Math.max(0, Math.cos(5 * a)), 14)),
+  waves: spiral((a, r) => .045 * Math.sin(12 * a + 26 * r)),
+  sun: spiral((a, r) => .10 * (Math.abs(((a * 16 / TAU) % 1 + 1) % 1 - .5) * 2 - .5) * smooth((r - .22) / .3)),
+  snow: spiral((a, r) => { const q = Math.abs(((a * 6 / TAU) % 1 + 1) % 1 - .5) * 2; return .15 * Math.pow(q, 3) - .05 + .035 * Math.pow(Math.max(0, Math.cos(TAU * 3 * q)), 3); }),
+  leaves: spiral((a, r) => .16 * Math.pow(Math.abs(Math.sin(3.5 * a + 2.2 * r)), 1.3) - .08),
+  shell: spiral((a, r) => .07 * Math.sin(5 * a - 9 * r) + .03 * Math.sin(10 * a - 18 * r)),
+  square: spiral((a, r) => { const t = a - r * 1.35, q = wrap(t + Math.PI / 4, Math.PI / 2) - Math.PI / 4; return .86 / Math.max(Math.cos(q), .72) - .92; }),
+  heart: spiral((a, r) => .14 * Math.cos(3 * a) * Math.cos(12 * r) ),
+  weave: spiral((a, r) => .038 * Math.sin(18.5 * a) * smooth((r - .2) / .2)),
+  star: spiral((a, r) => { const q = Math.abs(((a * 8 / TAU + r * .9) % 1 + 1) % 1 - .5) * 2; return .17 * (q - .5) * smooth((r - .2) / .3); }),
+};
+const NAMES = Object.keys(FIGURES), SEASONS = [["snow", "star", "weave", "square"], ["snow", "shell", "waves", "square"], ["petals", "shell", "weave", "heart"], ["petals", "waves", "heart", "sun"], ["petals", "leaves", "sun", "shell"], ["waves", "sun", "shell", "leaves"], ["waves", "shell", "weave", "sun"], ["waves", "sun", "star", "shell"], ["leaves", "heart", "weave", "waves"], ["leaves", "star", "square", "sun"], ["leaves", "weave", "square", "star"], ["snow", "star", "square", "shell"]];
+const figureAt = d => { const n = Math.floor((d.getTime() / 1000) / LAST), l = SEASONS[d.getMonth()]; return Q.get("figure") || l[wrap(n * 3 + Math.floor(n / 4), l.length)]; };
+
+/* ── the ball writes: a band of quads along its way. across: -1 to 1; the furrow is a trough with a rim of sand on both sides ── */
+const WIDTH = .0150, SIZE = [2048, 1152];
+const ploughP = program(`attribute vec4 at; attribute vec3 way; uniform float wide; varying float x; varying vec2 n; varying float on; void main() { x = at.z; n = way.xy; on = way.z; gl_Position = vec4(at.x * 2. / wide, at.y * 2., 0., 1.); }`,
+  `varying float x; varying vec2 n; varying float on; void main() { float d = abs(x), q = x * 1.0, slope = q < 0. ? -1. : 1.; float h = -exp(-sq(d / .40)) + .42 * exp(-sq((d - .74) / .17)), s = 2. * d / .16 * exp(-sq(d / .40)) * .42 - .42 * 2. * (d - .74) / .0289 * .17 * exp(-sq((d - .74) / .17)) * .75; float keep = smoothstep(1., .80, d) * on; vec2 lean = -n * slope * s * .40; gl_FragColor = vec4((lean * .5 + .5) * keep, (.5 + h * .42) * keep, keep); }`, ["at", "way"]);
+const flatP = program(FULL, `void main() { gl_FragColor = vec4(.5, .5, .5, 1.); }`, ["at"]);
+const sceneP = program(FULL, `
+uniform sampler2D lie, grain, mould; uniform float wide, T, night, wet, white; uniform vec3 L, S, A, tint, ball, glow; varying vec2 uv;
+float box(vec2 p, vec4 b, float e) { vec2 q = smoothstep(b.xy - e, b.xy + e, p) * smoothstep(b.zw + e, b.zw - e, p); return q.x * q.y; }
+void main() {
+  vec2 p = vec2((uv.x - .5) * wide, uv.y - .5); vec4 t = texture2D(lie, uv); vec3 g = texture2D(grain, p * 2.9).rgb, f = texture2D(grain, p * .83 + .37).rgb; vec2 lean = (t.xy - .50196) * 2.; float deep = t.z - .5;
+  /* behind the words the sand lies smooth */
+  float words = max(box(p, vec4(-${(1.7778 / 2).toFixed(4)}, .225, -.215, .5), .035), max(box(p, vec4(.29, .245, .889, .5), .035), max(box(p, vec4(-.889, -.5, -.225, -.298), .03), box(p, vec4(.255, -.5, .889, -.298), .03)))); lean *= 1. - .80 * words; deep *= 1. - .7 * words;
+  /* the emblem, pressed from a mould */
+  float r = length(p); if (r < ${(INNER + .004).toFixed(4)}) { vec2 q = p / ${(INNER * 2).toFixed(4)} + .5, e = vec2(.0035, 0.); float m = texture2D(mould, q).r, k = smoothstep(${(INNER + .003).toFixed(4)}, ${(INNER - .004).toFixed(4)}, r); vec2 s = vec2(texture2D(mould, q - e).r - texture2D(mould, q + e).r, texture2D(mould, q - e.yx).r - texture2D(mould, q + e.yx).r); lean = mix(lean, s * 1.9, k); deep = mix(deep, (m - .5) * .5, k); }
+  vec3 N = normalize(vec3(lean * 1.28 + (g.xy - .5) * .34 + (f.xy - .5) * .16, 1.)); vec3 sand = tint * (.90 + .20 * g.z + .10 * (f.z - .5)); sand *= 1. - .34 * wet; float ao = clamp(1. + deep * .75, .45, 1.12);
+  float face = max(dot(N, L), 0.) / max(L.z, .32); vec3 c = sand * (A * .94 * ao + S * 1.06 * face * mix(1., ao, .5));
+  /* a grain here and there throws the light back */
+  float spark = step(.985, texture2D(grain, p * 5.3 + .11).r) * pow(max(0., sin(dot(p, vec2(61., 47.)) + T * .7)), 12.); c += spark * (S * .5 + A * .2) * (1. - words);
+  /* the light in the ball */
+  vec3 to = vec3(ball.xy - p, .030); float far = length(to); vec3 dir = to / far; float near = 1. / (1. + sq(far / .115)); c += sand * glow * (max(dot(normalize(vec3(lean * 1.5 + (g.xy - .5) * .3, 1.)), normalize(vec3(to.xy, .075))), 0.) * ao * near * 2.2 + .10 * exp(-far * 2.6));
+  c = mix(c, vec3(dot(c, vec3(.33))) * vec3(.98, 1., 1.05) * 1.10, white);
+  /* the ball and its shadow */
+  vec2 b = p - ball.xy, s = b + L.xy / max(L.z, .3) * ball.z * .9; float along = dot(s, normalize(L.xy + 1e-4)); s += normalize(L.xy + 1e-4) * clamp(along, -ball.z * 1.6, 0.) * -.62; float shade = smoothstep(ball.z * 1.25, ball.z * .55, length(s)); c *= 1. - .62 * shade * (1. - night) - .30 * night * smoothstep(ball.z * 1.6, ball.z * .8, length(b)) * 0.;
+  float d = length(b) / ball.z; if (d < 1.04) { vec3 n = vec3(b / ball.z, sqrt(max(0., 1. - d * d))); vec3 R = reflect(vec3(0., 0., -1.), n); float up = R.z; vec3 sky = mix(sand * (A + S * .5) * .55, A * 1.25 + S * .10, smoothstep(-.1, .55, up)); sky = mix(sky, sand * .20, smoothstep(.12, -.02, up) * .7); float sun = pow(max(dot(R, L), 0.), 90.) * 3.5 + pow(max(dot(R, L), 0.), 9.) * .35; vec3 steel = sky * vec3(.92, .95, 1.) + S * sun; steel *= .55 + .45 * n.z; vec3 lamp = glow * (.75 + .9 * pow(n.z, 1.5)) + A * .2; c = mix(c, mix(steel, lamp, night), smoothstep(1.04, .96, d)); }
+  c *= 1. - .30 * dot(p, p) * .9; c = c * (1. + c * .12) / (1. + c * .42); gl_FragColor = vec4(sqrt(max(c, 0.)), 1.); }`, ["at"]);
+
+/* fine sand: three grains in the three colours, without a seam */
+function grains(n = 512) { const d = new Uint8Array(n * n * 3), hash = (x, y, k) => { let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967295; }; for (let k = 0; k < 3; k++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = hash(x, y, k), b = hash(x >> 1, y >> 1, k + 5), c = hash((x + 1) % n, y, k); d[(y * n + x) * 3 + k] = 255 * clamp(a * .5 + b * .3 + c * .2); } return d; }
+const LIGHTS = [[-12, [0, 0, 0], [.050, .062, .110]], [-5, [0, 0, 0], [.11, .12, .20]], [0, [.55, .22, .08], [.24, .22, .28]], [5, [1.15, .62, .28], [.27, .26, .31]], [14, [1.05, .78, .52], [.32, .34, .40]], [35, [.92, .82, .68], [.36, .38, .43]], [80, [.86, .80, .70], [.38, .40, .44]]], lightAt = h => { let i = 1; while (i < LIGHTS.length - 1 && h > LIGHTS[i][0]) i++; const a = LIGHTS[i - 1], b = LIGHTS[i], k = clamp((h - a[0]) / (b[0] - a[0])); return [mix3(a[1], b[1], k), mix3(a[2], b[2], k)]; };
+/* the sand of the month: blossom, seashore, field, snow */
+const SANDS = [[.86, .87, .90], [.86, .85, .87], [.92, .84, .82], [.95, .83, .81], [.92, .87, .76], [.88, .89, .80], [.84, .89, .86], [.90, .89, .80], [.94, .85, .68], [.94, .80, .62], [.90, .80, .68], [.86, .86, .88]];
+{
+  texture((() => { const c = drawEmblem(512, 7), q = document.createElement("canvas"); q.width = q.height = 512; const a = q.getContext("2d"); a.fillStyle = "#000"; a.fillRect(0, 0, 512, 512); a.globalAlpha = 1 / 9; a.globalCompositeOperation = "lighter"; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) a.drawImage(c, x * 2.2, y * 2.2); return q; })(), 1, false);
+  { const t = g.createTexture(); g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texImage2D(g.TEXTURE_2D, 0, g.RGB, 512, 512, 0, g.RGB, g.UNSIGNED_BYTE, grains()); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.REPEAT], [g.TEXTURE_WRAP_T, g.REPEAT]]) g.texParameteri(g.TEXTURE_2D, k, v); }
+  const lie = g.createTexture(), into = g.createFramebuffer(); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, lie); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, SIZE[0], SIZE[1], 0, g.RGBA, g.UNSIGNED_BYTE, null); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v);
+  g.bindFramebuffer(g.FRAMEBUFFER, into); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, lie, 0); g.viewport(0, 0, SIZE[0], SIZE[1]); g.disable(g.BLEND); use(flatP, QUAD, [2]); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.bindFramebuffer(g.FRAMEBUFFER, null);
+  const moving = g.createBuffer(), WIDE = 16 / 9, set = (u, o) => { for (const n in o) { const v = o[n]; if (u[n] === undefined) continue; if (typeof v === "number") g.uniform1f(u[n], v); else g["uniform" + v.length + "fv"](u[n], v); } };
+  /* the way from k0 to k1, ploughed. Where it leaves the picture nothing is drawn */
+  function plough(f, k0, k1) {
+    const n = Math.max(1, Math.ceil((k1 - k0) * TURNS * 300)), v = []; let last = null; for (let i = 0; i <= n; i++) { const k = mix(k0, k1, i / n), [x, y] = f(k), [u, w] = f(Math.min(1, k + 1e-5)), [p, q] = f(Math.max(0, k - 1e-5)), dx = u - p, dy = w - q, m = Math.hypot(dx, dy) || 1, nx = -dy / m, ny = dx / m, now = Math.abs(x) < WIDE / 2 + .03 && Math.abs(y) < .53 ? [[x - nx * WIDTH, y - ny * WIDTH, -1, 0, nx, ny, 1], [x + nx * WIDTH, y + ny * WIDTH, 1, 0, nx, ny, 1]] : null; if (last && now) v.push(...last[0], ...last[1], ...now[0], ...now[0], ...last[1], ...now[1]); last = now; }
+    if (!v.length) return; g.bindBuffer(g.ARRAY_BUFFER, moving); g.bufferData(g.ARRAY_BUFFER, new Float32Array(v), g.DYNAMIC_DRAW); g.bindFramebuffer(g.FRAMEBUFFER, into); g.viewport(0, 0, SIZE[0], SIZE[1]); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); const u = use(ploughP, moving, [4, 3]); g.uniform1f(u.wide, WIDE); g.drawArrays(g.TRIANGLES, 0, v.length / 7); g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, canvas.width, canvas.height);
+  }
+  /* time and way: the ball goes at one pace; where it is beyond the edge it hurries. A table of the time spent, from 0 to 1, for every bit of the way */
+  let table = null; const learn = f => { const n = 12000, t = new Float32Array(n + 1); let [x, y] = f(0); for (let i = 1; i <= n; i++) { const [u, w] = f(i / n), seen = Math.abs(u) < WIDE / 2 + .02 && Math.abs(w) < .52; t[i] = t[i - 1] + Math.hypot(u - x, w - y) * (seen ? 1 : .08); x = u; y = w; } for (let i = 1; i <= n; i++) t[i] /= t[n]; table = t; };
+  const pace = q => { let a = 0, b = table.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (table[m] <= q) a = m; else b = m; } return (a + clamp((q - table[a]) / (table[b] - table[a] || 1))) / (table.length - 1); };
+  let name = "", drawn = 0, came = 0, first = true;
+  run(T => { document.body.classList.toggle("bare", T < 1.2);
+    const wide = canvas.width / canvas.height, d = now(), sec = Q.has("s") ? +Q.get("s") + T : (d.getTime() / 1000) % LAST, next = figureAt(d), night0 = tried && tried.night ? 1 : 0;
+    if (next !== name) { if (first) { const l = SEASONS[d.getMonth()], old = l[(l.indexOf(next) + 1) % l.length]; plough(FIGURES[old] || FIGURES.waves, 0, 1); } name = next; drawn = 0; came = Q.has("t") ? T - 60 : T; learn(FIGURES[name]); }
+    /* the last minute the ball rests beyond the edge. Whoever comes in the middle sees it written quickly up to now */
+    const due = pace(clamp(sec / (LAST - 60))), quick = first ? clamp((T - came - .5) / OPEN) : 1, to = due * smooth(quick); if (first && quick >= 1) first = false; if (to > drawn) { plough(FIGURES[name], drawn, to); drawn = to; } else if (to < drawn - .01) drawn = to;
+    const sun = ASTRO.sun(+d); Object.assign(sun, ASTRO.place(sun, +d)); const high = mix(sun.alt, -14, night0), hidden = Math.max(smooth((wx.cloud - .5) / .4), wx.rain, wx.snow), night = smooth((-1 - high) / 5); let [S, A] = lightAt(high); const sum = A.reduce((a, c) => a + c) / 3; S = S.map(c => c * (1 - .72 * hidden)); A = mix3(A, [1, 1.02, 1.05].map(c => c * sum * 1.55), hidden * (1 - night)); if (wx.dust > .01) { A = mix3(A, [1.12, 1, .84].map(c => c * sum), wx.dust * .6); }
+    /* the light always comes low, else the furrows would not show; its side is that of the sun */
+    const low = clamp(high, 9, 26) * Math.PI / 180, side = sun.side * Math.PI / 180, L = [Math.sin(side) * Math.cos(low), Math.max(.25, Math.cos(side)) * Math.cos(low), Math.sin(low) * 1.15], m = Math.hypot(...L).toFixed(6); for (let i = 0; i < 3; i++) L[i] /= m;
+    const [x, y] = FIGURES[name](Math.max(drawn, 1e-6)), out = Math.abs(x) > wide / 2 + .02 || Math.abs(y) > .52, breath = .92 + .08 * Math.sin(T * .9), month = d.getMonth(), k = d.getDate() / 31, tint = mix3(SANDS[month], SANDS[(month + 1) % 12], k);
+    g.disable(g.BLEND); const u = use(sceneP, QUAD, [2]); g.uniform1i(u.lie, 0); g.uniform1i(u.mould, 1); g.uniform1i(u.grain, 2); set(u, { wide, T: T % 3600, night, wet: smooth(wx.rain * 1.4) * .8, white: wx.snow * .5, L, S, A, tint, ball: [x, y, .0155], glow: [1.5, .92, .42].map(c => c * night * breath * (out ? .6 : 1)) }); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    drawFall(T % 3600, mix3([1, 1, 1], [.60, .66, .80], night), mix3([.86, .88, .92], [.45, .52, .66], night)); document.body.classList.toggle("eve", night > .35);
+  });
+}
+</script>
+</body>
+</html>

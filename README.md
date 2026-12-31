@@ -20,7 +20,12 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
   - `nacre/`: mother-of-pearl in black lacquer. The pictures hold no colour, only how each piece of shell lies (`red` how much shell, `green` and `blue` its direction); the page makes colour and glint from it. The cranes are single feathers in space
   - `pond/`: koi over a bed of pebbles in which the emblem is laid; `light.webp` is the net of light that a waving surface throws on the bottom
   - `paper/`: a school of folded card. `depth.webp` tells how near each point is, and the page reckons the shadows from it, small and at once while the day runs by, later a strip in each frame. `kind.webp` says what is leaf, hill or mountain, so that every month has its colours
-  - `tv/works/` holds the scripts that made their pictures, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
+- `themes/board/`, `train/`, `sand/`, `wind/`: four more, also for the whole year
+  - `board/`: a blackboard. Every half hour another subject is drawn in chalk, stroke by stroke, and wiped again; in a working day each of the 18 subjects comes round. `pen.js` is the hand, `lessons.js` holds the drawings, `jeju.js` the contour lines of Jeju. The letters are Nanum Pen Script and LXGW WenKai TC (both SIL Open Font License), cut down to what is written
+  - `train/`: a seat at the window of a train through the Korean countryside of the season. The school calendar is the map of the line, the ticket goes to its next date. `things.js` draws what stands along the way
+  - `sand/`: a steel ball draws the graphs of functions in sand, a figure in half an hour; by night the ball is a lamp
+  - `wind/`: Korea from above with the wind of this hour (Open-Meteo, asked once an hour for 66 places). The relief is lit from where the sun stands, blossom and autumn leaves move over it with the date, after dark the towns shine. Heights: Terrain Tiles on AWS; lights: NASA Black Marble, from GIBS
+- `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms
 - weather: Open-Meteo, school lunch: NEIS open data; both asked by the page itself, no keys

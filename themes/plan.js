@@ -18,7 +18,11 @@ const ALWAYS = [["themes/sky/index.html", "일 년 내내", "오늘의 하늘", 
   ["themes/dial/index.html", "일 년 내내", "해시계", "조선의 앙부일구에 지금 서울의\n해그림자가 실제 시각대로 집니다"],
   ["themes/nacre/index.html", "일 년 내내", "자개", "옻칠 위의 자개가 빛에 따라 반짝이고\n학이 날며 철마다 꽃이 바뀝니다"],
   ["themes/pond/index.html", "일 년 내내", "잉어 연못", "조약돌로 놓은 교표 위로 잉어가 노닐고\n꽃잎, 연꽃, 단풍, 살얼음이 옵니다"],
-  ["themes/paper/index.html", "일 년 내내", "종이 학교", "종이로 접은 학교에 해가 지나가며\n그림자와 나무 빛깔이 달라집니다"]], isAlways = f => ALWAYS.some(d => d[0] === f);
+  ["themes/paper/index.html", "일 년 내내", "종이 학교", "종이로 접은 학교에 해가 지나가며\n그림자와 나무 빛깔이 달라집니다"],
+  ["themes/board/index.html", "일 년 내내", "오늘의 칠판", "30분마다 다른 과목의 그림이 분필로\n그려집니다, 하루에 모든 과목이 돕니다"],
+  ["themes/train/index.html", "일 년 내내", "창밖 열차", "기차 창밖으로 계절이 지나가고\n승차권에 다음 학사일정이 적힙니다"],
+  ["themes/sand/index.html", "일 년 내내", "모래와 구슬", "구슬이 모래 위에 함수의 무늬를\n천천히 그리고, 밤에는 등불이 됩니다"],
+  ["themes/wind/index.html", "일 년 내내", "지금 부는 바람", "한반도 위로 지금 실제로 부는 바람이\n흐르고, 밤에는 도시 불빛이 켜집니다"]], isAlways = f => ALWAYS.some(d => d[0] === f);
 for (const p of PLAN) if (p.drafts) p.drafts = p.drafts.concat(ALWAYS);
 const themeOf = (d = new Date()) => { const k = String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); return PLAN.find(p => p.from <= p.to ? k >= p.from && k <= p.to : k >= p.from || k <= p.to); };
 /* ── what was chosen, and what follows from it ── */

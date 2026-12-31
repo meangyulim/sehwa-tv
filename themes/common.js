@@ -1,5 +1,7 @@
 /* What every theme shares: the clock, the month, the school calendar, the weather in Seoul, and a small, plain WebGL stage that also runs on a television set.
    For trying things out: ?now=2027-01-04T08:20  ?wx=snow|rain|cloud|clear|dust  ?t=60 (stands still at that second) */
+/* if the picture cannot be drawn, the clock and the calendar come all the same */
+addEventListener("error", () => document.body.classList.remove("bare"));
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = k => { k = clamp(k); return k * k * (3 - 2 * k); }, TAU = Math.PI * 2;
 const START = Date.now(), SET = Q.get("now") ? new Date(Q.get("now")).getTime() : 0, now = () => SET ? new Date(SET + Date.now() - START) : new Date(), pad = n => String(n).padStart(2, "0"), key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };

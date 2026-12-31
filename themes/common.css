@@ -37,7 +37,7 @@ body.settled, .settled #sky, .settled #month i, .settled #month .red, .settled #
 #meal ol { grid-template-columns: repeat(6, 1fr); margin-left: 0; }
 #hours li, #meal li { color: var(--soft); font-size: calc(var(--u) * 2.3); line-height: 1.2; } #meal li.red { color: var(--red); }
 #hours svg, #meal svg { display: block; width: calc(var(--u) * 5); height: calc(var(--u) * 5); margin: calc(var(--u) * .1) auto; }
-#hours li b, #meal li b { color: var(--ink); font-size: calc(var(--u) * 2.7); } #hours em { display: block; font-style: normal; font-size: calc(var(--u) * 1.9); line-height: 1; height: 0; color: var(--hot, var(--red)); } #meal li i { font-style: normal; color: var(--soft); margin-left: .35em; }
+#hours li b, #meal li b { color: var(--ink); font-size: calc(var(--u) * 2.7); } #hours em { display: block; font-style: normal; font-size: calc(var(--u) * 1.9); line-height: 1; height: 0; color: var(--hot, var(--red)); } #meal li i { display: block; height: 0; font-style: normal; font-size: calc(var(--u) * 2.1); line-height: 1.05; color: var(--soft); }
 #meal .dishes { margin-top: calc(var(--u) * .8); font-size: calc(var(--u) * 3); line-height: 1.38; } #meal .dishes span { white-space: nowrap; }
 svg .ink { fill: var(--ink); opacity: .72; } svg .sun { fill: var(--glow, var(--red)); } svg .moon { fill: var(--glow, var(--red)); } svg .line { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } svg .dots { fill: none; stroke: var(--ink); stroke-width: 3.6; stroke-linecap: round; }
 /* works that are made before your eyes: the words wait for them */

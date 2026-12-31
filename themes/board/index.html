@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘의 칠판</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  @font-face { font-family: "Nanum Pen Script"; src: url(chalk.woff2) format("woff2"); font-display: block; }
+  @font-face { font-family: "LXGW WenKai TC"; src: url(kai.woff2) format("woff2"); font-display: block; }
+  :root, body.dark { --ground: #22362e; --ink: #f6f3e8; --soft: rgba(246, 243, 232, .80); --red: #ffb3a8; --hot: #ffd978; --on: #26362e; --glow: #ffd36a; --halo: 0 0 calc(var(--u) * 1.4) rgba(16, 30, 24, .9), 0 0 calc(var(--u) * .4) rgba(16, 30, 24, .6); }
+  #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; } #meal { width: calc(var(--u) * 57); }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #1a2a24; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<script src="../plan.js?v=38670c7e"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script src="jeju.js?v=8c1c6304"></script>
+<script src="pen.js?v=20fe8682"></script>
+<script src="lessons.js?v=ee2e553e"></script>
+<script>
+/* The blackboard of the staff room. Every half hour another subject: the chalk draws its picture line by line, then parts of it go on moving; at the end it is wiped, and the next one comes. Eighteen subjects, in another order every day, so that between eight and five each has its turn.
+   All of it is made of strokes (pen.js) that the lessons (lessons.js) reckon out; the tooth of the slate decides where the chalk stays. The sun comes in at the window when there is one.
+   For trying things out: ?lesson=earth, ?s=200 (that many seconds of the lesson are over) */
+const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), HALF = 1800, WIPE = 9, OPEN = 15;
+const boardP = program(FULL, `
+uniform sampler2D slate, tooth; uniform float wide, T, wipe; uniform vec3 light, sun; uniform vec4 pane; varying vec2 uv;
+float bar(float x, float a, float b, float e) { return smoothstep(a - e, a + e, x) * smoothstep(b + e, b - e, x); }
+void main() {
+  vec2 p = vec2((uv.x - .5) * wide, uv.y - .5); float s = texture2D(slate, uv).r, t = texture2D(tooth, gl_FragCoord.xy / 512.).r, fine = texture2D(tooth, uv * vec2(wide, 1.) * 1.3).r; s = (s - .44) + (t - .5) * .05 + (fine - .5) * .03;
+  vec3 c = mix(vec3(.086, .152, .125), vec3(.245, .335, .295), clamp(.34 + s * 1.05, 0., 1.));
+  /* the window: four panes of light, leaning, softer the further they reach */
+  vec2 q = p - pane.xy; q = vec2(q.x + q.y * pane.z, q.y) / pane.w; float e = .035, w = bar(q.x, -.44, .44, e) * bar(q.y, -.34, .34, e) * (1. - .85 * bar(q.x, -.012, .012, e * .5)) * (1. - .85 * bar(q.y, .05, .072, e * .5)); w *= .86 + .14 * sin(q.x * 9. + T * .13) * sin(q.y * 7. - T * .11 + q.x * 4.);
+  vec3 l = light * (1.06 - .42 * dot(p, p) * 1.2 + .10 * p.y) + sun * w; c *= l;
+  /* wood around it, and the ledge for the chalk */
+  vec2 d = vec2(wide, 1.) * .5 - abs(p); float rim = min(d.x, d.y), f = .0135; c *= mix(.42, 1., smoothstep(f, f + .022, rim + (p.y > 0. ? -.004 : .004)));
+  if (rim < f) { float g = d.x < d.y ? p.x * 1.0 + p.y * .03 : p.y, along = d.x < d.y ? p.y : p.x, n = texture2D(tooth, vec2(along * .22, g * 6.)).r * .6 + texture2D(tooth, vec2(along * .9, g * 17.)).r * .4, k = rim / f; c = mix(vec3(.40, .27, .16), vec3(.62, .45, .28), n) * (.62 + .5 * sin(k * 3.0)) * l * .92; }
+  gl_FragColor = vec4(c, 1.); }`, ["at"]);
+/* what every mark of chalk goes through: the tooth, the light, the sponge */
+const DUST = `uniform sampler2D tooth; uniform float shown, wipe, alpha; uniform vec3 light, sun; varying vec2 on;
+float sponge(vec2 q) { float band = floor((.5 - q.y) * 5.) , way = mod(band, 2.) < .5 ? q.x : 1. - q.x, at = (band + way * .92 + .05 * sin(q.y * 40. + band)) / 5.; return smoothstep(wipe - .004, wipe + .022, at); }
+vec4 chalk(vec3 c, float p) { float t = texture2D(tooth, gl_FragCoord.xy / 512.).r, a = smoothstep(t * .92 - .10, t * .92 + .26, p) * (.70 + .30 * min(p, 1.)); a *= mix(.05 * step(wipe, 1.02), 1., sponge(on)); a *= alpha; return vec4(c * clamp(light * 1.04 + sun * .25, vec3(.90, .87, .82), vec3(1.12)) * a, a); }`;
+const penP = program(`attribute vec4 at; attribute vec4 how; uniform vec3 inks[18]; uniform float wide, T, sway; varying vec2 on; varying vec4 v; varying vec3 ink; varying float w;
+void main() { vec2 p = at.xy; p.y += sway * (1.1 * sin(p.x * .045 + T * .55) + .5 * sin(p.x * .083 - T * .37)); v = vec4(at.z, how.x, how.z, at.w); w = how.w; int i = int(how.y + .5); ink = inks[i]; on = vec2(p.x / 100. / wide + .5, p.y / 100.); gl_Position = vec4(p.x / 50. / wide, p.y / 50., 0., 1.); }`,
+  DUST + `uniform float gleam, px; varying vec4 v; varying vec3 ink; varying float w; void main() { if (v.y > shown) discard; float d = abs(v.x), soft = 1. - smoothstep(.45, 1., d), g = exp(-sq((v.y - gleam) / .9)); float p = v.z * mix(1., soft * 1.25, .75); if (w > .9) p *= .88 + .24 * sin(v.x * 9. + v.w * .4); gl_FragColor = chalk(min(ink * (1. + .5 * g), 1.), p * (1. + .55 * g)) ; }`, ["at", "how"]);
+const wordP = program(`attribute vec4 at; attribute vec4 how; uniform vec3 inks[18]; uniform float wide, T, sway; varying vec2 on; varying vec2 uv; varying vec4 v; varying vec3 ink;
+void main() { vec2 p = at.xy; p.y += sway * (1.1 * sin(p.x * .045 + T * .55) + .5 * sin(p.x * .083 - T * .37)); uv = at.zw; v = how; int i = int(how.y + .5); ink = inks[i]; on = vec2(p.x / 100. / wide + .5, p.y / 100.); gl_Position = vec4(p.x / 50. / wide, p.y / 50., 0., 1.); }`,
+  DUST + `uniform sampler2D pic; varying vec2 uv; varying vec4 v; varying vec3 ink; void main() { float show = smoothstep(0., .25, shown - v.x); if (show <= 0.) discard; float a = texture2D(pic, uv).r; gl_FragColor = chalk(ink, a * v.z * 1.12 * step(.02, a)) * show; }`, ["at", "how"]);
+
+/* the words of a lesson on one sheet */
+function write(words, k) {
+  const W = 2048, H = 2048, c = document.createElement("canvas"), a = c.getContext("2d"), out = []; c.width = W; c.height = H; a.fillStyle = "#000"; a.fillRect(0, 0, W, H); a.fillStyle = "#fff"; a.textBaseline = "middle"; let x = 4, y = 4, row = 0;
+  for (const w of words) { a.font = `${w.size * k}px "${w.face}", "Nanum Pen Script", Pretendard, sans-serif`; const s = w.size * k * Math.min(1, (w.most || 1e3) * k / a.measureText(w.text).width), h = Math.ceil(s * 1.5), pad = Math.ceil(s * .14); a.font = `${s}px "${w.face}", "Nanum Pen Script", Pretendard, sans-serif`; const long = Math.ceil(a.measureText(w.text).width) + pad * 2; if (x + long > W) { x = 4; y += row + 4; row = 0; } a.fillText(w.text, x + pad, y + h / 2); a.lineWidth = s * .022; a.strokeStyle = "#fff"; a.lineJoin = "round"; a.strokeText(w.text, x + pad, y + h / 2); row = Math.max(row, h);
+    const X = w.x - (long - pad * 2) / k * w.at - pad / k, Y = w.y, n = Math.max(1, Math.round(long / s * 1.4)); for (let i = 0; i < n; i++) { const p = i / n, q = (i + 1) / n, corner = (u, v) => [X + long / k * u, Y + h / k * (.5 - v), (x + long * u) / W, 1 - (y + h * v) / H, w.from + (w.to - w.from) * u, w.ink, w.p, 0]; out.push(...corner(p, 0), ...corner(p, 1), ...corner(q, 0), ...corner(q, 0), ...corner(p, 1), ...corner(q, 1)); } x += long + 4; }
+  if (y + row > H) console.warn("too many words"); return [c, new Float32Array(out)];
+}
+/* what comes down outside is drawn as well: strokes for the rain, small stars for the snow */
+function falls(b, T) {
+  const n = Math.round(46 * Math.max(wx.snow, wx.rain)), wet = wx.rain > wx.snow; b.hand = .04;
+  for (let i = 0; i < n; i++) { const q = (i * .618034) % 1, k = (T * (wet ? .34 + .1 * q : .030 + .014 * q) + i * .377) % 1, x = -86 + 172 * ((q * 7.13 + Math.floor(T * (wet ? .34 + .1 * q : .030 + .014 * q) + i * .377) * .27) % 1) + (wet ? 0 : 2.4 * Math.sin(T * .5 + i)), y = 48 - 96 * k, p = (wet ? .62 : .80) * Math.min(1, 9 * Math.min(k, 1 - k));
+    if (!free(x, y)) continue; if (wet) b.line([[x, y], [x - .5, y - 3.4]], { ink: 3, w: .34, p }); else { const r = .5 + .5 * q, a = T * .3 + i; for (let j = 0; j < 3; j++) { const c = r * Math.cos(a + j * 1.047), s = r * Math.sin(a + j * 1.047); b.line([[x - c, y - s], [x + c, y + s]], { w: .32, p }); } } }
+}
+/* the subjects of a day: in another order every day; from eight to five all eighteen */
+const SUBJECTS = Object.keys(LESSONS), order = day => { let s = day * 7919 + 13; const r = () => (s = (s * 48271) % 2147483647) / 2147483647, l = SUBJECTS.slice(); r(); r(); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+const lessonAt = d => { const m = d.getHours() * 60 + d.getMinutes(), n = Math.floor(m / 30), day = Math.floor((d.getTime() - d.getTimezoneOffset() * 6e4) / 864e5); return Q.get("lesson") || order(n < 16 ? day - 1 : day)[(n + 48 - 16) % 18]; };
+
+Promise.all([picture("board.webp"), picture("tooth.webp"), soft(document.fonts.load('40px "Nanum Pen Script"', "가")), soft(document.fonts.load('40px "LXGW WenKai TC"', "知"))]).then(([slate, tooth]) => {
+  texture(slate, 0, false); texture(tooth, 1, true);
+  const set = (u, o) => { for (const n in o) { const v = o[n]; if (u[n] === undefined) continue; if (typeof v === "number") g.uniform1f(u[n], v); else g["uniform" + v.length + "fv"](u[n], v); } }, inks = new Float32Array(INKS.reduce((a, c) => a.concat(c), [])), moving = g.createBuffer(); let up = null, came = 0, sum = null, sunAt = -1e9;
+  function lay(id) {
+    if (up) { g.deleteBuffer(up.lines); g.deleteBuffer(up.words); g.deleteTexture(up.pic); } const l = LESSONS[id], b = new Pen(); l.make(b, { moon: ASTRO.moon(now().getTime()).age }); const end = b.t; let c = b.t;
+    b.ink = 0; b.word(l.name, 1, -32.4, 4.6, { ink: 1 }); b.word(l.title, 1, -37.2, 6.6, { most: 49 }); l.note.forEach((s, i) => b.word(s, 1, -42.2 - i * 3.7, 4.2, { most: 50 }));
+    const stamp = b.words.length, [sheet, quads] = write(b.words, 13); { const a = sheet.getContext("2d"), n = 190; a.drawImage(drawEmblem(n, 6), 2048 - n - 4, 2048 - n - 4); }
+    const n = 190 / 2048, e = 4 / 2048, r = 6.9, Y = 40, mark = (u, v) => [1 + (u * 2 - 1) * r, Y + (1 - v * 2) * r, 1 - e - n + n * u, n + e - n * v, -9, 0, .96, 0]; up = { id, l, end: b.t, main: end, lines: buffer(new Float32Array(b.v)), count: b.v.length / STEP, words: buffer(new Float32Array(quads)), n: quads.length / 8, mark: buffer(new Float32Array([mark(0, 0), mark(0, 1), mark(1, 0), mark(1, 1)].reduce((a, q) => a.concat(q), []))), pic: texture(sheet, 2, false) };
+  }
+  run(T => { document.body.classList.toggle("bare", T < 1.2);
+    const wide = canvas.width / canvas.height, d = now(), id = lessonAt(d), into = Q.has("s") ? +Q.get("s") + T : (d.getTime() / 1000) % HALF, left = HALF - into; if (!up || up.id !== id) { lay(id); came = T; }
+    /* the chalk: at the pace of a hand; whoever comes in the middle sees what is there already being drawn quickly */
+    const due = into * up.end / Math.max(up.end, 170), quick = came < 1 ? (T - .6) / OPEN : 2, shown = quick < 1 ? Math.min(due, up.end) * smooth(quick) : Math.min(due, up.end + 60), wipe = left < WIPE ? (1 - left / WIPE) * 1.06 : 0, over = Math.max(0, into - Math.max(up.end, 170));
+    if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; sum = ASTRO.place(ASTRO.sun(+d), +d); } const high = sum.alt, side = sum.side, clear = (1 - smooth((wx.cloud - .45) / .4)) * (1 - wx.rain) * (1 - wx.snow), day = smooth((high + 6) / 14), low = smooth((24 - high) / 20), beam = clear * smooth((high - 1) / 6) * (1 - .3 * wx.dust);
+    const light = mix3([.60, .56, .52], mix3([.92, .97, 1.0], [1.0, .94, .86], low * clear), day).map(c => c * mix(1, .90, (1 - clear) * day)), sun = mix3([.52, .46, .36], [.72, .44, .20], low).map(c => c * beam), k = clamp((side + 90) / 180), pane = [mix(.62, -.62, k) * (wide / 1.78), -.10 + .16 * smooth((high - 5) / 50), mix(.55, -.55, k), mix(.86, .62, smooth(high / 50))];
+    g.disable(g.BLEND); let u = use(boardP, QUAD, [2]); g.uniform1i(u.slate, 0); g.uniform1i(u.tooth, 1); set(u, { wide, T: T % 3600, light, sun, pane }); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); const sway = up.l.sway ? smooth((shown - up.main) / 8) : 0, all = { wide, T: T % 3600, light, sun, shown, wipe, alpha: 1, sway, gleam: over > 8 ? ((T * 3.2) % (up.end * .5 + 30)) * 2 : -99 };
+    u = use(penP, up.lines, [4, 4]); g.uniform1i(u.tooth, 1); g.uniform3fv(u.inks, inks); set(u, all); g.drawArrays(g.TRIANGLES, 0, up.count);
+    { const b = new Pen(1 + Math.floor(T * 7) % 5); up.l.live(b, shown, T % 36000); if (!wipe) falls(b, T); if (b.v.length) { const v = new Float32Array(b.v); g.bindBuffer(g.ARRAY_BUFFER, moving); g.bufferData(g.ARRAY_BUFFER, v, g.DYNAMIC_DRAW); u = use(penP, moving, [4, 4]); g.uniform3fv(u.inks, inks); set(u, Object.assign({}, all, { shown: 1e6, gleam: -99 })); g.drawArrays(g.TRIANGLES, 0, v.length / STEP); } }
+    u = use(wordP, up.words, [4, 4]); g.uniform1i(u.tooth, 1); g.uniform1i(u.pic, 2); g.uniform3fv(u.inks, inks); set(u, all); g.drawArrays(g.TRIANGLES, 0, up.n); u = use(wordP, up.mark, [4, 4]); set(u, Object.assign({}, all, { sway: 0, wipe: 0 })); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  });
+}).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>

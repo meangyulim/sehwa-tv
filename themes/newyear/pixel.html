@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>열두 달 산책</title>
-<link rel="stylesheet" href="../common.css?v=41c37e77">
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
 <style>
   @font-face { font-family: "Galmuri9"; src: url(../fonts/galmuri9.woff2) format("woff2"); font-display: block; }
   @font-face { font-family: "Galmuri11 Bold"; src: url(../fonts/galmuri11-bold.woff2) format("woff2"); font-display: block; }
@@ -28,7 +28,7 @@
   /* the small sign on the edge of a window */
   #talk b, #meal p, #hours p, #agenda::before { position: absolute; left: calc(var(--p) * 6); top: calc(var(--p) * -6); height: calc(var(--p) * 11); padding: 0 calc(var(--p) * 5); background: var(--tag); color: var(--paper); font-size: calc(var(--p) * 7.5); line-height: calc(var(--p) * 11); font-weight: 400; box-shadow: 0 calc(var(--p) * -1) var(--line), 0 var(--p) var(--line), calc(var(--p) * -1) 0 var(--line), var(--p) 0 var(--line); white-space: nowrap; }
   #hours p { font-size: 0; } #hours p b, #meal p b { color: var(--paper); margin: 0; font-weight: 400; font-size: calc(var(--p) * 7.5); } body.dark #talk b, body.dark #meal p, body.dark #hours p, body.dark #meal p b, body.dark #hours p b { color: #232f62; }
-  #hours ol, #meal ol { grid-template-columns: repeat(8, 1fr); margin: 0 calc(var(--p) * -3); } #meal ol { grid-template-columns: repeat(6, 1fr); } #hours li, #meal li { font-size: calc(var(--p) * 7.5); line-height: calc(var(--p) * 9); } #hours svg, #meal svg { width: calc(var(--p) * 17); height: calc(var(--p) * 17); margin: calc(var(--p) * 1) auto 0; shape-rendering: crispEdges; } #hours li b, #meal li b { font-size: calc(var(--p) * 7.5); font-weight: 400; } #meal li i { margin-left: .4em; } #hours em { display: none; }
+  #hours ol, #meal ol { grid-template-columns: repeat(8, 1fr); margin: 0 calc(var(--p) * -3); } #meal ol { grid-template-columns: repeat(6, 1fr); } #hours li, #meal li { font-size: calc(var(--p) * 7.5); line-height: calc(var(--p) * 9); } #hours svg, #meal svg { width: calc(var(--p) * 17); height: calc(var(--p) * 17); margin: calc(var(--p) * 1) auto 0; shape-rendering: crispEdges; } #hours li b, #meal li b { font-size: calc(var(--p) * 7.5); font-weight: 400; } #meal li i { display: inline; height: auto; font-size: inherit; line-height: inherit; margin-left: .25em; } #hours em { display: none; }
   #meal .dishes { margin-top: calc(var(--p) * 1); font-size: calc(var(--p) * 10); line-height: calc(var(--p) * 12.5); } #meal .long .dishes, #meal .long.dishes { font-size: calc(var(--p) * 7.5); line-height: calc(var(--p) * 11); }
   #meal { opacity: 0; } #meal.on { opacity: 1; } .swap #meal.on { opacity: 0; } #hours.on { opacity: 0; } .swap #hours.on { opacity: 1; }
   .bare #talk, .bare #luck, .bare #meal.on, .bare #hours.on { opacity: 0; }
@@ -37,10 +37,10 @@
 <body data-more>
 <canvas id="scene"></canvas>
 <div id="talk"><i class="face dot"></i><b></b><p></p><u></u></div>
-<script src="../plan.js?v=f3e1fbe7"></script>
+<script src="../plan.js?v=38670c7e"></script>
 <script src="../agenda.js?v=030d889d"></script>
 <script src="../full.js?v=21eae076"></script>
-<script src="../common.js?v=95df44c5"></script>
+<script src="../common.js?v=6ef0aa15"></script>
 <script src="../art.js?v=1fc40d89"></script>
 <script src="pixel/parts.js?v=3d5a0895"></script>
 <script src="pixel/year.js?v=65c74dd8"></script>

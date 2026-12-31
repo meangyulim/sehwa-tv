@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>털실 목도리</title>
-<link rel="stylesheet" href="../common.css?v=41c37e77">
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
 <style>
   :root { --ground: #27386b; --ink: #25335f; --soft: #6c7494; --red: #c9413f; --hot: #c9413f; --on: #fffaf0; --glow: #e09a2c; --face: Jua; --bold: 400; }
   #clock { letter-spacing: 0; } #date { font-weight: 400; } #agenda li:nth-child(n+6) { display: none; }
   #when { top: calc(var(--u) * 5.4); left: calc(2vw + var(--u) * 3); } #month { top: calc(var(--u) * 6.2); left: calc(2vw + var(--u) * 38); } 
-  #hours { left: calc(2vw + var(--u) * 3); } #meal { right: calc(2vw + var(--u) * 3); } #hours, #meal { top: calc(var(--u) * 80.4); }
+  #hours { left: calc(2vw + var(--u) * 3); } #meal { right: calc(2vw + var(--u) * 3); } #hours, #meal { top: calc(var(--u) * 79.9); } #hours ol, #meal ol { margin-top: calc(var(--u) * .3); } #hours svg, #meal svg { width: calc(var(--u) * 4.2); height: calc(var(--u) * 4.2); }
   /* labels sewn on the cloth */
   .tag { position: absolute; background: #f6efde; border-radius: calc(var(--u) * 1.3); box-shadow: 0 calc(var(--u) * .5) calc(var(--u) * 1.4) rgba(8, 14, 40, .5); transition: opacity 2.5s; } .bare .tag { opacity: 0; }
   .tag::after { content: ""; position: absolute; left: calc(var(--u) * .8); top: calc(var(--u) * .8); right: calc(var(--u) * .8); bottom: calc(var(--u) * .8); border: calc(var(--u) * .24) dashed #c4b392; border-radius: calc(var(--u) * .8); }
@@ -29,10 +29,10 @@
 <canvas id="scene"></canvas>
 <div class="tag" id="t1"></div><div class="tag" id="t3"></div><div class="tag" id="t4"></div>
 <div class="tag" id="row"><b>날씨 목도리</b>날마다 한 줄, 줄의 색은 그날 기온<span id="scale"><em>추운 날</em><i></i><i></i><i></i><i></i><i></i><i></i><i></i><em>포근한 날</em></span></div><div class="tag" id="today"></div><div class="mark" id="till"></div><div id="weeks"></div>
-<script src="../plan.js?v=f3e1fbe7"></script>
+<script src="../plan.js?v=38670c7e"></script>
 <script src="../agenda.js?v=030d889d"></script>
 <script src="../full.js?v=21eae076"></script>
-<script src="../common.js?v=95df44c5"></script>
+<script src="../common.js?v=6ef0aa15"></script>
 <script src="../art.js?v=1fc40d89"></script>
 <script src="../newyear/pixel/parts.js?v=3d5a0895"></script>
 <script>
