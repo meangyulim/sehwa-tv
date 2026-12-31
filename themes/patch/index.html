@@ -8,13 +8,13 @@
 <style>
   :root, body.dark, body.eve { --ground: #efe6d3; --ink: #2a2019; --soft: rgba(42, 32, 25, .88); --red: #a32a1b; --hot: #2a2019; --on: #f7efdf; --glow: #8a4a00; --halo: 0 0 calc(var(--u) * 1) rgba(250, 242, 226, .55); }
   #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; }
-  #month { left: calc(3.2vw + calc(var(--u) * 34.1)); grid-template-columns: repeat(7, calc(var(--u) * 3.55)); } #hours p { font-size: .96em; } #hours ol { grid-template-columns: repeat(8, calc(var(--u) * 7)); }
+  #month { left: calc(3.2vw + calc(var(--u) * 34.1)); grid-template-columns: repeat(7, calc(var(--u) * 3.55)); } #hours p { font-size: .92em; } #hours li b { font-size: calc(var(--u) * 2.45); } #hours ol { grid-template-columns: repeat(8, calc(var(--u) * 7)); }
   @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #e0d5bf; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
 </style>
 </head>
 <body data-more class="bare">
 <canvas id="scene"></canvas>
-<script src="../plan.js?v=f8a0ad45"></script>
+<script src="../plan.js?v=9cbb5e0c"></script>
 <script src="../agenda.js?v=030d889d"></script>
 <script src="../full.js?v=21eae076"></script>
 <script src="../common.js?v=6ef0aa15"></script>

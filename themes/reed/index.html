@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>유리창 너머 꽃</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root, body.dark { --ground: #dfe4e6; --ink: #1b222b; --soft: rgba(27, 34, 43, .88); --red: #a3261c; --hot: #1b222b; --on: #f6f7f7; --glow: #8a4a00; --halo: 0 0 calc(var(--u) * 1.3) rgba(255, 255, 255, .8), 0 0 calc(var(--u) * .4) rgba(255, 255, 255, .6); }
+  body.eve { --ground: #3a3026; --ink: #fffaf0; --soft: rgba(255, 250, 240, .9); --red: #ffbda8; --hot: #ffdf9e; --on: #2a2018; --glow: #ffdf9e; --halo: 0 0 calc(var(--u) * 1.3) rgba(28, 18, 8, .85), 0 0 calc(var(--u) * .4) rgba(28, 18, 8, .7); }
+  #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; } #when, #month, #agenda, #hours, #meal { transition: color 1.6s, opacity 2.5s; }
+  #hours p { font-size: .94em; } #month { left: calc(3.2vw + calc(var(--u) * 34.1)); grid-template-columns: repeat(7, calc(var(--u) * 3.55)); }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #cfd5d7; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<script src="../plan.js?v=9cbb5e0c"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* Flowers of the season on a long table, seen through a window of nine panes. The three in the middle are clear; the others are reeded glass, and every reed is a lens that shows its own narrow piece of the picture, turned round. On those the words stand. One walks past very slowly: the flowers slide behind the bars, and in the reeds the colours run.
+   For trying things out: ?season=0…3 (winter to autumn) */
+const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), BARS = { x: [-.2280, .1965], y: [.2090, -.2865] };
+const glassP = program(FULL, `
+uniform sampler2D day, late, tree, sign; uniform vec3 light, sun, veil; uniform vec2 walk; uniform float wide, T, eve, shade, gleam; varying vec2 uv;
+/* the still life: tops of plants sway, the table stands */
+vec3 scene(vec2 p) { float up = smoothstep(-.06, .34, p.y); p += vec2(sin(T * .43 + p.x * 5.) * .0042 + sin(T * .91 + p.x * 13. + p.y * 5.) * .0014, sin(T * .37 + p.x * 9.) * .0010) * up; vec2 v = vec2(p.x / 1.7778, p.y) * .955 + .5; vec3 a = texture2D(day, v).rgb, b = texture2D(late, v).rgb;
+  if (eve < .99) { vec2 k = p * mat2(.94, .34, -.34, .94) * .60 + vec2(sin(T * .10), cos(T * .12)) * .015 + vec2(sin(T * .47 + p.y * 3.), sin(T * .39 + p.x * 2.6)) * .007; float l = (1. - .8 * texture2D(tree, k).r) * (1. - .75 * texture2D(tree, k * .8 + .37).g); a *= light * mix(vec3(1.), mix(vec3(.845, .850, .865), sun, l), shade * .8); } return mix(a, b, eve); }
+float line(float d, float w) { return smoothstep(.0011, -.0003, abs(d) - w); }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5); float clear_ = step(p.y, ${BARS.y[0].toFixed(4)}) * step(${BARS.y[1].toFixed(4)}, p.y); vec3 c;
+  if (clear_ > .5) { c = scene(p + walk); float s = p.x * .8 + p.y; c += veil * (.035 * smoothstep(.10, .0, abs(fract(s * .9 + .12) - .5) - .16)); }
+  else { const float W = .0205; float i = floor(p.x / W), t = fract(p.x / W) * 2. - 1.; float bend = -t * W * 2.3, far = i * W + W * .5; vec2 q = vec2(far + bend, p.y + .004 * sin(p.x * 3.)) + walk * vec2(3.4, 1.); c = scene(q) * .5 + scene(q + vec2(0., .012)) * .25 + scene(q - vec2(0., .012)) * .25;
+    /* glass of its own: a little milk in it, light on the left of every reed, a dark seam between two */
+    c = mix(c, veil, .30); float e = abs(t); c *= 1. - .17 * smoothstep(.80, 1., e); c += veil * (.16 * exp(-sq((t + .52) * 6.)) + .07 * exp(-sq((t - .60) * 8.))); }
+  /* the emblem: brass, let into the glass */
+  vec2 m = (p - vec2(${((BARS.x[0] + BARS.x[1]) / 2).toFixed(4)}, .3560)) / .1080; float r = length(m); if (r < 1.12) { float w = .012, s0 = texture2D(sign, m * .5 + .5).r, s1 = texture2D(sign, (m + vec2(-.020, .024)) * .5 + .5).r, s2 = texture2D(sign, (m + vec2(-.045, .06)) * .5 + .5).r; c = mix(c, c * .62, max(0., s2 - s0) * .8); float br = .5 + .5 * sin(m.y * 230. + sin(m.x * 9.) * 1.5); vec3 brass = mix(vec3(.66, .47, .19), vec3(.80, .60, .28), br * .35 + .4 * (m.y * .5 + .5)); brass = mix(brass, vec3(1., .90, .62), exp(-sq((m.x + m.y * .5 - gleam) * 2.6)) * .75); brass *= mix(vec3(.86) + light * .16, vec3(.86, .74, .58), eve); brass += (s0 - s1) * .35; c = mix(c, brass, s0); }
+  /* the bars: thin, of dark bronze, with light along their upper and left edges */
+  vec2 bx = vec2(p.x - (${BARS.x[0]}), p.x - ${BARS.x[1]}), by = vec2(p.y - ${BARS.y[0]}, p.y - (${BARS.y[1]})); const float B = .0052; float dx = abs(bx.x) < abs(bx.y) ? bx.x : bx.y, dy = abs(by.x) < abs(by.y) ? by.x : by.y; c *= 1. - .30 * smoothstep(.022, .0, abs(dx - .006)) * step(B, abs(dx)) - .30 * smoothstep(.022, .0, abs(dy + .006)) * step(B, abs(dy));
+  float a = max(line(dx, B), line(dy, B)); if (a > 0.) { float z = abs(dx) < abs(dy) ? -dx / B : dy / B; if (abs(dy) < B) z = dy / B; vec3 b = mix(vec3(.150, .125, .105), vec3(.40, .335, .27), smoothstep(.45, .95, z)) * mix(vec3(1.) * .75 + light * .3, vec3(.75, .62, .50), eve); c = mix(c, b, a); }
+  gl_FragColor = vec4(c, 1.); }`, ["at"]);
+const quarter = d => { const m = d.getMonth() + d.getDate() / 31; return m >= 2 && m < 5 ? 1 : m >= 5 && m < 8.6 ? 2 : m >= 8.6 && m < 11 ? 3 : 0; }, MILK = [[.86, .89, .92], [.95, .91, .88], [.88, .94, .93], [.94, .89, .81]], LATE = [[.40, .34, .28], [.42, .34, .27], [.36, .34, .26], [.42, .31, .20]];
+(() => { const season = Q.has("season") ? +Q.get("season") : quarter(now()); return Promise.all([`${season}.webp`, `${season}n.webp`, "../stitch/shade.webp"].map(picture)).then(all => {
+  all.forEach((img, i) => texture(img, i, i === 2, g.RGB)); texture(drawEmblem(640, 5), 3, false, g.RGB); let sunAt = -1e9, place = null;
+  run(T => {
+    document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); }
+    const eve = Math.max(tried && tried.night ? 1 : 0, smooth((2 - place.alt) / 8)), dull = clamp(wx.cloud * .9 + wx.rain * .4 + wx.dust * .3), low = 1 - smooth((place.alt - 2) / 22), sunny = smooth((place.alt - 1) / 7) * (1 - dull), light = mix3(mix3([1.0, .99, .97], [1.0, .93, .84], low), [.90, .925, .96], dull), sun = mix3([1.07, 1.05, .99], [1.10, .98, .80], low), veil = mix3(mix3(MILK[season], [.84, .87, .90], dull * .6), LATE[season], eve); document.body.classList.toggle("eve", eve > .5);
+    const u = use(glassP, QUAD, [2]); g.disable(g.BLEND); ["day", "late", "tree", "sign"].forEach((n, i) => g.uniform1i(u[n], i)); g.uniform3fv(u.light, light); g.uniform3fv(u.sun, sun); g.uniform3fv(u.veil, veil); g.uniform2f(u.walk, .016 * Math.sin(T * .085) + .004 * Math.sin(T * .21), .004 * Math.sin(T * .067)); g.uniform1f(u.wide, wide); g.uniform1f(u.T, T % 7200); g.uniform1f(u.eve, eve); g.uniform1f(u.shade, sunny); g.uniform1f(u.gleam, -3 + (T % 12) / 12 * 9); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    drawFall(T % 3600, [1, 1, 1], [.62, .74, .84]);
+  }); }); })().catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
