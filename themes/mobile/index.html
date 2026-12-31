@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>일정 모빌</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root, body.dark { --ground: #ece7dc; --ink: #1f2126; --soft: rgba(31, 33, 38, .84); --red: #b8301f; --hot: #1f2126; --on: #f4f0e6; --glow: #8a4a00; --halo: none; }
+  body.eve { --ground: #2a2724; --ink: #fff8ea; --soft: rgba(255, 248, 234, .86); --red: #ff9d86; --hot: #ffd98c; --on: #2a2420; --glow: #ffd98c; }
+  #clock { letter-spacing: -.04em; } #when, #month, #hours, #meal { transition: color 1.6s, opacity 2.5s; }
+  /* the plates of the mobile say the calendar of the school */
+  #agenda { color: transparent; text-shadow: none; } #agenda * { color: transparent !important; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #d9d2c4; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<script src="../plan.js?v=53740575"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* A mobile in front of a wall. Its plates are what lies ahead: the nearer the day, the larger the plate, and the more it weighs; every rod hangs where its two ends are in balance. The air of the room turns the rods, each at its own pace, and the light of the hour throws their shadows on the wall. */
+const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
+const PAINT = { red: ["#d23a26", "#fff6e6"], black: ["#24262c", "#fbf5e8"], gold: ["#e8a722", "#241d10"], blue: ["#24539c", "#fbf5e8"], white: ["#f7f3e8", "#24262c"] };
+/* cells of the sheet: first the plates as painted, below them the same shapes, soft, for the shadows */
+const SHEET = 2048, CW = 512, CH = 341, cell = i => [(i % 4) * CW, Math.floor(i / 4) * CH], PLATES = 9;
+const FORMS = [
+  a => { a.moveTo(.06, .52); a.bezierCurveTo(.02, .10, .30, .02, .58, .06); a.bezierCurveTo(.90, .10, .99, .32, .96, .56); a.bezierCurveTo(.93, .90, .66, .97, .42, .95); a.bezierCurveTo(.18, .93, .08, .80, .06, .52); },
+  a => { a.moveTo(.03, .40); a.bezierCurveTo(.08, .08, .34, .06, .55, .05); a.bezierCurveTo(.82, .04, .98, .16, .97, .44); a.bezierCurveTo(.96, .78, .76, .96, .50, .95); a.bezierCurveTo(.20, .94, -.01, .74, .03, .40); },
+  a => { a.moveTo(.04, .60); a.bezierCurveTo(.05, .28, .22, .05, .48, .05); a.bezierCurveTo(.80, .05, .97, .28, .97, .52); a.bezierCurveTo(.97, .82, .80, .95, .52, .95); a.bezierCurveTo(.24, .95, .03, .90, .04, .60); },
+  a => { a.moveTo(.05, .34); a.bezierCurveTo(.14, .03, .46, .06, .70, .07); a.bezierCurveTo(.95, .08, 1.0, .40, .94, .64); a.bezierCurveTo(.86, .94, .58, .95, .36, .94); a.bezierCurveTo(.10, .93, -.01, .62, .05, .34); }];
+/* petals: long drops of steel */
+const DROP = a => { a.moveTo(.50, .03); a.bezierCurveTo(.74, .16, .90, .46, .80, .74); a.bezierCurveTo(.72, .96, .34, 1.02, .22, .80); a.bezierCurveTo(.08, .54, .26, .20, .50, .03); };
+function things(d) {
+  const k = key(d), say = q => `${+q.slice(5, 7)}월 ${+q.slice(8)}일`, list = AGENDA.filter(a => a[1] >= k).slice(0, 5).map(([a, b, name]) => ({ a, name, when: a === b ? say(a) : `${+a.slice(5, 7)}.${+a.slice(8)} – ${+b.slice(5, 7)}.${+b.slice(8)}`, left: a <= k ? (b === k ? "오늘" : `${apart(k, b)}일 남음`) : apart(k, a) === 1 ? "내일" : `${apart(k, a)}일 뒤` })); for (const t of TERMS) if (list.length < 5 && t[0] >= k) list.push({ a: t[0], name: t[1], when: say(t[0]), left: t[0] === k ? "오늘" : apart(k, t[0]) === 1 ? "내일" : `${apart(k, t[0])}일 뒤` }); return list.sort((p, q) => p.a < k && q.a < k ? 0 : p.a < q.a ? -1 : 1);
+}
+/* the tree: a rod hangs from a wire (drop), l and r are its arms and what hangs there */
+const TREE = { at: [.045, .5], drop: .085, l: [.150, { drop: .030, plate: 0, w: .215, h: .215 }], r: [.300, { drop: .055, l: [.215, { drop: .285, l: [.375, { drop: .040, l: [.330, { drop: .030, plate: 3, w: .270, h: .160 }], r: [.260, { drop: .085, l: [.235, { drop: .022, plate: 4, w: .245, h: .145 }], r: [.215, { drop: .030, plate: 5, w: .235, h: .140 }] }] }], r: [.330, { drop: .035, plate: 2, w: .290, h: .172 }] }], r: [.330, { drop: .045, plate: 1, w: .330, h: .195, below: { drop: .035, l: [.085, { drop: .012, plate: 6, w: .070, h: .106 }], r: [.075, { drop: .025, l: [.052, { drop: .012, plate: 7, w: .060, h: .090 }], r: [.062, { drop: .020, plate: 8, w: .052, h: .080 }] }] } }] }] };
+const wallP = program(FULL, `
+uniform sampler2D grain; uniform vec3 wall, lit; uniform vec4 beam; uniform float wide, eve, T; varying vec2 uv;
+float pane(vec2 p) { vec2 q = vec2(p.x - p.y * beam.x, p.y * beam.y + p.x * .10), f = q * vec2(3.1, 2.5) + beam.zw, b = abs(f) - vec2(.98, .98); float in_ = smoothstep(.05, -.05, max(b.x, b.y)), bar = smoothstep(.030, .075, abs(f.x)) * smoothstep(.030, .075, abs(f.y - .20)); return in_ * bar; }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5); float n = texture2D(grain, p * .9).r * .5 + texture2D(grain, p * 3.7).r * .5 - .5, m = texture2D(grain, p * 9. + .3).r - .5; vec3 c = wall * (1. + n * .045 + m * .030) * (1. - .10 * dot(p, p) + .05 * p.y); c += lit * pane(p + vec2(.004 * sin(T * .3), 0.)) * (1. + m * .06);
+  float r = length((p - vec2(.12, .20)) * vec2(.72, 1.)); c = mix(c, c * mix(.42, 1.40, exp(-r * r * 3.0)), eve); gl_FragColor = vec4(c, 1.); }`, ["at"]);
+const plateP = program(`attribute vec2 at; attribute vec2 st; attribute vec4 how; uniform float wide; varying vec2 v; varying vec4 h; void main() { v = st; h = how; gl_Position = vec4(at.x * 2. / wide, at.y * 2., 0., 1.); }`, `uniform sampler2D sheet; uniform vec3 ink, light; varying vec2 v; varying vec4 h; void main() { vec4 t = texture2D(sheet, v); if (h.x < 0.) { gl_FragColor = vec4(ink, 1.) * t.a * h.y; return; } vec3 c = t.rgb * light * (h.x + h.w * h.z) + vec3(1.) * pow(max(0., 1. - abs(h.w - h.y) * 1.5), 3.) * .055 * light; gl_FragColor = vec4(c, 1.) * t.a; }`, ["at", "st", "how"]);
+const wireP = program(`attribute vec4 at; attribute vec4 tone; uniform float wide; varying float s; varying vec4 c; void main() { s = at.z; c = tone; gl_Position = vec4(at.x * 2. / wide, at.y * 2., 0., 1.); }`, `varying float s; varying vec4 c; void main() { float soft = c.a < .9 ? .1 : .55; gl_FragColor = vec4(c.rgb * (1. + .5 * step(.9, c.a) * smoothstep(.6, .0, abs(s + .3))), 1.) * c.a * smoothstep(1., soft, abs(s)); }`, ["at", "tone"]);
+function paint(c, d) {
+  const a = c.getContext("2d"); a.setTransform(1, 0, 0, 1, 0, 0); a.clearRect(0, 0, SHEET, SHEET); const list = things(d), colours = ["white", "red", "black", "gold", "blue", "red", "gold", "red", "black"], M = 26, W_ = CW - 2 * M, H_ = CH - 2 * M;
+  for (const soft of [0, 1]) for (let i = 0; i < PLATES; i++) {
+    const [x, y0] = cell(i), y = y0 + (soft ? 3 * CH : 0), col = PAINT[colours[i]]; a.save(); a.beginPath(); a.rect(x, y, CW, CH); a.clip(); const path = () => { a.save(); a.translate(x + M, y + M); a.scale(W_, H_); a.beginPath(); if (i === 0) { a.ellipse(.5, .5, .5, .5, 0, 0, TAU); } else (i > 5 ? DROP : FORMS[(i - 1) % 4])(a); a.restore(); };
+    if (soft) { a.shadowColor = "#000"; a.shadowBlur = i > 5 ? 26 : 17; a.shadowOffsetX = SHEET * 2; a.translate(-SHEET * 2, 0); path(); a.fillStyle = "#000"; a.fill(); a.restore(); continue; }
+    path(); a.fillStyle = col[0]; a.fill(); a.clip(); const e = a.createLinearGradient(x, y + M, x, y + CH - M); e.addColorStop(0, "rgba(255,255,255,.16)"); e.addColorStop(.35, "rgba(255,255,255,0)"); e.addColorStop(1, "rgba(0,0,0,.14)"); a.fillStyle = e; a.fillRect(x, y, CW, CH);
+    if (i === 0) { a.translate(x + CW / 2, y + CH / 2); a.scale(W_ / 2 / EMBLEM.r, H_ / 2 / EMBLEM.r); a.translate(-EMBLEM.x, -EMBLEM.y); a.fillStyle = a.strokeStyle = "#24539c"; a.lineWidth = 4.2; a.beginPath(); a.arc(EMBLEM.x, EMBLEM.y, 88, 0, TAU); a.stroke(); a.beginPath(); a.arc(109.7, 57.6, 17.4, 0, TAU); a.fill(); a.fill(new Path2D(EMBLEM.book)); a.fill(new Path2D(EMBLEM.name)); }
+    else if (i < 6 && list[i - 1]) { const t = list[i - 1], big = i === 1, X = x + CW / 2, Y = y + CH / 2; a.fillStyle = col[1]; a.textAlign = "center"; a.textBaseline = "middle"; const words = t.name.length > 7 && t.name.includes(" ") ? (q => { let best = 0; q.forEach((w, j) => { if (j && Math.abs(q.slice(0, j).join(" ").length - q.slice(j).join(" ").length) <= Math.abs(q.slice(0, best || 1).join(" ").length - q.slice(best || 1).join(" ").length)) best = j; }); return [q.slice(0, best || 1).join(" "), q.slice(best || 1).join(" ")]; })(t.name.split(" ")) : [t.name]; let size = words.length > 1 ? 60 : 78; a.font = `700 ${size}px Pretendard, sans-serif`; const most = Math.max(...words.map(w => a.measureText(w).width)); if (most > W_ * .82) size *= W_ * .82 / most; a.font = `700 ${size}px Pretendard, sans-serif`; words.forEach((w, j) => a.fillText(w, X, Y + (j - (words.length - 1) / 2) * size * 1.12)); const up = words.length * size * .56 + 26; a.font = "500 39px Pretendard, sans-serif"; a.fillText(t.when, X, Y - up); a.font = "700 41px Pretendard, sans-serif"; a.fillText(t.left, X, Y + up + 2); }
+    a.restore();
+  }
+}
+Promise.all([picture("../sky/noise.webp"), soft(document.fonts.load("700 40px Pretendard", "정시 원서 접수 방과후학교 월일뒤남음0123456789")), soft(document.fonts.load("500 40px Pretendard", "월일0123456789"))]).then(([grain]) => {
+  texture(grain, 1, true, g.RGB); const c = document.createElement("canvas"); c.width = c.height = SHEET; let day = "", sheet = null, sunAt = -1e9, place = null; const pour = {}, send = (n, v) => { const b = pour[n] || (pour[n] = g.createBuffer()); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, new Float32Array(v), g.DYNAMIC_DRAW); return b; };
+  run(T => {
+    document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (key(d) !== day) { day = key(d); paint(c, d); if (sheet) g.deleteTexture(sheet); sheet = texture(c, 0, false, g.RGBA); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); }
+    if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); } const night = Math.max(tried && tried.night ? 1 : 0, smooth((2 - place.alt) / 8)), dull = clamp(wx.cloud * .9 + wx.rain * .4 + wx.dust * .3), low = 1 - smooth((place.alt - 2) / 24), sunny = smooth((place.alt - 1) / 7) * (1 - dull) * (1 - night); document.body.classList.toggle("eve", night > .5);
+    const side = clamp(place.side / 90, -1, 1), wall = mix3(mix3([.835, .815, .770], [.760, .765, .765], dull), [.300, .262, .222], night), lit = mix3([.150, .130, .090], [.165, .105, .040], low).map(q => q * sunny), light = mix3(mix3([.98, .97, .95], [.90, .91, .93], dull), [.96, .82, .64], night), dir = night > .5 ? [.10, -.30] : [mix(.20, .42, Math.abs(side)) * (side > 0 ? -1 : 1), -.30 - .08 * low], ink = mix3([.17, .15, .14], [.05, .035, .025], night), dark_ = mix(mix(.34, .20, dull), .55, night);
+    g.disable(g.BLEND); let u = use(wallP, QUAD, [2]); g.uniform1i(u.grain, 1); g.uniform1f(u.wide, wide); g.uniform1f(u.T, T % 3600); g.uniform1f(u.eve, night); g.uniform3fv(u.wall, wall); g.uniform3fv(u.lit, lit); g.uniform4f(u.beam, side * .55, .86, -.35 + side * .5, -.10 + low * .25); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    const plates = [], wires = [], shades = [], lines = []; let n = 0; const WALL = .30, show = p => { const s = 1 / (1 - p[2] * .16); return [p[0] * s, (p[1] - .02) * s + .02]; }, cast = p => { const k = WALL + p[2]; return [p[0] + dir[0] * k, p[1] + dir[1] * k]; };
+    const line = (p, q, w) => { for (const [f, into, W, tone] of [[show, wires, w, [...mix3([.10, .10, .11], [.62, .50, .36], night), 1]], [cast, lines, w * 2.6, [...ink, dark_ * .55]]]) { const a = f(p), b = f(q), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = -(b[1] - a[1]) / l * W, y = (b[0] - a[0]) / l * W; for (const [o, s] of [[a, -1], [a, 1], [b, -1], [a, 1], [b, -1], [b, 1]]) into.push(o[0] + x * s, o[1] + y * s, s, 0, ...tone); } };
+    /* the air: slow turns, no two alike */
+    const air = (i, big) => big * (Math.sin(T * (.105 + .017 * (i * 7 % 5)) + i * 2.1) * .62 + Math.sin(T * (.047 + .011 * (i * 3 % 4)) + i * 4.7) * .5);
+    const hang = (o, p, turn, deep) => { const i = n++; let q = [p[0] + .004 * Math.sin(T * .5 + i), p[1] - o.drop, p[2]]; line(p, q, .0011);
+      if (o.plate !== undefined) { const small = o.plate > 5, yaw = small ? T * (.16 + .05 * (o.plate - 6)) * (o.plate % 2 ? 1 : -1) + air(i, .8) : air(i, o.plate === 0 ? .46 : .40) + turn * .22, cy = Math.cos(yaw), sy = Math.sin(yaw), w = o.w / 2 * CW / (CW - 52), h = o.h / 2 * CH / (CH - 52), M = [q[0], q[1] - o.h / 2, q[2]], [cx, cyy] = cell(o.plate), swing = .018 * Math.sin(T * .43 + i * 1.7), pts = [[-1, -1], [1, -1], [-1, 1], [1, -1], [-1, 1], [1, 1]], at_ = (x, y) => { const X = x * w * cy, Z = x * w * sy, Y = y * h; return [M[0] + X * Math.cos(swing) - Y * Math.sin(swing), M[1] + Y * Math.cos(swing) + X * Math.sin(swing), M[2] + Z]; };
+        const face = .80 + .22 * Math.max(0, cy * .8 + sy * (dir[0] < 0 ? .6 : -.6)); for (const [x, y] of pts) { const st = (sx, sy_) => [(cx + (sx * .5 + .5) * CW) / SHEET, 1 - (sy_ + (.5 - y * .5) * CH) / SHEET], back_ = small || cy > 0 ? 1 : -1, a = show(at_(x, y)), b = cast(at_(x * 1.0, y)); plates.push(...a, ...st(x * back_, cyy), face, clamp(sy * 2.2, -1, 1), .10 * sy, x); shades.push(...b, ...st(x * back_, cyy + 3 * CH), -1, dark_, 0, 0); }
+        if (o.below) hang(o.below, [M[0], M[1] - o.h / 2 * .92, M[2]], yaw, deep + 1); return; }
+      /* a rod: bent a little, turning about its wire */
+      const yaw = turn * .35 + air(i, [.30, .34, .40, .42, .46, .7, .9][Math.min(6, deep)]), tilt = .016 * Math.sin(T * .31 + i * 2.3), end = s => { const L = s < 0 ? o.l[0] : o.r[0]; return [q[0] + s * L * Math.cos(yaw), q[1] + s * L * tilt - L * .035, q[2] + s * L * Math.sin(yaw) * .8]; };
+      for (const s of [-1, 1]) { const e = end(s), k = [0, 1, 2, 3, 4, 5, 6].map(j => { const t = j / 6; return [mix(q[0], e[0], t), mix(q[1], e[1], t) + .028 * (s < 0 ? o.l[0] : o.r[0]) * 4 * t * (1 - t), mix(q[2], e[2], t)]; }); for (let j = 1; j < k.length; j++) line(k[j - 1], k[j], .0020); hang(s < 0 ? o.l[1] : o.r[1], e, yaw, deep + 1); } };
+    hang(TREE, [...TREE.at, 0], 0, 0);
+    const drawP = (v, name) => { const w = use(plateP, send(name, v), [2, 2, 4]); g.uniform1i(w.sheet, 0); g.uniform1f(w.wide, wide); g.uniform3fv(w.ink, ink); g.uniform3fv(w.light, light); g.drawArrays(g.TRIANGLES, 0, v.length / 8); }, drawW = (v, name) => { const w = use(wireP, send(name, v), [4, 4]); g.uniform1f(w.wide, wide); g.drawArrays(g.TRIANGLES, 0, v.length / 8); };
+    drawW(lines, "lines"); drawP(shades, "shades"); drawW(wires, "wires"); drawP(plates, "plates"); drawFall(T % 3600, night > .5 ? [1, 1, 1] : [.80, .84, .90], [.50, .58, .68]);
+  });
+}).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
