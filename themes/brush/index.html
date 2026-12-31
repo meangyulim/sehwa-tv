@@ -9,6 +9,7 @@
   :root, body.dark { --ground: #3d5f7d; --ink: #fffaf0; --soft: rgba(255, 250, 240, .96); --red: #ffc4b0; --hot: #ffe39c; --on: #24384c; --glow: #ffe39c; --halo: 0 0 calc(var(--u) * 1.1) rgba(12, 24, 44, .75), 0 0 calc(var(--u) * .35) rgba(12, 24, 44, .6); }
   #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; }
   @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #22303c; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+  @media (min-aspect-ratio: 184/100) { html { background: #46535f; } body { position: absolute; left: 50%; top: 0; width: 177.78vh; height: 100vh; margin-left: -88.89vh; background: none; overflow: visible; } }
 </style>
 </head>
 <body data-more class="bare">

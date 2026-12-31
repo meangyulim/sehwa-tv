@@ -24,8 +24,9 @@
   #moon { right: 3.2vw; width: calc(var(--u) * 19); top: calc(var(--u) * 69.2); text-align: center; font-size: calc(var(--u) * 2.25); line-height: 1.4; } #moon b { display: block; }
   #hours, #meal { font-family: "Gowun Batang", serif; } #hours { top: calc(var(--u) * 79.6); border-top: calc(var(--u) * .14) solid var(--rule); padding-top: calc(var(--u) * 1.1); width: calc(var(--u) * 51); } #hours p { font-size: 0; } #hours p b { font-size: calc(var(--u) * 2.5); } #hours ol { grid-template-columns: repeat(8, 1fr); margin: calc(var(--u) * .2) 0 0; } #hours li, #meal li, #hours li b, #meal li b { font-family: Pretendard, sans-serif; } #hours li, #meal li { font-size: calc(var(--u) * 2.05); } #hours li b, #meal li b { font-size: calc(var(--u) * 2.4); } #hours svg, #meal svg { width: calc(var(--u) * 4.2); height: calc(var(--u) * 4.2); margin: 0 auto; }
   #meal { top: calc(var(--u) * 79.6); width: calc(var(--u) * 47.7); border-top: calc(var(--u) * .14) solid var(--rule); padding-top: calc(var(--u) * 1.1); } #meal ol { margin-top: calc(var(--u) * .2); } #meal .dishes { font-size: calc(var(--u) * 2.5); line-height: 1.5; margin-top: calc(var(--u) * .5); }
-  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #cfc8b8; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } #sky { position: absolute; left: 0; } }
-  @media (orientation: portrait) { #sky { position: absolute; left: 0; } }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #cfc8b8; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } #sky { top: calc(50% - 16.14vw); } }
+  @media (orientation: portrait) { #sky { top: calc(50% - 28.02vw); } }
+  @media (min-aspect-ratio: 184/100) { html { background: #cfc8b8; } body { position: absolute; left: 50%; top: 0; width: 177.78vh; height: 100vh; margin-left: -88.89vh; background: none; overflow: visible; } #sky { right: calc(50vw - 83.2vh); } }
 </style>
 </head>
 <body data-more class="bare">
