@@ -85,6 +85,7 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/star/`: seven kinds of stars for seven weekdays, O B A F G K M: the surface of a star of that kind with its light spread out from 385 to 745 nanometres, dark lines at the true places of hydrogen, helium, calcium, sodium, magnesium, iron and titanium oxide
 - `themes/thin/`: seven rocks for seven weekdays, ground to three hundredths of a millimetre and seen between crossed polarisers; the colours are worked out wavelength by wavelength from how far each grain holds the light back, and every grain goes dark four times in a turn
 - `themes/soap/`: a soap bubble an hour, its colours worked out from the thickness of its skin
+- `themes/suns/`: the figure of eight the sun draws in a year, for twelve hours of the day over Seoul
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms

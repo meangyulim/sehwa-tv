@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>해가 그리는 8자</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root { --ground: #2e5f87; --ink: #fffdf6; --soft: rgba(255, 253, 246, .95); --red: #ffcab8; --hot: #ffe39c; --on: #1f3a52; --glow: #ffe39c; --halo: 0 0 calc(var(--u) * 1.2) rgba(12, 30, 48, .55); }
+  #agenda li:nth-child(n+5) { display: none; }
+  #tell { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 5.6); text-align: center; transform: translateX(-1.57vh); color: var(--soft); font: 500 calc(var(--u) * 2.1)/1.6 Pretendard, sans-serif; text-shadow: var(--halo); transition: opacity 2.5s; } #tell b { display: block; color: var(--ink); font-size: calc(var(--u) * 3.3); line-height: 1.35; letter-spacing: -.01em; }
+  #marks { position: absolute; left: 50%; top: 50%; width: 0; height: 0; color: var(--ink); font: 600 calc(var(--u) * 1.7)/1 Pretendard, sans-serif; text-shadow: var(--halo); transition: opacity 2.5s; } #marks i { position: absolute; font-style: normal; width: calc(var(--u) * 12); margin: calc(var(--u) * -.85) 0 0 calc(var(--u) * -6); text-align: center; opacity: .80; } #marks i.now { color: var(--hot); opacity: 1; font-weight: 800; } #marks i.arc { font-size: calc(var(--u) * 1.6); opacity: .92; } .bare #tell, .bare #marks { opacity: 0; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #14283a; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<div id="tell"></div><div id="marks"></div>
+<script src="../plan.js?v=d7bd376c"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* Look at the sun at the same hour every day of a year and it draws an eight. Here are the eights of seven in the morning to six in the evening as they stand over Seoul: from left to right the compass, east to west, upward the height above the ground. The twelve small suns are those of today; the large one is where it is now */
+const CX = -.0157, GY = -.262, AX = .0073, AY = .0058, FIRST = 7, MANY = 12, spot = (side, alt) => [CX + side * AX, GY + alt * AY];
+const backP = program(FULL, `uniform sampler2D noi, seal; uniform float wide, T, day, gold, dull; uniform vec3 star; varying vec2 uv; float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n1(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return texture2D(noi, (i + f + .5) / 256.).r; }
+float hills(float x, float k) { return n1(vec2(x * 2.3 + k * 9.1, k * 5.)) * .55 + n1(vec2(x * 6.1 + k * 3.7, k * 8.)) * .28 + n1(vec2(x * 17. + k, k * 3.)) * .10 + n1(vec2(x * 60. + k, k * 11.)) * .03; }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5), o = p - star.xy; float v = smoothstep(-.30, .52, p.y), r = length(o);
+  vec3 top = mix(vec3(.0050, .0095, .026), vec3(.030, .118, .245), day), low = mix(vec3(.017, .033, .070), vec3(.225, .415, .505), day); top = mix(top, vec3(.058, .080, .150), gold * .7); low = mix(low, vec3(.560, .235, .110), gold); vec3 c = mix(low, top, pow(v, .62)); float y = dot(c, vec3(.3, .55, .15)); c = mix(c, y * vec3(.90, .98, 1.06), dull * .72);
+  float up = star.z * (1. - .85 * dull); vec3 warm = mix(vec3(1., .93, .74), vec3(1., .56, .25), gold); c += warm * up * (.20 * exp(-r * r * 13.) + .34 * exp(-r * r * 210.)); c = mix(c, warm * 1.15 + .08, smoothstep(.0172, .0152, r) * star.z * (1. - .55 * dull)); c += vec3(.42, .50, .66) * (1. - day) * smoothstep(.9972, 1., h2(floor(gl_FragCoord.xy / 2.))) * smoothstep(-.1, .4, p.y) * (.6 + .4 * sin(T * .7 + h2(floor(gl_FragCoord.xy / 2.) + 3.) * 40.));
+  for (int i = 0; i < 3; i++) { float k = float(i), h = -.262 - .006 * k + (hills(p.x + 3., k + 1.) - .52) * (.052 - .012 * k); vec3 land = mix(mix(vec3(.012, .020, .036), vec3(.080, .165, .205), day), low * .30, gold * .5) * (1. - .30 * k); land *= 1. - .35 * smoothstep(0., -.20, p.y + .27); c = mix(c, land, smoothstep(-.0010, .0010, h - p.y)); }
+  { vec2 z = (p - vec2(-.0157, .3560)) / .1060 / 2.; if (max(abs(z.x), abs(z.y)) < .5) c = mix(c, vec3(.985, .968, .92), texture2D(seal, z + .5).r); } gl_FragColor = vec4(sqrt(clamp(c, 0., 1.)) + (h2(gl_FragCoord.xy) - .5) / 200., 1.); }`, ["at"]);
+const dotP = program(`attribute vec4 at; uniform float wide, high, T, hour, turn, day, size, kind; varying vec2 v; void main() { float near = 1. - smoothstep(.35, 1., abs(at.z - hour)), w = abs(fract(at.w - turn + .5) - .5); float run = exp(-w * w * 420.); v.x = kind < .5 ? mix(.40, .86, near) + .60 * run : kind < 1.5 ? .34 : mix(.72, 1., near); v.y = near; float s = kind < .5 ? size * (1. + .30 * near + .75 * run) : kind < 1.5 ? size : size * (1. + .25 * near); gl_PointSize = s * high; gl_Position = vec4(at.x / wide * 2., at.y * 2., 0., 1.); }`, `precision highp float; uniform vec3 ink, hot; uniform float kind; varying vec2 v; void main() { float r = length(gl_PointCoord - .5) * 2.; float a = kind < 1.5 ? smoothstep(1., .45, r) : smoothstep(.46, .36, r) + .34 * exp(-r * r * 5.) * smoothstep(1., .7, r); a = clamp(a, 0., 1.) * min(1., v.x); vec3 c = mix(ink, hot, kind < 1.5 ? v.y : .8); gl_FragColor = vec4(sqrt(c) * a, a); }`, ["at"]);
+(() => { const c = new Uint8Array(256 * 256 * 4); seed = 5; for (let i = 0; i < c.length; i++) c[i] = rnd() * 256; const t = g.createTexture(); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 256, 256, 0, g.RGBA, g.UNSIGNED_BYTE, c); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.REPEAT], [g.TEXTURE_WRAP_T, g.REPEAT]].forEach(a => g.texParameteri(g.TEXTURE_2D, a[0], a[1])); })();
+const at_ = (y, m, d, h) => Date.UTC(y, m, d, h - 9), dayN = (y, m, d) => (Date.UTC(y, m, d) - Date.UTC(y, 0, 1)) / 864e5; const many = {}; const store = (name, list) => { const o = many[name] || (many[name] = { b: buffer(new Float32Array(4)), n: 0 }); g.bindBuffer(g.ARRAY_BUFFER, o.b); g.bufferData(g.ARRAY_BUFFER, new Float32Array(list), g.STATIC_DRAW); o.n = list.length / 4; };
+const lay = d => { const y = d.getFullYear(), L = [], A = [], N = [], low = []; for (let h = FIRST; h < FIRST + MANY; h++) { let best = null; for (let i = 0; i < 122; i++) { const t = Date.UTC(y, 0, 1, h - 9) + i * 3 * 864e5, s = ASTRO.place(ASTRO.sun(t), t); if (s.alt < .8) continue; const p = spot(s.side, s.alt); L.push(p[0], p[1], h, i * 3 / 365.25); if (!best || p[1] < best[1]) best = p; } low.push([h, best]); const t = at_(y, d.getMonth(), d.getDate(), h), s = ASTRO.place(ASTRO.sun(t), t); if (s.alt > .8) N.push(...spot(s.side, s.alt), h, 0); }
+  const marks = low.filter(q => q[1]).map(q => [q[0] + "시", q[1][0], Math.max(-.279, q[1][1] - .021), q[0]]); [[5, 21, "하지", .018], [2, 21, "춘분·추분", .017], [11, 22, "동지", .017]].forEach(q => { let top = null; for (let k = 0; k <= 15 * 15; k++) { const t = at_(y, q[0], q[1], 5) + k * 4 * 6e4, s = ASTRO.place(ASTRO.sun(t), t), p = spot(s.side, s.alt); if (s.alt < .8) continue; if (k % 2 === 0) A.push(p[0], p[1], -9, 0); if (!top || p[1] > top[1]) top = p; } marks.push([q[2], top[0], top[1] + q[3], 0]); }); for (let k = 0; k <= 15 * 30; k++) { const t = at_(y, d.getMonth(), d.getDate(), 5) + k * 2 * 6e4, s = ASTRO.place(ASTRO.sun(t), t); if (s.alt > .8) A.push(...spot(s.side, s.alt), -9, 1); }
+  store("loops", L); store("arcs", A); store("today", N); $("marks").innerHTML = marks.map(m => `<i ${m[3] ? `data-h="${m[3]}"` : 'class="arc"'} style="left:calc(var(--u) * ${(m[1] * 100).toFixed(2)});top:calc(var(--u) * ${(-m[2] * 100).toFixed(2)})">${m[0]}</i>`).join("");
+  const n = at_(y, d.getMonth(), d.getDate(), 12), hi = Math.round(ASTRO.place(ASTRO.sun(n), n).alt); $("tell").innerHTML = `<b>오늘 낮 12시 해의 높이 ${hi}°</b>같은 시각의 해를 한 해 동안 이은 8자`; };
+const seen = {}; const draw = (name, u, kind, size) => { const o = many[name]; g.uniform1f(u.kind, kind); g.uniform1f(u.size, size); g.drawArrays(g.POINTS, 0, o.n); };
+Promise.resolve().then(() => { texture(drawEmblem(512, 5), 0, false, g.LUMINANCE); return run(T => {
+  document.body.classList.toggle("bare", T < 1.2); document.body.classList.add("dark"); const d = now(), cw = canvas.width, ch = canvas.height, t = +d, s = ASTRO.place(ASTRO.sun(t), t), day = smooth((s.alt + 6) / 12), gold = day * (1 - smooth((s.alt - 2) / 13)), dull = clamp(wx.cloud * .9 + wx.rain * .7 + wx.snow * .5), h = d.getHours() + d.getMinutes() / 60, k = d.toDateString(); if (k !== seen.day) { seen.day = k; seen.hour = -1; lay(d); }
+  const near = Math.round(h); if (near !== seen.hour) { seen.hour = near; $("marks").querySelectorAll("[data-h]").forEach(e => e.classList.toggle("now", +e.dataset.h === near)); }
+  g.viewport(0, 0, cw, ch); g.disable(g.BLEND); let u = use(backP, QUAD, [2]); g.uniform1i(u.noi, 1); g.uniform1i(u.seal, 0); g.uniform1f(u.wide, cw / ch); g.uniform1f(u.T, T % 7200); g.uniform1f(u.day, day); g.uniform1f(u.gold, gold); g.uniform1f(u.dull, dull); g.uniform3f(u.star, ...spot(s.side, s.alt), smooth((s.alt + 1) / 2)); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); [["arcs", 1, .0034], ["loops", 0, .0072], ["today", 2, .040]].forEach(q => { u = use(dotP, many[q[0]].b, [4]); g.uniform1f(u.wide, cw / ch); g.uniform1f(u.high, ch); g.uniform1f(u.T, T); g.uniform1f(u.hour, near); g.uniform1f(u.turn, (T * .022) % 1); g.uniform1f(u.day, day); g.uniform3f(u.ink, .90, .93, .92); g.uniform3f(u.hot, 1., .74, .26); draw(q[0], u, q[1], q[2]); }); g.disable(g.BLEND);
+}); }).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
