@@ -91,6 +91,7 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/kaleido/`: a kaleidoscope of three mirrors, with new glass every hour
 - `themes/climb/`: the year as a mountain of 365 metres on a contour map, a metre a day
 - `themes/thread/`: the multiplication tables strung with thread; the one in the middle multiplies by the hour
+- `themes/nest/`: a round window that is the emblem of the school: the head of it is a small white bird, and the pages it turns tell the day
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms

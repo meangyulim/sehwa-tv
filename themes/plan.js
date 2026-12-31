@@ -87,9 +87,10 @@ const ALWAYS = [["themes/sky/index.html", "하늘과 자연", "오늘의 하늘"
   ["themes/swing/index.html", "시계와 달력", "푸코 진자", "흔들리는 면이 한 시간에 약 9.2°씩 돌아 시각을 가리킵니다\n지구가 돈다는 것을 보여 주는 진자입니다"],
   ["themes/kaleido/index.html", "손으로 만든 것", "만화경", "거울 세 장이 되비추는 유리 조각이 천천히 돕니다\n무늬는 한 시간마다, 빛깔은 계절마다 바뀝니다"],
   ["themes/climb/index.html", "시계와 달력", "한 해의 등산로", "하루에 1m씩, 12월 31일에 해발 365m 정상에 닿습니다\n오늘 어디까지 올랐는지 등고선 지도로 봅니다"],
-  ["themes/thread/index.html", "손으로 만든 것", "구구단 실 그림", "못의 번호에 몇을 곱하느냐에 따라 무늬가 달라집니다\n가운데는 지금 시각을 곱해 하루 내내 바뀝니다"]], isAlways = f => ALWAYS.some(d => d[0] === f);
+  ["themes/thread/index.html", "손으로 만든 것", "구구단 실 그림", "못의 번호에 몇을 곱하느냐에 따라 무늬가 달라집니다\n가운데는 지금 시각을 곱해 하루 내내 바뀝니다"],
+  ["themes/nest/index.html", "귀여운 친구들", "창가의 하얀 새", "교표 모양 둥근 창에 하얀 새가 앉아\n책장을 넘기며 하루를 알려 줍니다"]], isAlways = f => ALWAYS.some(d => d[0] === f);
 /* 일 년 내내 쓰는 화면의 갈래: 목록에서 이 차례로 묶인다 */
-const KINDS = ["하늘과 자연", "시계와 달력", "손으로 만든 것"]; ALWAYS.sort((a, b) => KINDS.indexOf(a[1]) - KINDS.indexOf(b[1]));
+const KINDS = ["귀여운 친구들", "하늘과 자연", "시계와 달력", "손으로 만든 것"]; ALWAYS.sort((a, b) => KINDS.indexOf(a[1]) - KINDS.indexOf(b[1]));
 for (const p of PLAN) if (p.drafts) p.drafts = p.drafts.concat(ALWAYS);
 const themeOf = (d = new Date()) => { const k = String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); return PLAN.find(p => p.from <= p.to ? k >= p.from && k <= p.to : k >= p.from || k <= p.to); };
 /* ── what was chosen, and what follows from it ── */
