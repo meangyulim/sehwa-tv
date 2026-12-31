@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>토끼의 책상</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  /* every word stands on a piece of paper that hangs on the wall of the picture, and leans as its paper does */
+  :root { --side: 0px; --ground: #f9d9c4; --ink: #2a2433; --soft: #574f6b; --red: #d2453c; --hot: #2f4690; --on: #fff; --glow: #f2a72e; --face: Jua, Pretendard; --bold: 400; }
+  body.dark { --soft: #3a3352; --red: #a02a2a; --hot: #1f3478; } .dark #month .gone { opacity: .62; }
+  #when { left: calc(var(--side) + var(--u) * 5.2); top: calc(var(--u) * 7); transform: rotate(.9deg); transform-origin: 50% 50%; }
+  #clock { font-size: calc(var(--u) * 11.2); letter-spacing: 0; } #date { font-size: calc(var(--u) * 3.2); margin-top: calc(var(--u) * .5); font-weight: 400; } #date small { font-size: calc(var(--u) * 2.25); } #sky { font-size: calc(var(--u) * 2.25); margin-top: 0; }
+  #month { left: calc(var(--side) + var(--u) * 41.6); top: calc(var(--u) * 7.4); transform: rotate(-.8deg); grid-template-columns: repeat(7, calc(var(--u) * 3.65)); line-height: calc(var(--u) * 3.3); font-size: calc(var(--u) * 2.2); } #month .today { font-weight: 400; } #month i { font-size: .9em; }
+  #hours { left: calc(var(--side) + var(--u) * 6); top: calc(var(--u) * 36.4); transform: rotate(-.35deg); } #hours ol { grid-template-columns: repeat(8, calc(var(--u) * 7.1)); margin-left: calc(var(--u) * -1.2); margin-top: calc(var(--u) * .5); } #hours p { font-size: calc(var(--u) * 2.4); } #hours p b, #hours li b, #meal p b, #meal li b, #agenda .now { font-weight: 400; }
+  #agenda { right: calc(var(--side) + var(--u) * 8); top: calc(var(--u) * 7.8); transform: rotate(-.6deg); font-size: calc(var(--u) * 2.65); }
+  #agenda .now span:nth-child(2) { color: var(--hot); }
+  #meal { right: calc(var(--side) + var(--u) * 5.4); width: calc(var(--u) * 51); top: calc(var(--u) * 41.6); transform: rotate(.7deg); } #meal .dishes { font-size: calc(var(--u) * 2.75); line-height: 1.36; margin-top: calc(var(--u) * .5); } #meal ol { margin-top: calc(var(--u) * -.2); } #meal ol svg { width: calc(var(--u) * 4.2); height: calc(var(--u) * 4.2); } #meal li, #meal li b { font-size: calc(var(--u) * 2.3); line-height: 1.12; } #meal li i { font-size: calc(var(--u) * 2); }
+  svg .ink { fill: #8f9bb8; opacity: 1; } svg .line, svg .dots { stroke: #5f78b8; } svg .sun { fill: #f7b52c; } svg .moon { fill: #f2b632; }
+  /* if the weather cannot be heard, the papers still say something kind */
+  .memo { position: absolute; font-size: calc(var(--u) * 3.6); color: var(--soft); opacity: 0; transition: opacity 2s; text-align: center; } #m1 { left: calc(var(--side) + var(--u) * 3.1); width: calc(var(--u) * 62); top: calc(var(--u) * 42.2); transform: rotate(-.35deg); } #m2 { right: calc(var(--side) + var(--u) * 3.1); width: calc(var(--u) * 57); top: calc(var(--u) * 45.4); transform: rotate(.7deg); } .quiet1 #m1, .quiet2 #m2 { opacity: 1; }
+  /* what the rabbit says */
+  #says { position: absolute; left: 50%; top: calc(var(--u) * 4.4); height: calc(var(--u) * 7.4); line-height: calc(var(--u) * 7.2); padding: 0 calc(var(--u) * 2.6); font-size: calc(var(--u) * 3.1); color: #2a2433; background: #fffdfa; border: calc(var(--u) * .42) solid #2a2433; border-radius: calc(var(--u) * 3.7); white-space: nowrap; transform: translate(-50%, 0); transition: opacity 1.2s; box-sizing: content-box; }
+  #says::before, #says::after { content: ""; position: absolute; left: 50%; border: solid transparent; border-bottom-width: 0; } #says::before { top: 100%; margin-left: calc(var(--u) * -1.5); border-width: calc(var(--u) * 2.5) calc(var(--u) * 1.5) 0; border-top-color: #2a2433; } #says::after { top: 99%; margin-left: calc(var(--u) * -.95); border-width: calc(var(--u) * 1.65) calc(var(--u) * .95) 0; border-top-color: #fffdfa; }
+  .bare #says, #says.off { opacity: 0; }
+  /* and dreams */
+  #zzz { position: absolute; left: 50%; top: 0; width: 0; height: 0; opacity: 0; transition: opacity 1.5s; } #zzz.on { opacity: 1; }
+  #zzz b { position: absolute; left: calc(var(--u) * 17); top: calc(var(--u) * 24); font-weight: 400; color: #fffdfa; -webkit-text-stroke: calc(var(--u) * .16) #2a2433; font-size: calc(var(--u) * 7); opacity: 0; animation: up 6s linear infinite; } #zzz b:nth-child(2) { animation-delay: 2s; font-size: calc(var(--u) * 5.6); } #zzz b:nth-child(3) { animation-delay: 4s; font-size: calc(var(--u) * 6.4); }
+  @keyframes up { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 18% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(4vh, -13vh) scale(1.1); } }
+  /* on a wider screen the papers stay round the rabbit, and the words with them */
+  @media (min-aspect-ratio: 182/100) { :root { --side: calc(50vw - var(--u) * 88.89); } }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #f3cdb5; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<div class="memo" id="m1">늘 고맙습니다</div><div class="memo" id="m2">물 자주 마시기!</div><div id="says"></div><div id="zzz"><b>z</b><b>z</b><b>z</b></div>
+<script src="../plan.js?v=18010e20"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* The desk of the school's rabbit. The rabbit was modelled once and drawn in many small poses; it lives through the day as the teachers do: coffee, books, lunch, a nod after lunch, a wave at the end of the day, sleep. The words are the papers on its wall */
+const CUT = [817 / 2400, 194 / 1350, 812 / 2400, 957 / 1350];      // where the rabbit is cut from the picture: left, bottom, width, height
+const picP = program(FULL, `uniform sampler2D base, one, two; uniform vec4 cut; uniform vec3 tint, warm; uniform float wide, k, breath, night, beam, shift, T, steam; varying vec2 uv;
+float wisp(vec2 p, float w, float s, float o) { float h = p.y / .115; if (h < 0. || h > 1.) return 0.; float x = p.x - .0085 * sin(p.y * 62. - T * 1.15 + o) * (.35 + h) - s * h * .012; return smoothstep(w, w * .55, abs(x)) * smoothstep(0., .16, h) * smoothstep(1., .55, h); }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5), t = vec2(p.x / 1.7777778 + .5, uv.y), q = (t - cut.xy) / cut.zw; vec3 c;
+  if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { float in_ = smoothstep(0., .10, q.x) * smoothstep(1., .86, q.x) * smoothstep(1., .92, q.y) * smoothstep(.10, .40, q.y); vec2 r = q; r.y -= breath * in_ * (q.y - .1); r.x -= (q.x - .46) * -breath * .45 * in_ * smoothstep(.62, .2, q.y); vec3 a = texture2D(one, r).rgb; c = k > .002 ? mix(a, texture2D(two, r).rgb, k) : a; } else c = texture2D(base, t).rgb;
+  /* the sun comes through a window we do not see, and moves across the wall with the hours */
+  if (beam > .01) { vec2 w = vec2(p.x + p.y * .55 + shift, p.y - .10); float pane = smoothstep(.004, .016, .105 - abs(abs(w.x) - .12)) * smoothstep(.004, .016, .115 - abs(abs(w.y) - .125)) * step(-.285, p.y); c *= 1. + vec3(.075, .060, .020) * beam * pane; }
+  vec2 l = p - vec2(-.0, -.10); float spot = exp(-dot(l * vec2(1., 1.25), l * vec2(1., 1.25)) * 5.); c *= tint + warm * spot;
+  vec2 s = p - vec2(${"MUG"}); float a = max(max(wisp(s, .0052, 1., 0.), wisp(s + vec2(.026, -.012), .0045, -.6, 2.1)), wisp(s - vec2(.028, .004), .0045, .5, 4.4)); c = mix(c, vec3(1., .995, .98) * (tint + warm * spot), a * steam);
+  gl_FragColor = vec4(c, 1.); }`.replace("MUG", "-.3625, -.128"), ["at"]);
+/* the day: from what hour, which pose, what is said */
+const SAY = { morning: "좋은 아침입니다!", read: "지금은 책 읽는 시간", lunch: "점심 맛있게 드세요", doze: "꾸벅… 안 졸았어요", tea: "잠깐 쉬어 가요", bye: "오늘도 수고하셨습니다", late: "불빛 아래 조금만 더", sleep: "쉿, 자고 있어요" };
+const partOf = (h, dark) => dark ? (h >= 16 && h < 21 ? ["read", "late"] : ["sleep", "sleep"]) : h < 9.2 ? ["coffee", "morning"] : h < 11.9 ? ["read", "read"] : h < 13.5 ? ["lunch", "lunch"] : h < 15 ? ["doze", "doze"] : h < 16.3 ? ["coffee", "tea"] : h < 19 ? ["bye", "bye"] : ["read", "read"];
+const SHOTS = { coffee: ["coffee", "coffee_b", "coffee_h"], read: ["read", "read_b", "read_u", "read_e"], lunch: ["lunch", "lunch_b", "lunch_h", "lunch_i"], doze: ["doze0", "nod1", "nod2", "nod3", "doze1", "nod5", "nod6", "nod7", "doze2", "doze_u"], bye: ["bye0", "bye05", "bye1", "bye15", "bye2", "bye_o"], sleep: ["sleep"] };
+/* small acts, each a row of [picture, seconds, seconds of passing over to it] */
+const some = (a, b) => a + Math.random() * (b - a), blink = n => [[0, some(2.4, 5), 0], [1, .13, 0], [0, some(.2, 2.6), 0]], ACTS = {
+  coffee: () => [...blink(.12), ...(Math.random() < .5 ? [[1, .13, 0], [0, .16, 0]] : []), ...(Math.random() < .45 ? [[2, some(2.6, 4), .08]] : [])],
+  read: () => [...blink(.12), ...(Math.random() < .4 ? [[3, .14, 0], [0, .16, 0], [3, .14, 0]] : []), ...(Math.random() < .4 ? [[2, some(2, 3.4), .08]] : [])],
+  lunch: () => { const r = [...blink(.12)]; for (let i = 0, n = 5 + Math.floor(Math.random() * 5); i < n; i++) r.push([2 + i % 2, .40, .06]); return r; },
+  /* the head sinks a little at a time, starts up, and sinks again */
+  doze: () => { const r = [[0, some(.8, 1.6), 0]], down = (a, b, t) => { for (let i = a; i !== b; i += Math.sign(b - a)) r.push([i, t, 0]); r.push([b, t, 0]); }; down(1, 4, .17); r.push([4, some(.3, .7), 0]); down(5, 8, .15); r.push([8, some(1.4, 3), 0]); if (Math.random() < .5) { down(7, 5, .09); down(6, 8, .20); r.push([8, some(1, 2), 0]); } r.push([4, .06, 0], [9, some(1.6, 2.6), 0], [0, .14, 0], [9, .5, 0]); return r; },
+  bye: () => { const r = [[5, some(1.2, 2.4), 0]]; for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) r.push([2, .07, 0], [3, .07, 0], [4, .13, 0], [3, .07, 0], [2, .07, 0], [1, .07, 0], [0, .13, 0], [1, .07, 0]); return r; },
+  sleep: () => [[0, 30, 0]] };
+const held = Array.from({ length: 10 }, () => g.createTexture()), load = (t, img) => { g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, img); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(a => g.texParameteri(g.TEXTURE_2D, a[0], a[1])); };
+let pose = "", want = "", word = "", veil = 0, act = [], step = [0, 1, 0], was = 0, since = 0;
+const hourNow = () => { const d = now(); return d.getHours() + d.getMinutes() / 60; }, isDark = d => tried && tried.night || ASTRO.place(ASTRO.sun(+d), +d).alt < -4;
+const enter = ([p, w]) => { want = p; return Promise.all(SHOTS[p].map(n => picture(`${n}.webp?v=1`))).then(im => { if (want !== p) return; const swap = () => { im.forEach((m, i) => load(held[i], m)); pose = p; act = []; step = [0, 1, 0]; was = 0; since = T; word = w; $("says").textContent = SAY[w]; $("says").classList.remove("off"); $("zzz").classList.toggle("on", p === "sleep"); }; if (!pose) swap(); else { $("says").classList.add("off"); setTimeout(swap, 900); } }); };
+const mix = (a, b, k) => a + (b - a) * k;
+Promise.all([picture("base.webp?v=1"), enter(partOf(hourNow(), isDark(now()))), soft(document.fonts ? document.fonts.load("30px Jua", "토끼") : 0)]).then(([b]) => { texture(b, 0, false, g.RGB); return run(T => {
+  const d = now(), alt = tried && tried.night ? -16 : ASTRO.place(ASTRO.sun(+d), +d).alt, dark = alt < -4, night = smooth((-1 - alt) / 5), low = smooth((14 - alt) / 14) * smooth((alt + 5) / 6), dull = clamp(wx.cloud * .9 + wx.rain * .6 + wx.snow * .5), part = partOf(d.getHours() + d.getMinutes() / 60, dark); document.body.classList.toggle("bare", T < .8); document.body.classList.toggle("quiet1", T > 9 && !$("hours").classList.contains("on")); document.body.classList.toggle("quiet2", T > 9 && !$("meal").classList.contains("on"));
+  if (part[0] !== want) enter(part).catch(() => { want = ""; }); else if (part[1] !== word && pose === part[0]) { word = part[1]; $("says").textContent = SAY[word]; }
+  if (T - since > step[1]) { was = step[0]; if (!act.length) act = ACTS[pose](); step = act.shift(); since = T; } const over = step[2] ? smooth((T - since) / step[2]) : 1, a = over >= 1 ? step[0] : was;
+  g.disable(g.BLEND); [[2, a], [3, step[0]]].forEach(([n, i]) => { g.activeTexture(g.TEXTURE0 + n); g.bindTexture(g.TEXTURE_2D, held[i]); }); const u = use(picP, QUAD, [2]); g.uniform1i(u.base, 0); g.uniform1i(u.one, 2); g.uniform1i(u.two, 3); g.uniform4fv(u.cut, CUT); g.uniform1f(u.wide, canvas.width / canvas.height); g.uniform1f(u.k, over >= 1 ? 0 : over); g.uniform1f(u.T, T % 7200);
+  g.uniform1f(u.breath, (pose === "sleep" ? .0125 * Math.sin(T * 1.15) : .0045 * Math.sin(T * 1.9))); g.uniform1f(u.night, night); g.uniform1f(u.beam, (1 - night) * (1 - .92 * dull) * smooth((alt - 2) / 6)); g.uniform1f(u.shift, -.62 + 1.1 * clamp((d.getHours() + d.getMinutes() / 60 - 8) / 9)); g.uniform1f(u.steam, pose === "sleep" ? 0 : .80);
+  const t = [[1, 1, 1], [1, .962, .915], [.64, .64, .82]], day = 1 - .045 * dull; g.uniform3fv(u.tint, [0, 1, 2].map(i => mix(mix(day * (i === 2 ? 1 : 1 - .015 * dull), t[1][i], low * (1 - dull) * .9), t[2][i], night))); g.uniform3fv(u.warm, [.34 * night, .27 * night, .02 * night]); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+}); }).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
