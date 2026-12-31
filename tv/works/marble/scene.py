@@ -1,5 +1,5 @@
 # A clock of rolling beads on a wall, seen straight from the front. python scene.py <light: sky left right> <out .exr> <width> <samples> <emblem.svg> <measures of the emblem> <font .ttf>
-import bpy,sys,math
+import bpy,os,sys,math
 import mathutils as mu
 L,OUT,W,N,SVG=sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.argv[4]),sys.argv[5]; pi=math.pi
 BW,BX,BY,DR,DY,BXD=[float(v) for v in sys.argv[6].split(',')]; FONT=sys.argv[7]
@@ -64,8 +64,12 @@ for i in range(4): text(str(i+1),-.78+i*ST,line(2,-.78+i*ST)-.077,.030)
 for k in range(3): bpy.ops.mesh.primitive_cylinder_add(vertices=32,radius=.0045,depth=.042,location=(-.78-R-.0050,line(k,-.80)-.002,.021)); o=bpy.context.object; o.data.materials.append(brass); o.data.polygons.foreach_set('use_smooth',[True]*len(o.data.polygons))
 import addon_utils,numpy as np
 r,y=.100,.355; addon_utils.enable('io_curve_svg'); before=set(S.objects); bpy.ops.import_curve.svg(filepath=SVG); got=[o for o in S.objects if o.type=='CURVE' and o not in before]; bpy.context.view_layer.update(); pts=np.array([o.matrix_world@mu.Vector(p.co) for o in got for s in o.data.splines for p in s.bezier_points]); lo,hi=pts.min(0),pts.max(0); k=(2*r*BW)/(hi[0]-lo[0])
-for o in got: o.data.dimensions='2D'; o.scale=[q*k for q in o.scale]; o.location=((o.location.x-(lo[0]+hi[0])/2)*k+BX*r-.0157,(o.location.y-(lo[1]+hi[1])/2)*k+y+BY*r,.006); c=o.data; c.extrude=.005/o.scale.x; c.bevel_depth=.0012/o.scale.x; c.bevel_resolution=2; c.fill_mode='BOTH'; c.materials.clear(); c.materials.append(wal)
+for i,o in enumerate(got):
+    tall=(max(q[1] for q in o.bound_box)-min(q[1] for q in o.bound_box))*o.scale.y*k; o.data.dimensions='2D'; o.scale=[q*k for q in o.scale]; o.location=((o.location.x-(lo[0]+hi[0])/2)*k+BX*r-.0157,(o.location.y-(lo[1]+hi[1])/2)*k+y+BY*r,.006); c=o.data; c.extrude=.005/o.scale.x; c.bevel_depth=.0012/o.scale.x; c.bevel_resolution=2; c.fill_mode='BOTH'; c.materials.clear(); c.materials.append(wal)
+    if tall<.045: c.bevel_depth=0; c.extrude=.0016/o.scale.x; o.location.z=.0026+i*.00008   # the strokes of the two letters are thin and one by one, or they run together
 bpy.ops.mesh.primitive_torus_add(major_radius=r,minor_radius=.0026,major_segments=160,minor_segments=16,location=(-.0157,y,.006)); o=bpy.context.object; o.scale.z=2; o.data.materials.append(brass); o.data.polygons.foreach_set('use_smooth',[True]*len(o.data.polygons)); bpy.ops.mesh.primitive_cylinder_add(vertices=96,radius=r*DR,depth=.011,location=(-.0157,y+DY*r,.0055)); o=bpy.context.object; o.data.materials.append(wal); o.modifiers.new('b','BEVEL').width=.0015
 w=bpy.data.worlds.new('w'); S.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(1,1,1,1); w.node_tree.nodes['Background'].inputs[1].default_value=1. if L=='sky' else 0
 if L!='sky': s=-1 if L=='left' else 1; l=bpy.data.lights.new('s','SUN'); l.energy=3.1; l.angle=.045; o=bpy.data.objects.new('s',l); o.rotation_euler=(mu.Vector((0,0,0))-mu.Vector((s*.95,1.05,2.0))).to_track_quat('-Z','Y').to_euler(); S.collection.objects.link(o)
-cc=bpy.data.cameras.new('c'); cc.type='ORTHO'; cc.ortho_scale=1.77778; cam=bpy.data.objects.new('c',cc); cam.location=(0,0,3); S.collection.objects.link(cam); S.camera=cam; S.render.filepath=OUT; bpy.ops.render.render(write_still=True)
+cc=bpy.data.cameras.new('c'); cc.type='ORTHO'; cc.ortho_scale=1.77778; cam=bpy.data.objects.new('c',cc); cam.location=(0,0,3); S.collection.objects.link(cam); S.camera=cam; S.render.filepath=OUT
+if os.environ.get('PART'): R_=S.render; R_.use_border=True; R_.border_min_x,R_.border_max_x,R_.border_min_y,R_.border_max_y=[float(v) for v in os.environ['PART'].split(',')]   # only this part of the picture
+bpy.ops.render.render(write_still=True)

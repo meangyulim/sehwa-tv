@@ -1,5 +1,5 @@
 # A record player on a table, seen from straight above. python scene.py <base|arm> <light: sky left right all> <out .exr|.png> <width> <samples> <emblem.svg> <measures of the emblem>
-import bpy,sys,math
+import bpy,os,sys,math
 PART,L,OUT,W,N,SVG=sys.argv[1],sys.argv[2],sys.argv[3],int(sys.argv[4]),int(sys.argv[5]),sys.argv[6]; pi=math.pi
 BW,BX,BY,DR,DY,BXD=[float(v) for v in sys.argv[7].split(',')]
 bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; S.render.engine='CYCLES'; S.cycles.samples=N; S.cycles.use_denoising=True; S.cycles.max_bounces=5; S.render.resolution_x=W; S.render.resolution_y=W*9//16 if PART=='base' else W; f=S.render.image_settings; f.file_format='OPEN_EXR'; f.color_depth='16'; f.color_mode='RGB' if PART=='base' else 'RGBA'; S.view_settings.view_transform='Raw'; S.render.film_transparent=PART=='arm'
@@ -44,7 +44,9 @@ if PART=='base':
     # emblem of brass on the table
     import addon_utils,numpy as np,mathutils as mu
     r,y=.100,.355; addon_utils.enable('io_curve_svg'); bpy.ops.import_curve.svg(filepath=SVG); got=[o for o in S.objects if o.type=='CURVE']; bpy.context.view_layer.update(); pts=np.array([o.matrix_world@mu.Vector(p.co) for o in got for s in o.data.splines for p in s.bezier_points]); lo,hi=pts.min(0),pts.max(0); k=(2*r*BW)/(hi[0]-lo[0])
-    for o in got: o.data.dimensions='2D'; o.scale=[q*k for q in o.scale]; o.location=((o.location.x-(lo[0]+hi[0])/2)*k+BX*r-.0157,(o.location.y-(lo[1]+hi[1])/2)*k+y+BY*r,.006); c=o.data; c.extrude=.005/o.scale.x; c.bevel_depth=.0012/o.scale.x; c.bevel_resolution=2; c.fill_mode='BOTH'; c.materials.clear(); c.materials.append(brass)
+    for i,o in enumerate(got):
+        tall=(max(q[1] for q in o.bound_box)-min(q[1] for q in o.bound_box))*o.scale.y*k; o.data.dimensions='2D'; o.scale=[q*k for q in o.scale]; o.location=((o.location.x-(lo[0]+hi[0])/2)*k+BX*r-.0157,(o.location.y-(lo[1]+hi[1])/2)*k+y+BY*r,.006); c=o.data; c.extrude=.005/o.scale.x; c.bevel_depth=.0012/o.scale.x; c.bevel_resolution=2; c.fill_mode='BOTH'; c.materials.clear(); c.materials.append(brass)
+        if tall<.045: c.bevel_depth=0; c.extrude=.0016/o.scale.x; o.location.z=.0026+i*.00008   # the strokes of the two letters are thin and one by one, or they run together
     bpy.ops.mesh.primitive_torus_add(major_radius=r,minor_radius=.0026,major_segments=160,minor_segments=16,location=(-.0157,y,.006)); bpy.context.object.scale.z=2; add(bpy.context.object,brass); disc(-.0157,y+DY*r,0,r*DR,.011,brass,.002,96)
 else:                                                               # the arm lies along −x from its pivot in the middle
     A=.3700; tube([(.085,0,.030),(.02,0,.030),(-.05,0,.030),(-.16,.004,.030),(-.27,.012,.028),(-A+.055,.006,.024),(-A+.040,0,.022)],.0043,steel); disc(0,0,.004,.0195,.030,dark,.003); disc(0,0,.034,.0125,.006,steel,.002)
@@ -58,4 +60,6 @@ if L in('left','all'): sun(-1)
 if L=='right': sun(1)
 cc=bpy.data.cameras.new('c'); cc.type='ORTHO'; cc.ortho_scale=1.77778 if PART=='base' else .84; cam=bpy.data.objects.new('c',cc); cam.location=(0,0,3); S.collection.objects.link(cam); S.camera=cam
 if PART=='arm': cam.location=(-.12,0,3)
-S.render.filepath=OUT; bpy.ops.render.render(write_still=True)
+S.render.filepath=OUT
+if os.environ.get('PART'): R_=S.render; R_.use_border=True; R_.border_min_x,R_.border_max_x,R_.border_min_y,R_.border_max_y=[float(v) for v in os.environ['PART'].split(',')]   # only this part of the picture
+bpy.ops.render.render(write_still=True)

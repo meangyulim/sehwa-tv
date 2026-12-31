@@ -1,5 +1,5 @@
 # The name of the day, made of the thing the day is named after. python scene.py <mon|tue|thu|fri|sat> <light: sky left right glow> <out .exr> <width> <samples> <font .ttf folder> <emblem.svg>
-import bpy,sys,math,random
+import bpy,os,sys,math,random
 import numpy as np
 D,L,OUT,W,N,FD,SVG=sys.argv[1],sys.argv[2],sys.argv[3],int(sys.argv[4]),int(sys.argv[5]),sys.argv[6],sys.argv[7]; pi=math.pi; R=random.Random(7); G=np.random.default_rng(7)
 bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; S.render.engine='CYCLES'; S.cycles.samples=N; S.cycles.use_denoising=True; S.cycles.max_bounces=5; S.render.resolution_x=W; S.render.resolution_y=W*9//16; f=S.render.image_settings; f.file_format='OPEN_EXR'; f.color_depth='16'; S.view_settings.view_transform='Raw'
@@ -37,8 +37,9 @@ def emblem(m,depth,bev,z=0,r=.106,y=.356):
     import addon_utils; addon_utils.enable('io_curve_svg'); bpy.ops.import_curve.svg(filepath=SVG); got=[o for o in S.objects if o.type=='CURVE']; bpy.context.view_layer.update()
     # svg units → one millimetre and more: find the scale from the known box of the book
     pts=np.array([o.matrix_world@__import__('mathutils').Vector(p.co) for o in got for s in o.data.splines for p in s.bezier_points]); lo,hi=pts.min(0),pts.max(0); k=(2*r*BW)/(hi[0]-lo[0])
-    for o in got:
-        o.data.dimensions='2D'; o.scale=[q*k for q in o.scale]; o.location=((o.location.x-(lo[0]+hi[0])/2)*k+BX*r,(o.location.y-(lo[1]+hi[1])/2)*k+y+BY*r,0); c=o.data; c.extrude=depth/2/o.scale.x; c.bevel_depth=bev/o.scale.x*.5; c.bevel_resolution=2; c.fill_mode='BOTH'; c.materials.clear(); c.materials.append(m); o.location.z=z+depth/2+bev; parts.append(o)
+    for i,o in enumerate(got):
+        tall=(max(q[1] for q in o.bound_box)-min(q[1] for q in o.bound_box))*o.scale.y*k; o.data.dimensions='2D'; o.scale=[q*k for q in o.scale]; o.location=((o.location.x-(lo[0]+hi[0])/2)*k+BX*r,(o.location.y-(lo[1]+hi[1])/2)*k+y+BY*r,0); c=o.data; c.extrude=depth/2/o.scale.x; c.bevel_depth=bev/o.scale.x*.5; c.bevel_resolution=2; c.fill_mode='BOTH'; c.materials.clear(); c.materials.append(m); o.location.z=z+depth/2+bev; parts.append(o)
+        if tall<.05: c.bevel_depth=0; c.extrude=depth*.15/o.scale.x; o.location.z=z+depth*.15+.0008+i*.0001   # the strokes of the two letters are thin and one by one, or they run together
     bpy.ops.mesh.primitive_torus_add(major_radius=r,minor_radius=.0026,major_segments=160,minor_segments=16,location=(0,y,z+depth*.6)); o=bpy.context.object; o.scale.z=2.2; o.data.materials.append(m); parts.append(o)
     bpy.ops.mesh.primitive_cylinder_add(vertices=96,radius=r*DR,depth=depth,location=(BXD*r,y+DY*r,z+depth/2)); o=bpy.context.object; b=o.modifiers.new('b','BEVEL'); b.width=bev; b.segments=3; o.data.materials.append(m); o.data.polygons.foreach_set('use_smooth',[True]*len(o.data.polygons)); parts.append(o)
 BW,BX,BY,DR,DY,BXD=[float(v) for v in sys.argv[8].split(',')]
@@ -91,4 +92,6 @@ if L in('left','right'):
     else: l=bpy.data.lights.new('s','SUN'); l.energy=3.2; l.angle=.035; o=bpy.data.objects.new('s',l); o.rotation_euler=(mu.Vector((0,0,0))-mu.Vector((s*1.25,.75,.80 if D=='mon' else 1.75))).to_track_quat('-Z','Y').to_euler(); S.collection.objects.link(o)
 if D=='fri' and L=='sky':                                          # something for the gold to mirror: bright above, dark towards the floor
     t=w.node_tree; g_=t.nodes.new('ShaderNodeTexGradient'); mp=t.nodes.new('ShaderNodeMapping'); tc=t.nodes.new('ShaderNodeTexCoord'); t.links.new(tc.outputs['Generated'],mp.inputs[0]); mp.inputs['Rotation'].default_value=(0,0,pi/2); mp.inputs['Location'].default_value=(.35,0,0); r_=t.nodes.new('ShaderNodeValToRGB'); e=r_.color_ramp.elements; e[0].position=.15; e[0].color=(.10,.10,.10,1); e[1].position=.75; e[1].color=(1.15,1.15,1.15,1); t.links.new(mp.outputs[0],g_.inputs[0]); t.links.new(g_.outputs[0],r_.inputs[0]); t.links.new(r_.outputs[0],t.nodes['Background'].inputs[0])
-cc=bpy.data.cameras.new('c'); cc.type='ORTHO'; cc.ortho_scale=1.77778; cam=bpy.data.objects.new('c',cc); cam.location=(0,0,3); S.collection.objects.link(cam); S.camera=cam; S.render.filepath=OUT; bpy.ops.render.render(write_still=True)
+cc=bpy.data.cameras.new('c'); cc.type='ORTHO'; cc.ortho_scale=1.77778; cam=bpy.data.objects.new('c',cc); cam.location=(0,0,3); S.collection.objects.link(cam); S.camera=cam; S.render.filepath=OUT
+if os.environ.get('PART'): R_=S.render; R_.use_border=True; R_.border_min_x,R_.border_max_x,R_.border_min_y,R_.border_max_y=[float(v) for v in os.environ['PART'].split(',')]   # only this part of the picture
+bpy.ops.render.render(write_still=True)
