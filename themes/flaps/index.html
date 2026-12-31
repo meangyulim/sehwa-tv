@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>넘어가는 안내판</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root, body.dark { --ground: #101113; --ink: transparent; --soft: transparent; --red: transparent; --hot: transparent; --on: transparent; --glow: transparent; }      /* the usual words are there, but not seen: the board itself says them */
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #101113; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<script src="../plan.js?v=5cb4ce1e"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script src="show.js?v=66742af2"></script>
+<script>
+/* A wall of split flaps, as they hung in railway stations: 72 across, 27 down, every one a small box with leaves that fall over. Everything on it is said by leaves: the time in tall figures, the date, the school calendar as departures, the weather, lunch. What no words need is a picture, and the pictures change (show.js): the emblem, the sheep of the year, waves, the season, what the weather does.
+   A leaf never jumps to its place: it turns through several others, as the wheels in those boxes did, and the change runs over the wall like wind over a field.
+   For trying things out: ?show=emblem */
+const mix = (a, b, k) => a + (b - a) * k, COLS = 72, ROWS = 27, WALL = 16 / 9, CW = WALL / COLS, CH = 1 / ROWS, CELLS = COLS * ROWS;
+/* ── letters: drawn when first needed, on a sheet of 64 by 16. The last two parts of it hold the pieces of a picture, one while the other is still falling ── */
+const SW = 64, SH = 16, PX = 48, PY = 72, BANK = [[552, 236], [788, 236]], sheet = document.createElement("canvas"), pen = sheet.getContext("2d"), leaves = new Map(); sheet.width = SW * PX; sheet.height = SH * PY; pen.fillStyle = "#000"; pen.fillRect(0, 0, sheet.width, sheet.height); let fresh = true, room = 1;
+const BIG = { };      // the tall figures of the time are cut into cells, 4 by 5
+function leaf(c, draw) {
+  if (c === " " || c === "") return 0; if (leaves.has(c)) return leaves.get(c); if (room >= BANK[0][0]) return 0; const n = room++, x = n % SW * PX, y = Math.floor(n / SW) * PY; pen.save(); pen.beginPath(); pen.rect(x, y, PX, PY); pen.clip(); pen.fillStyle = "#fff"; pen.strokeStyle = "#fff";
+  if (draw) draw(x, y); else { pen.textAlign = "center"; pen.textBaseline = "alphabetic"; const wide = c.charCodeAt(0) > 0x2e80; pen.font = `700 ${wide ? 51 : 61}px Pretendard, sans-serif`; pen.fillText(c, x + PX / 2, y + PY * .5 + (wide ? 18.5 : 21.5)); } pen.restore(); leaves.set(c, n); fresh = true; return n;
+}
+/* the time, 5 cells wide and 6 high for every figure: one drawing cut to pieces */
+function figure(c, w = 5, h = 6) { const id = "#" + c + w; if (!BIG[id]) { BIG[id] = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) BIG[id].push(leaf(`${id}/${i}/${j}`, (x, y) => { pen.textAlign = "center"; pen.textBaseline = "alphabetic"; pen.font = `700 ${PY * h * .86}px Pretendard, sans-serif`; pen.fillText(c, x - i * PX + w * PX / 2, y - j * PY + PY * h * .5 + PY * h * .31); })); } return BIG[id]; }
+/* a picture cut to pieces, w cells by h: draw(pen, width, height) once; answer: the number of every piece, 0 where nothing is */
+let bank = 0; const cuts = {}; function cut(name, w, h, draw) { if (cuts[name] && cuts[name].bank === bank) return cuts[name].list; const c = document.createElement("canvas"), a = c.getContext("2d"); c.width = w * PX; c.height = h * PY; a.fillStyle = "#000"; a.fillRect(0, 0, c.width, c.height); a.fillStyle = a.strokeStyle = "#fff"; draw(a, c.width, c.height);
+  const list = [], [from, most] = BANK[bank], d = a.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let any = false; for (let y = j * PY; y < (j + 1) * PY && !any; y += 3) for (let x = i * PX; x < (i + 1) * PX; x += 3) if (d[(y * c.width + x) * 4] > 60) { any = true; break; } if (!any || n >= most) { list.push(0); continue; } const q = from + n++; pen.drawImage(c, i * PX, j * PY, PX, PY, q % SW * PX, Math.floor(q / SW) * PY, PX, PY); list.push(q); }
+  for (const k in cuts) if (cuts[k].bank === bank) delete cuts[k]; cuts[name] = { bank, list }; fresh = true; return list; }
+const ICON = { sun: (x, y) => { pen.beginPath(); pen.arc(x + 32, y + 48, 15, 0, TAU); pen.fill(); pen.lineWidth = 5; pen.lineCap = "round"; for (let i = 0; i < 8; i++) { const a = i * TAU / 8; pen.beginPath(); pen.moveTo(x + 32 + Math.cos(a) * 21, y + 48 + Math.sin(a) * 21); pen.lineTo(x + 32 + Math.cos(a) * 27, y + 48 + Math.sin(a) * 27); pen.stroke(); } },
+  moon: (x, y) => { pen.beginPath(); pen.arc(x + 30, y + 48, 22, -1.25, 1.95, true); pen.arc(x + 41, y + 43, 19.5, 2.15, -1.85); pen.fill(); }, cloud: (x, y, k = 0) => { pen.beginPath(); for (const [a, b, r] of [[20, 54, 12], [33, 46, 15], [45, 54, 11]]) { pen.moveTo(x + a + r, y + b - k); pen.arc(x + a, y + b - k, r, 0, TAU); } pen.rect(x + 20, y + 54 - k, 25, 12); pen.fill(); },
+  rain: (x, y) => { ICON.cloud(x, y, 10); pen.lineWidth = 5; pen.lineCap = "round"; for (const a of [22, 34, 46]) { pen.beginPath(); pen.moveTo(x + a, y + 64); pen.lineTo(x + a - 5, y + 76); pen.stroke(); } }, snow: (x, y) => { ICON.cloud(x, y, 10); for (const [a, b] of [[20, 66], [33, 72], [46, 66]]) { pen.beginPath(); pen.arc(x + a, y + b, 4, 0, TAU); pen.fill(); } }, fog: (x, y) => { pen.lineWidth = 6; pen.lineCap = "round"; for (const b of [36, 49, 62]) { pen.beginPath(); pen.moveTo(x + 12, y + b); pen.lineTo(x + 52, y + b); pen.stroke(); } } };
+const sign = c => leaf(c, (x, y) => { pen.translate(x, y); pen.translate(PX / 2, PY / 2); pen.scale(.90, .90); pen.translate(-32, -49); ICON[ICONSIGN[c]](0, 0); }); ICON.sunny = ICON.sun; ICON.moonish = ICON.moon; ICON.storm = ICON.rain;
+/* ── the wall: what every box shows, what it is to show, and when its next leaf falls ── */
+/* paper: colour of the leaf, ink: colour of the letter; both are numbers of colours below */
+const TINTS = [[.090, .094, .104], [.957, .937, .886], [1, .788, .235], [.94, .36, .26], [.40, .72, .76], [.17, .18, .20], [.29, .31, .34], [.55, .56, .57], [.13, .33, .55], [.36, .57, .40], [.96, .70, .72], [.76, .73, .67]];
+const now_ = new Int32Array(CELLS), want = new Int32Array(CELLS), next_ = new Int32Array(CELLS), left = new Uint8Array(CELLS), start = new Float32Array(CELLS).fill(-9), wait = new Float32Array(CELLS), code = (n, ink, paper) => n | ink << 10 | paper << 14; now_.fill(code(0, 1, 0)); want.fill(code(0, 1, 0)); next_.fill(code(0, 1, 0)); const TURN = .15;
+let page = new Int32Array(CELLS), said_ = new Uint8Array(CELLS);
+function put(col, row, text, ink = 1, paper = 5) { let i = col; for (const c of text) { if (i >= 0 && i < COLS) { const q = row * COLS + i; page[q] = code(c === " " ? 0 : ICONSIGN[c] ? sign(c) : leaf(c), ink, paper); said_[q] = 1; } i++; } return i; }
+const ICONSIGN = { "\u0001": "sun", "\u0002": "moon", "\u0003": "cloud", "\u0004": "rain", "\u0005": "snow", "\u0006": "fog" }, SIGN = { sun: "\u0001", sunny: "\u0001", moon: "\u0002", moonish: "\u0002", cloud: "\u0003", rain: "\u0004", storm: "\u0004", snow: "\u0005", fog: "\u0006" };
+const fill = (s, n, right) => { const a = [...s].slice(0, n), e = Array(n - a.length).fill(" "); return (right ? e.concat(a) : a.concat(e)).join(""); }, short = q => q.replace(/\s+/g, " ").trim();
+/* what is said where */
+function write(T, d) {
+  page.fill(-1); said_.fill(0); const k = key(d), h = pad(d.getHours()).replace(/^0/, " "), m = pad(d.getMinutes());
+  /* the time */
+  [h[0], h[1], ":", m[0], m[1]].reduce((x, c) => { const w = c === ":" ? 3 : 5, f = c === " " ? null : figure(c, w); for (let j = 0; j < 6; j++) for (let i = 0; i < w; i++) { const q = (1 + j) * COLS + x + i; page[q] = code(f ? f[j * w + i] : 0, 1, 5); said_[q] = 1; } return x + w; }, 2);
+  put(2, 8, fill(`${d.getMonth() + 1}월 ${d.getDate()}일 ${DAYS[d.getDay()]}요일`, 23), 2); put(2, 9, fill(short(moonDay(d, k).replace(",", "")), 23)); put(2, 10, fill(short($("sky").textContent.replace(",", "").replace("−", "-").replace("미세먼지", "먼지")), 23));
+  /* the school calendar, as departures */
+  const rows = AGENDA.filter(a => a[1] >= k).slice(0, 6), md = q => `${pad(+q.slice(5, 7)).replace(/^0/, " ")}.${+q.slice(8)}`, name = q => DAYS[new Date(q + "T12:00").getDay()]; if (rows.length) { put(34, 1, fill("날짜", 13), 7, 0); put(47, 1, fill("학사일정", 16), 7, 0); put(63, 1, fill("남은 날", 7, true), 7, 0); }
+  for (let i = 0; i < 6; i++) { const a = rows[i], on = a && a[0] <= k, ink = on ? 2 : 1; if (!a) continue; const n = on ? apart(k, a[1]) : apart(k, a[0]); put(34, 2 + i, fill(a[0] === a[1] ? `${md(a[0])} ${name(a[0])}` : `${md(a[0])}~${md(a[1]).trim()}`, 13), ink); put(47, 2 + i, fill(short(a[2]), 16), ink); put(63, 2 + i, fill(on ? (a[0] === a[1] || n === 0 ? "오늘" : `${n}일 남음`) : n === 1 ? "내일" : `D-${n}`, 7, true), ink); }
+  /* the hours ahead, the days ahead or lunch */
+  if (ahead && Date.now() - aheadAt < 108e5) {
+    const H = ahead.hourly, from = H.time.findIndex(q => q > `${k}T${pad(d.getHours())}:59`); if (from >= 0) { put(2, 22, fill("오늘 날씨", 32), 7, 0); for (let i = from + (+H.time[from].slice(11, 13) % 2), n = 0; n < 8 && i < H.time.length; i += 2, n++) { const o = +H.time[i].slice(11, 13), c = H.weather_code[i], x = 2 + n * 4, w = SIGN[kind(c, o < sky.rise - .5 || o > sky.set + .5)]; put(x, 23, fill(o + "시", 4)); put(x, 24, " " + w + "  ", w === "\u0003" || w === "\u0006" ? 11 : w === "\u0004" || w === "\u0005" ? 4 : 2); put(x, 25, fill(degree(H.temperature_2m[i]).replace("−", "-"), 4)); } }
+  }
+  const meal = $("meal"), dishes = [...meal.querySelectorAll(".dishes span")].map(e => e.textContent.replace(/,$/, "")); if (dishes.length) { put(40, 22, fill(meal.querySelector("p").textContent, 30), 7, 0); const L = ["", "", ""]; let i = 0; for (const q of dishes) { while (i < 3 && L[i] && [...L[i]].length + 1 + [...q].length > 30) i++; if (i < 3) L[i] += (L[i] ? " " : "") + q; } L.forEach((q, j) => put(40, 23 + j, fill(q, 30))); }
+  else if (ahead && ahead.daily.time) { const D = ahead.daily; put(40, 22, fill("주간 날씨", 30), 7, 0); let n = 0; for (let i = 0; i < D.time.length && n < 6; i++) if (D.time[i] > k) { const w = new Date(D.time[i] + "T12:00"), x = 40 + n * 5, red = w.getDay() === 0 || HOLIDAYS.includes(D.time[i]), c = SIGN[kind(D.weather_code[i])]; put(x, 23, DAYS[w.getDay()] + " " + c + "  ", red ? 3 : 1); page[23 * COLS + x + 2] = code(sign(c), c === "\u0003" || c === "\u0006" ? 11 : c === "\u0004" || c === "\u0005" ? 4 : 2, 5); put(x, 24, fill(degree(D.temperature_2m_max[i]).replace("−", "-"), 5)); put(x, 25, fill(degree(D.temperature_2m_min[i]).replace("−", "-"), 5), 11); n++; } }
+}
+/* the picture around the words */
+let show = null, showAt = 0, showNo = -1;
+function decide(T, d, first) {
+  write(T, d); const n = Math.floor(T / 40); if (n !== showNo) { showNo = n; const l = showsOf(d); show = SHOWS[Q.get("show")] ? Q.get("show") : l[(n + d.getDate()) % l.length]; showAt = n * 40; bank = 1 - bank; }
+  const paint = SHOWS[show], t = T - showAt; for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) { const q = j * COLS + i; if (!said_[q]) { const c = paint(i, j, t, d); page[q] = typeof c === "number" ? code(0, 1, c) : code(...c); } }
+  for (let q = 0; q < CELLS; q++) if (page[q] !== want[q]) { const i = q % COLS, j = (q - i) / COLS, plain = !(page[q] & 1023) && !(want[q] & 1023); want[q] = page[q]; left[q] = first ? 0 : plain ? 1 : 3 + Math.floor(rnd() * 4); wait[q] = first ? 0 : T + (said_[q] ? i * .012 + j * .03 : plain && t > 2.5 ? rnd() * .12 : i * .026 + j * .035 + rnd() * .06); if (first) { now_[q] = next_[q] = want[q]; } }
+}
+/* one step: leaves that have fallen make room for the next */
+const ANY = "가나다라마바사아자차카타파하0123456789"; function step(T) { for (let q = 0; q < CELLS; q++) { if (start[q] > 0 && T - start[q] >= TURN) { now_[q] = next_[q]; start[q] = -9; } if (start[q] < 0 && now_[q] !== want[q] && T >= wait[q]) { if (left[q] > 1) { left[q]--; next_[q] = want[q] & 1023 ? code(leaf(ANY[Math.floor(rnd() * ANY.length)]), want[q] >> 10 & 15, want[q] >> 14) : want[q]; if (next_[q] === want[q]) left[q] = 1; } else next_[q] = want[q]; start[q] = T; } } }
+const CORNERS = [[0, 0], [1, 0], [0, 1], [1, 0], [0, 1], [1, 1]];
+/* every box: x, y, what it shows, what it turns to, how far the leaf has fallen */
+const boxP = program(`attribute vec2 corner; attribute vec4 box; uniform float wide; uniform vec3 tints[${TINTS.length}]; varying vec2 q; varying vec3 what, inkA, inkB, paperA, paperB;
+vec3 tint(float n) { vec3 c = tints[0]; for (int i = 1; i < ${TINTS.length}; i++) if (abs(n - float(i)) < .5) c = tints[i]; return c; }
+void main() { q = corner; what = vec3(mod(box.y, 1024.), mod(box.z, 1024.), box.w); float a = floor(box.y / 1024.), b = floor(box.z / 1024.); inkA = tint(mod(a, 16.)); paperA = tint(floor(a / 16.)); inkB = tint(mod(b, 16.)); paperB = tint(floor(b / 16.)); float n = box.x, c = mod(n, ${COLS}.), r = floor(n / ${COLS}.); vec2 p = vec2((c + corner.x) * ${CW.toFixed(6)} - ${(WALL / 2).toFixed(6)}, .5 - (r + corner.y) * ${CH.toFixed(6)}); gl_Position = vec4(p.x * 2. / wide, p.y * 2., 0., 1.); }`, `
+uniform sampler2D letters; uniform vec3 lamp; varying vec2 q; varying vec3 what, inkA, inkB, paperA, paperB; vec2 cell = vec2(${CW.toFixed(5)}, ${CH.toFixed(5)});
+/* a leaf: its letter, ink and paper; f: place on it, 0 to 1, y downwards */
+vec4 face(bool old, vec2 f) { float n = old ? what.x : what.y; vec2 at = vec2(mod(n, 64.), floor(n / 64.)); float a = n < .5 ? 0. : texture2D(letters, vec2((at.x + clamp(f.x, .01, .99)) / 64., 1. - (at.y + clamp(f.y, .01, .99)) / 16.)).r; return vec4(old ? mix(paperA, inkA, a) : mix(paperB, inkB, a), a); }
+float edge(vec2 p, vec2 b, float r, float s) { vec2 d = abs(p) - b + r; return smoothstep(s, -s, length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r); }
+void main() {
+  vec2 m = (q - .5) * cell, half_ = cell * .5 - vec2(.0009, .0011); float in_ = edge(m, half_, .0018, .0006); float up = step(q.y, .5), k = what.z, y = q.y; vec3 c;
+  /* behind: above the new leaf, below the old one. In front the falling one: its upper half shows the old, its lower half the new */
+  vec4 f = face(up < .5, q); float shade = 1.; if (k > 0. && k < 1.) { float a = k * 3.14159, s = cos(a); if (s > 0.) { float yy = .5 - (.5 - y) / max(s, .001); if (up > .5 && yy > 0.) { f = face(true, vec2(q.x, yy)); shade = mix(.62, 1., s); } else if (up > .5) shade = mix(.55, 1., 1. - s); else shade = 1. - .30 * (1. - s) * smoothstep(1., .5, y); } else { float yy = .5 + (y - .5) / max(-s, .001); if (up < .5 && yy < 1.) { f = face(false, vec2(q.x, yy)); shade = mix(1.28, 1., -s); } else if (up < .5) shade = 1. - .5 * smoothstep(1.25, .5, yy * .6) * (1. + s); } }
+  c = f.rgb * shade; float fold = abs(q.y - .5) * cell.y; c *= mix(1.07, .93, q.y) * (up > .5 ? mix(.90, 1.03, smoothstep(0., .5, q.y)) : mix(1.05, .92, smoothstep(.5, 1., q.y))); c *= 1. - .62 * smoothstep(.0011, .0003, fold); c += .05 * smoothstep(.0012, .0019, fold) * smoothstep(.0032, .0019, fold) * step(.5, q.y);
+  vec2 pin = vec2(abs(m.x) - half_.x + .0004, (q.y - .5) * cell.y); c = mix(c, vec3(.02), edge(pin, vec2(.0009, .0028), .0003, .0004) * .85);
+  vec3 body_ = vec3(.030, .031, .035); c = mix(body_, c, in_); c *= lamp; gl_FragColor = vec4(c, 1.); }`, ["corner", "box"]);
+soft(Promise.all([document.fonts.load("700 74px Pretendard", "0가"), document.fonts.ready])).then(() => {
+  const data = new Float32Array(CELLS * 36), moving = g.createBuffer(); for (let q = 0; q < CELLS; q++) CORNERS.forEach(([x, y], c) => { const n = q * 36 + c * 6; data[n] = x; data[n + 1] = y; data[n + 2] = q; data[n + 3] = -1; }); let turn_ = -1, tex = null, sunAt = -1e9, place = null; g.disable(g.BLEND);
+  const load = () => { fresh = false; if (tex) g.deleteTexture(tex); tex = texture(sheet, 0); }; for (const c of "0123456789:") figure(c, c === ":" ? 3 : 5); for (const c of ANY) leaf(c);
+  run(T => {
+    document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); }
+    if (Q.has("t")) { const from = Math.max(0, T - 4); start.fill(-9); showNo = -1; decide(from, d, true); for (let s = from + 1 / 30; s < T; s += 1 / 30) { if (Math.floor(s * 4) !== turn_) { turn_ = Math.floor(s * 4); decide(s, d, false); } step(s); } } else { if (Math.floor(T * 4) !== turn_) { turn_ = Math.floor(T * 4); decide(T, d, false); } step(T); } if (fresh) load();
+    /* only the boxes that move are written anew */
+    let any = false; for (let q = 0; q < CELLS; q++) { const k = start[q] > 0 ? Math.min(.999, Math.max(.001, (T - start[q]) / TURN)) : 0, a = now_[q], b = k ? next_[q] : a, n = q * 36; if (data[n + 3] === a && data[n + 4] === b && data[n + 5] === k) continue; any = true; for (let c = n + 3; c < n + 36; c += 6) { data[c] = a; data[c + 1] = b; data[c + 2] = k; } }
+    const late = tried && tried.night !== undefined ? tried.night : 0, night = Math.max(late, smooth((1 - place.alt) / 8)), u = use(boxP, moving, [2, 4]); if (any) g.bufferData(g.ARRAY_BUFFER, data, g.DYNAMIC_DRAW); g.uniform1i(u.letters, 0); g.uniform1f(u.wide, wide); g.uniform3fv(u.tints, [].concat(...TINTS)); g.uniform3f(u.lamp, mix(1, .92, night), mix(1, .87, night), mix(1, .78, night)); g.drawArrays(g.TRIANGLES, 0, CELLS * 6);
+  });
+}).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>

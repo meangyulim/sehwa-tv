@@ -25,6 +25,9 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
   - `train/`: a seat at the window of a train through the Korean countryside of the season. The school calendar is the map of the line, the ticket goes to its next date. `things.js` draws what stands along the way
   - `sand/`: a steel ball draws the graphs of functions in sand, a figure in half an hour; by night the ball is a lamp
   - `wind/`: Korea from above with the wind of this hour (Open-Meteo, asked once an hour for 66 places). The relief is lit from where the sun stands, blossom and autumn leaves move over it with the date, after dark the towns shine. Heights: Terrain Tiles on AWS; lights: NASA Black Marble, from GIBS
+- `themes/drops/`, `flaps/`: from what is in the air in 2027 (the aqua of the year, real information as ornament, the machines of the last century)
+  - `drops/`: the month as drops of water on a sheet of aqua. The figure of a day lies under its drop; what is past has dried; several days of one event have run together into a long drop
+  - `flaps/`: a wall of 1944 split flaps that says everything there is to say, with pictures in between (`show.js`)
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms
