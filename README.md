@@ -38,6 +38,7 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/patch/`: a wrapping cloth of ramie (조각보) with one scrap for every day of the month, cut anew each month, lit from behind; one more scrap is dyed every day, and days on which something begins at school carry a red knot
 - `themes/reed/`: flowers of the season on a long table (Blender, by day and by night for each season) behind a window of nine panes; the words stand on reeded glass, where every reed is a lens
 - `themes/jelly/`: seven moon jellies for the seven days of the week, drawn as thin glowing skins with hairs and arms; today's is the largest, and the light in the water is the light outside
+- `themes/ridge/`: ridge behind ridge with mist in the valleys; the colour of the air is worked out from the height of the sun, the near woods (drawn tree by tree) have the colour of the season, and at night the lamps of a village come on
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms
