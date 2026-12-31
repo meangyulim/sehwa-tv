@@ -15,7 +15,7 @@
 </head>
 <body data-more class="bare">
 <canvas id="scene"></canvas>
-<script src="../plan.js?v=ea41e970"></script>
+<script src="../plan.js?v=e9a9264c"></script>
 <script src="../agenda.js?v=030d889d"></script>
 <script src="../full.js?v=21eae076"></script>
 <script src="../common.js?v=6ef0aa15"></script>
@@ -65,7 +65,7 @@ const AIR = [[-14, [.030, .050, .115], [.085, .125, .215], [0, 0, 0]], [-6, [.11
 texture(drawEmblem(640, 5), 0, false, g.RGB); (() => { const c = new Uint8Array(256 * 256 * 4); seed = 5; for (let i = 0; i < c.length; i++) c[i] = rnd() * 256; const t = g.createTexture(); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 256, 256, 0, g.RGBA, g.UNSIGNED_BYTE, c); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.REPEAT], [g.TEXTURE_WRAP_T, g.REPEAT]].forEach(a => g.texParameteri(g.TEXTURE_2D, a[0], a[1])); })();
 const LOOSE = 900, looseB = buffer(new Float32Array(Array.from({ length: LOOSE * 4 }, () => rnd()))); let sunAt = -1e9, place = null, moonAt = null, age = 0;
 Promise.resolve().then(() => run(T => {
-  document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); const m = ASTRO.moon(+d); age = m.age; moonAt = ASTRO.place(m, +d); }
+  document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); const m = ASTRO.moon(+d); age = m.age * Math.PI / 180; moonAt = ASTRO.place(m, +d); }
   const alt = tried && tried.night ? -16 : place.alt; let i = 0; while (i < AIR.length - 2 && alt > AIR[i + 1][0]) i++; const k = clamp((alt - AIR[i][0]) / (AIR[i + 1][0] - AIR[i][0])), A = [1, 2, 3].map(n => mix3(AIR[i][n], AIR[i + 1][n], k)), dull = clamp(wx.cloud * .85 + wx.rain * .5 + wx.snow * .5 + wx.dust * .4), night = smooth((-1.6 - alt) / 9), grey = mix(.10, .76, smooth((alt + 6) / 16)); [0, 1].forEach(n => { A[n] = mix3(A[n], [grey * .95, grey * .99, grey * 1.03], dull * .6); }); A[2] = A[2].map(c => c * (1 - dull * .85));
   const M = d.getMonth() + 1 + (d.getDate() - 1 + d.getHours() / 24) / new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); let j = 0; while (YEAR[j + 1][0] <= M) j++; const q = (M - YEAR[j][0]) / (YEAR[j + 1][0] - YEAR[j][0]), [, rime_, bloom, leaves, turned, falling, lying] = YEAR[j].map((v, n) => mix(v, YEAR[j + 1][n], q)), rime = Math.max(rime_, wx.snow * .9), lamp = mix(.15, 1, smooth((alt + 7) / 18)) * (1 - .14 * dull), L = mix3([.62, .74, 1.05], mix3([1.08, .92, .78], [1.03, 1.0, .95], smooth(alt / 16)), smooth((alt + 6) / 10)).map(c => c * lamp), tint = c => c.map((v, n) => v * L[n]);
   const at = [clamp(place.side / 95, -1, 1) * .70, mix(-.10, .165, smooth(alt / 30)) + (alt < 0 ? alt * .012 : 0)], ma = [clamp((moonAt.side || 0) / 95, -1, 1) * .66, mix(-.02, .18, smooth(moonAt.alt / 40)) + (moonAt.alt < 0 ? -.6 : 0)], autumn = smooth((M - 9.6) / 1.6), spring = smooth((M - 3.2) / 1.6), cold = clamp(M < 3 ? 1 - (M - 2.3) / .7 : (M - 11.8) / .8), snowy = Math.max(cold * .85, clamp(wx.snow * 1.2));

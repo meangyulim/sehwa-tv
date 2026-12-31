@@ -16,7 +16,7 @@
 </head>
 <body data-more class="bare">
 <canvas id="scene"></canvas>
-<script src="../plan.js?v=ea41e970"></script>
+<script src="../plan.js?v=e9a9264c"></script>
 <script src="../agenda.js?v=030d889d"></script>
 <script src="../full.js?v=21eae076"></script>
 <script src="../common.js?v=6ef0aa15"></script>
@@ -76,7 +76,7 @@ let sunAt = -1e9, place = null, moonAt = null, age = 0;
 const AIR = [[-14, [.032, .052, .118], [.100, .140, .230], [.092, .128, .205], [.016, .028, .046], [.185, .230, .330], [0, 0, 0]], [-6, [.110, .150, .290], [.480, .370, .420], [.300, .280, .390], [.030, .045, .070], [.420, .390, .480], [.30, .13, .06]], [1, [.450, .550, .720], [.960, .710, .540], [.660, .560, .620], [.075, .090, .105], [.880, .740, .690], [.42, .22, .08]], [12, [.440, .630, .810], [.930, .890, .800], [.640, .720, .770], [.085, .135, .130], [.930, .920, .880], [.26, .19, .10]], [40, [.400, .640, .840], [.820, .905, .930], [.600, .740, .810], [.080, .150, .135], [.890, .940, .950], [.12, .11, .08]]];
 const WOODS = [[[.130, .175, .165], [.300, .265, .230]], [[.200, .380, .140], [.560, .470, .400]], [[.060, .220, .110], [.140, .330, .130]], [[.560, .230, .070], [.700, .450, .120]]];
 Promise.resolve().then(() => run(T => {
-  document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); const m = ASTRO.moon(+d); age = m.age; moonAt = ASTRO.place(m, +d); }
+  document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); const m = ASTRO.moon(+d); age = m.age * Math.PI / 180; moonAt = ASTRO.place(m, +d); }
   const alt = tried && tried.night ? -16 : place.alt; let i = 0; while (i < AIR.length - 2 && alt > AIR[i + 1][0]) i++; const k = clamp((alt - AIR[i][0]) / (AIR[i + 1][0] - AIR[i][0])), A = [1, 2, 3, 4, 5, 6].map(n => mix3(AIR[i][n], AIR[i + 1][n], k)), dull = clamp(wx.cloud * .85 + wx.rain * .5 + wx.snow * .4 + wx.dust * .4), night = smooth((-1.6 - alt) / 9), day = 1 - night; const grey = mix(.10, .74, smooth((alt + 6) / 16)); [0, 1, 2, 4].forEach(n => { A[n] = mix3(A[n], [grey * .95, grey * .99, grey * 1.03], dull * .55); }); if (wx.dust > .3) [0, 1, 2, 4].forEach(n => { A[n] = mix3(A[n], [grey * 1.06, grey * .98, grey * .80], (wx.dust - .3) * .6); });
   const m = d.getMonth() + d.getDate() / 31, W4 = [[0, 0], [2.4, 0], [3.2, 1], [4.6, 2], [8.6, 2], [9.7, 3], [10.6, 3], [11.5, 0], [12, 0]]; let j = 0; while (W4[j + 1][0] <= m) j++; const q = smooth((m - W4[j][0]) / (W4[j + 1][0] - W4[j][0])), lamp = mix(.13, 1, smooth((alt + 7) / 18)), wood = [0, 1].map(n => mix3(WOODS[W4[j][1]][n], WOODS[W4[j + 1][1]][n], q).map(c => c * lamp * (1 - .18 * dull))), hour = d.getHours() + d.getMinutes() / 60, mist = clamp(.62 + .38 * Math.exp(-Math.pow((hour - 7.5) / 2.6, 2)) + .25 * wx.rain + .15 * wx.snow - .16 * Math.exp(-Math.pow((hour - 14) / 2.4, 2)));
   const at = [clamp(place.side / 95, -1, 1) * .70, mix(-.02, .197, smooth(alt / 30)) + (alt < 0 ? alt * .012 : 0)], ma = [clamp((moonAt.side || 0) / 95, -1, 1) * .62, mix(.02, .176, smooth(moonAt.alt / 40)) + (moonAt.alt < 0 ? -.6 : 0)];

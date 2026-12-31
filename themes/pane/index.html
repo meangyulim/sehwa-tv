@@ -13,7 +13,7 @@
 </head>
 <body data-more class="bare">
 <canvas id="scene"></canvas>
-<script src="../plan.js?v=ea41e970"></script>
+<script src="../plan.js?v=e9a9264c"></script>
 <script src="../agenda.js?v=030d889d"></script>
 <script src="../full.js?v=21eae076"></script>
 <script src="../common.js?v=6ef0aa15"></script>
@@ -79,7 +79,7 @@ void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5), q = (p - vec2(${W0[0
 texture(drawEmblem(640, 5), 0, false, g.RGB); (() => { const c = new Uint8Array(256 * 256 * 4); seed = 5; for (let i = 0; i < c.length; i++) c[i] = rnd() * 256; const t = g.createTexture(); g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 256, 256, 0, g.RGBA, g.UNSIGNED_BYTE, c); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.REPEAT], [g.TEXTURE_WRAP_T, g.REPEAT]].forEach(a => g.texParameteri(g.TEXTURE_2D, a[0], a[1])); })();
 let sunAt = -1e9, place = null, moonAt = null, age = 0;
 Promise.resolve().then(() => run(T => {
-  document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); const m = ASTRO.moon(+d); age = m.age; moonAt = ASTRO.place(m, +d); } const n = quarter(d); if (n !== cutFor) cut(n);
+  document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); const m = ASTRO.moon(+d); age = m.age * Math.PI / 180; moonAt = ASTRO.place(m, +d); } const n = quarter(d); if (n !== cutFor) cut(n);
   const alt = tried && tried.night ? -16 : place.alt, dull = clamp(wx.cloud * .85 + wx.rain * .5 + wx.snow * .4 + wx.dust * .4), dayl = smooth((alt + 7) / 16), low = 1 - smooth((alt - 2) / 16), night = 1 - smooth((alt + 8) / 9); let day = mix3([.150, .200, .430], mix3([1.02, .82, .66], [.93, .97, 1.0], 1 - low * .85), dayl).map(c => c * (1 - .16 * dull * dayl)), at = [clamp(place.side / 95, -1, 1) * .66, mix(-.17, .150, smooth(alt / 45)) + (alt < 0 ? alt * .012 : 0)], sunC = mix3([1.05, .52, .22], [1.0, .90, .66], 1 - low).map(c => c * smooth((alt + 3) / 6) * (1 - dull * .82));
   if (night > .5) { at = [clamp((moonAt.side || 0) / 95, -1, 1) * .66, mix(-.10, .13, smooth(moonAt.alt / 45))]; const m = (moonAt.alt > -1 ? 1 : 0) * (.25 + .75 * (.5 - .5 * Math.cos(age))) * (1 - dull * .8); sunC = [.62, .72, .95].map(c => c * m * smooth((night - .5) * 2.4)); }
   const room = mix3([.60, .50, .42], [1.0, .97, .93], dayl).map(c => c * mix(.62, 1, dayl) * (1 - .10 * dull)), period = 47, k = T % period / 9, turnB = Math.floor(T / period), by = turnB % 2 ? 1 : -1;

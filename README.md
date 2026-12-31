@@ -46,6 +46,7 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/marble/`: a clock that counts with beads of jade: every minute one falls and rolls to its place on the rail for minutes, five minutes or hours, past the loop and the bell. The rails are made in Blender
 - `themes/glass/`: the temperature of this moment cast in clear glass that bends the round lights behind it; all colours follow the temperature
 - `themes/pane/`: a window of leaded glass, cut anew for every season, with the real daylight, sun, moon, rain and snow behind it
+- `themes/river/`: the Han river north of the school in 480 by 270 dots: the bridge of Banpo with its traffic, the mountain with the tower, swan boats; the sky and the lights are those of the moment, and the bridge fountain runs at every full hour from April to October
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms
