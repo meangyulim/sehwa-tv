@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>지금의 지구</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root, body.dark { --ground: #05070d; --ink: #f6f8fc; --soft: rgba(236, 241, 250, .86); --red: #ffab9c; --hot: #ffd98f; --on: #0a0d16; --glow: #ffd98f; --halo: 0 0 calc(var(--u) * 1) rgba(2, 4, 10, .8); }
+  #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; }
+  .edge { position: absolute; top: calc(var(--u) * 46); color: var(--ink); font-weight: 700; font-size: calc(var(--u) * 5.2); line-height: 1.2; white-space: nowrap; transition: opacity 1.6s; opacity: 1; } .edge p { font-weight: 500; font-size: calc(var(--u) * 2.5); color: var(--soft); } .edge b { font-weight: 700; } .edge .t { font-variant-numeric: tabular-nums; margin-top: calc(var(--u) * .3); }
+  #rise { left: 3.2vw; } #set { right: 3.2vw; text-align: right; } .bare .edge, .edge.off { opacity: 0; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #04060b; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+  @media (orientation: portrait) { .edge { display: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<div class="edge off" id="rise"><p>지금 해가 뜨는 곳</p><b></b><p class="t"></p></div><div class="edge off" id="set"><p>지금 해가 지는 곳</p><b></b><p class="t"></p></div>
+<script src="../plan.js?v=ffffa6a7"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* The Earth as it hangs in space at this minute. The edge between day and night is worked out from the place of the sun; the towns light up on the night side; the moon stands where it stands, seen from here. Beside it, the towns where the sun is rising and setting just now. The maps are NASA's (Blue Marble, Earth at Night, by way of the npm package three-globe); the clouds are not today's, they are made.
+   The view goes slowly to and fro over Korea */
+const mix = (a, b, k) => a + (b - a) * k, RAD = Math.PI / 180, BALL = [-.0160, -.086, .303];
+const spaceP = program(FULL, `
+precision highp float; uniform sampler2D day, more, cloud, sign; uniform mat3 eye; uniform vec3 sun, moon, moonAt; uniform vec4 ball; uniform float wide, T, drift; varying vec2 uv;
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2 map_(vec3 q) { return vec2(atan(q.x, q.z) / 6.2831853 + .5, asin(clamp(q.y, -1., 1.)) / 3.1415927 + .5); }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5), v = (p - ball.xy) / ball.z; float r = length(v); vec3 c = vec3(0.); vec3 sv = sun * eye; /* the sun as the viewer has it */
+  if (r > .985) { /* space: a breath of the milky way, stars, the moon */
+    float band = exp(-pow(dot(p, vec2(.42, .91)) - .16, 2.) * 9.); c = vec3(.012, .016, .030) + vec3(.020, .022, .036) * band; for (int i = 0; i < 2; i++) { vec2 q = p * (i == 0 ? 95. : 230.) + float(i) * 31., f = floor(q); float s = h2(f); if (s > .935 - .035 * band) { float b = h2(f + 3.1), d = length(fract(q) - .5 - (vec2(h2(f + 7.), h2(f + 9.)) - .5) * .6); c += mix(vec3(.72, .82, 1.), vec3(1., .88, .72), h2(f + 5.)) * smoothstep(i == 0 ? .11 : .22, .0, d) * b * b * (i == 0 ? 1.1 : .55) * (.8 + .2 * sin(T * (.5 + b * 1.6) + s * 700.)); } }
+    vec2 m = (p - moonAt.xy) / moonAt.z; float mr = length(m); if (mr < 1.02) { vec3 n = vec3(m, sqrt(max(0., 1. - mr * mr))); float l = smoothstep(-.03, .22, dot(n, moon)); vec2 w = m + .06 * sin(m.yx * 9. + 1.); float sea = exp(-dot(w - vec2(-.38, .38), w - vec2(-.38, .38)) * 9.) + .9 * exp(-dot(w - vec2(.18, .42), w - vec2(.18, .42)) * 22.) + .9 * exp(-dot(w - vec2(.36, .14), w - vec2(.36, .14)) * 20.) + .8 * exp(-dot(w - vec2(-.52, -.10), w - vec2(-.52, -.10)) * 10.) + .6 * exp(-dot(w - vec2(-.20, -.32), w - vec2(-.20, -.32)) * 26.); c = mix(c, vec3(.92, .90, .85) * (1. - .36 * min(sea, 1.)) * (.02 + l), smoothstep(1.02, .96, mr)); }
+    /* air round the ball, bright where the sun is on it */
+    vec2 e = v / r; float lit = smoothstep(-.35, .55, dot(vec3(e, 0.), sv)); float h = r - 1.; c += vec3(.30, .58, 1.) * (exp(-max(h, 0.) * 26.) * .62 + exp(-max(h, 0.) * 7.) * .16) * (.05 + .95 * lit) * step(.985, r); }
+  if (r < 1.) { vec3 n = vec3(v, sqrt(1. - r * r)), q = eye * n; vec2 k = map_(q); vec3 a = texture2D(day, k).rgb, m = texture2D(more, k).rgb; a *= a; float sea = smoothstep(.3, .7, m.g); float l = dot(q, sun);
+    /* mountains throw their light sideways */
+    float tx = texture2D(more, k + vec2(.0011, 0.)).b - m.b, ty = texture2D(more, k + vec2(0., .0021)).b - m.b; vec3 east = normalize(vec3(q.z, 0., -q.x)), north = cross(q, east); vec3 qn = normalize(q - (east * tx + north * ty) * (1. - sea) * 1.5); float ll = dot(qn, sun);
+    vec3 land = mix(a * 1.55, a * vec3(.85, 1.05, 1.25) + vec3(.004, .020, .045), sea); float dayl = smoothstep(-.10, .30, l); vec3 s = land * (max(ll, 0.) * 1.25 + .06 * dayl); /* the sun in the sea */ vec3 hv = normalize(sv + vec3(0., 0., 1.)); s += vec3(1., .86, .62) * (pow(max(dot(n, hv), 0.), 420.) * .50 + pow(max(dot(n, hv), 0.), 60.) * .13) * sea * step(0., l);
+    vec2 ck = vec2(k.x + drift, k.y); float cl = texture2D(cloud, ck).r, sh = texture2D(cloud, ck + vec2(dot(sun, east), dot(sun, north)) * .0042).r; cl = smoothstep(.06, .95, cl); s *= 1. - .50 * smoothstep(.1, .9, sh) * smoothstep(.0, .4, l); float cl_l = max(dot(q, sun) + .08, 0.) * 1.12; vec3 white = mix(vec3(1., .62, .38), vec3(1., .985, .96), smoothstep(.0, .34, l)) * cl_l; s = mix(s, white * .88, cl * .86 * smoothstep(-.14, .06, l));
+    /* towns by night */
+    float nite = smoothstep(.06, -.16, l); float town = m.r * m.r; s += (vec3(1., .66, .30) * town * 1.9 + vec3(1., .86, .62) * pow(m.r, 5.) * 1.6) * nite * (1. - .72 * cl); s += vec3(.003, .007, .017) * nite * (.4 + 1.3 * cl);
+    /* air over the edge of the ball, and the red of the evening */
+    float rim = pow(1. - n.z, 2.6); s = mix(s, vec3(.30, .56, 1.) * (.15 + .85 * dayl) * smoothstep(-.22, .25, l) * .95, rim * .62); s += vec3(1., .34, .10) * exp(-pow((l - .01) / .055, 2.)) * (.022 + .16 * rim); s = sqrt(clamp(1. - exp(-s * 1.75), 0., 1.)); c = mix(c, s, smoothstep(1., .994, r)); }
+  vec2 e = (p - vec2(-.0157, .3560)) / .1060; if (dot(e, e) < 1.3) c = mix(c, vec3(.965, .955, .92), texture2D(sign, e * .5 + .5).r * .94);
+  gl_FragColor = vec4(c + (h2(gl_FragCoord.xy) - .5) / 220., 1.); }`, ["at"]);
+/* the ring round Seoul */
+const ringP = program(`attribute vec2 at; uniform vec4 where_; uniform float wide; varying vec2 v; void main() { v = at; vec2 q = where_.xy + at * where_.z; gl_Position = vec4(q.x * 2. / wide, q.y * 2., 0., 1.); }`, `uniform vec4 where_; uniform float t; varying vec2 v; void main() { float r = length(v), k = fract(t); float a = smoothstep(.10, .06, r) + smoothstep(.035, .0, abs(r - mix(.12, .92, k))) * (1. - k) * .8; gl_FragColor = vec4(vec3(1., .86, .52) * a * where_.w, a * where_.w * .6); }`, ["at"]);
+/* towns: name, degrees north, degrees east, name of the clock */
+const TOWNS = [["서울", 37.57, 126.98, "Asia/Seoul"], ["도쿄", 35.68, 139.69, "Asia/Tokyo"], ["베이징", 39.9, 116.4, "Asia/Shanghai"], ["청두", 30.57, 104.07, "Asia/Shanghai"], ["방콕", 13.75, 100.5, "Asia/Bangkok"], ["다카", 23.81, 90.41, "Asia/Dhaka"], ["뉴델리", 28.61, 77.21, "Asia/Kolkata"], ["타슈켄트", 41.3, 69.24, "Asia/Tashkent"], ["두바이", 25.2, 55.27, "Asia/Dubai"], ["모스크바", 55.75, 37.62, "Europe/Moscow"], ["나이로비", -1.29, 36.82, "Africa/Nairobi"], ["이스탄불", 41.01, 28.98, "Europe/Istanbul"], ["카이로", 30.04, 31.24, "Africa/Cairo"], ["케이프타운", -33.92, 18.42, "Africa/Johannesburg"], ["베를린", 52.52, 13.4, "Europe/Berlin"], ["로마", 41.9, 12.5, "Europe/Rome"], ["파리", 48.86, 2.35, "Europe/Paris"], ["런던", 51.51, -.13, "Europe/London"], ["마드리드", 40.42, -3.7, "Europe/Madrid"], ["다카르", 14.72, -17.47, "Africa/Dakar"], ["레이캬비크", 64.15, -21.94, "Atlantic/Reykjavik"], ["아조레스", 37.74, -25.67, "Atlantic/Azores"], ["누크", 64.18, -51.72, "America/Nuuk"], ["상파울루", -23.55, -46.63, "America/Sao_Paulo"], ["부에노스아이레스", -34.6, -58.38, "America/Argentina/Buenos_Aires"], ["산티아고", -33.45, -70.67, "America/Santiago"], ["리마", -12.05, -77.04, "America/Lima"], ["뉴욕", 40.71, -74.01, "America/New_York"], ["시카고", 41.88, -87.63, "America/Chicago"], ["멕시코시티", 19.43, -99.13, "America/Mexico_City"], ["덴버", 39.74, -104.99, "America/Denver"], ["로스앤젤레스", 34.05, -118.24, "America/Los_Angeles"], ["밴쿠버", 49.28, -123.12, "America/Vancouver"], ["앵커리지", 61.22, -149.9, "America/Anchorage"], ["호놀룰루", 21.31, -157.86, "Pacific/Honolulu"], ["오클랜드", -36.85, 174.76, "Pacific/Auckland"], ["피지", -18.14, 178.44, "Pacific/Fiji"], ["시드니", -33.87, 151.21, "Australia/Sydney"], ["괌", 13.44, 144.79, "Pacific/Guam"], ["퍼스", -31.95, 115.86, "Australia/Perth"], ["싱가포르", 1.35, 103.82, "Asia/Singapore"], ["몰디브", 4.18, 73.51, "Indian/Maldives"], ["사모아", -13.83, -171.77, "Pacific/Apia"], ["타히티", -17.55, -149.56, "Pacific/Tahiti"], ["이스터섬", -27.11, -109.35, "Pacific/Easter"], ["야쿠츠크", 62.03, 129.73, "Asia/Yakutsk"], ["캄차카", 53.02, 158.65, "Asia/Kamchatka"], ["카라카스", 10.5, -66.9, "America/Caracas"], ["핼리팩스", 44.65, -63.57, "America/Halifax"], ["세인트존스", 47.56, -52.71, "America/St_Johns"], ["카보베르데", 14.93, -23.51, "Atlantic/Cape_Verde"], ["아크라", 5.6, -.19, "Africa/Accra"], ["라고스", 6.52, 3.38, "Africa/Lagos"], ["크리스마스섬", 1.87, -157.43, "Pacific/Kiritimati"], ["카라치", 24.86, 67.0, "Asia/Karachi"], ["이르쿠츠크", 52.29, 104.3, "Asia/Irkutsk"], ["노보시비르스크", 55.03, 82.92, "Asia/Novosibirsk"], ["카트만두", 27.72, 85.32, "Asia/Kathmandu"], ["마닐라", 14.6, 120.98, "Asia/Manila"], ["자카르타", -6.2, 106.85, "Asia/Jakarta"], ["하노이", 21.03, 105.85, "Asia/Ho_Chi_Minh"], ["테헤란", 35.69, 51.39, "Asia/Tehran"], ["아디스아바바", 9.03, 38.74, "Africa/Addis_Ababa"], ["요하네스버그", -26.2, 28.05, "Africa/Johannesburg"], ["누메아", -22.27, 166.45, "Pacific/Noumea"], ["애들레이드", -34.93, 138.6, "Australia/Adelaide"], ["보고타", 4.71, -74.07, "America/Bogota"], ["포르탈레자", -3.73, -38.52, "America/Fortaleza"], ["마나우스", -3.12, -60.02, "America/Manaus"], ["우수아이아", -54.8, -68.3, "America/Argentina/Ushuaia"], ["모리셔스", -20.16, 57.5, "Indian/Mauritius"], ["안타나나리보", -18.88, 47.51, "Indian/Antananarivo"], ["마르키즈제도", -8.92, -140.1, "Pacific/Marquesas"], ["갈라파고스", -.74, -90.31, "Pacific/Galapagos"], ["마셜제도", 7.1, 171.38, "Pacific/Majuro"], ["더블린", 53.35, -6.26, "Europe/Dublin"], ["스톡홀름", 59.33, 18.07, "Europe/Stockholm"]];
+const on = (lat, lon) => [Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD), Math.cos(lat * RAD) * Math.cos(lon * RAD)], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/* straight under a star: from its place in the sky of Seoul back to a place on the ground */
+function under(q) { const la = 37.57, lo = 126.98, up = on(la, lo), north = on(la + 90, lo), east = [Math.cos(lo * RAD), 0, -Math.sin(lo * RAD)], h = q.alt * RAD, a = q.side * RAD, v = [0, 1, 2].map(i => Math.sin(h) * up[i] + Math.cos(h) * (-Math.cos(a) * north[i] - Math.sin(a) * east[i])); return v; }
+function edges(d, s) {
+  const next = under(ASTRO.place(ASTRO.sun(+d + 6e5), +d + 6e5)), best = { rise: null, set: null }; for (const t of TOWNS) { const q = on(t[1], t[2]), a = Math.asin(dot(q, s)) / RAD, b = Math.asin(dot(q, next)) / RAD, k = b > a ? "rise" : "set", far = Math.abs(a + .83); if (!best[k] || far < best[k][0]) best[k] = [far, t, a + .83]; }
+  for (const k in best) { const el = document.getElementById(k), b = best[k]; let clock_ = ""; if (b) try { const f = new Intl.DateTimeFormat("en-GB", { timeZone: b[1][3], hour: "numeric", minute: "2-digit", hour12: false, weekday: "short" }).formatToParts(d), get = n => f.find(x => x.type === n).value; clock_ = `${DAYS[["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"))]}요일 ${+get("hour") % 24}:${get("minute")}`; } catch (e) { clock_ = ""; } el.classList.toggle("off", !b); if (!b) continue; const h = b[2], word = k === "rise" ? (h > 2.2 ? "방금 해가 뜬 곳" : h < -2.2 ? "곧 해가 뜰 곳" : "지금 해가 뜨는 곳") : h > 2.2 ? "곧 해가 질 곳" : h < -2.2 ? "방금 해가 진 곳" : "지금 해가 지는 곳"; if (el.querySelector("p").textContent !== word) el.querySelector("p").textContent = word; const name = b[1][0]; if (el.querySelector("b").textContent !== name) el.querySelector("b").textContent = name; el.querySelector(".t").textContent = clock_; }
+}
+Promise.all(["day", "more", "cloud"].map(n => picture(n + ".webp"))).then(all => {
+  all.forEach((img, i) => texture(img, i, true, i === 2 ? g.LUMINANCE : g.RGB)); texture(drawEmblem(640, 5), 3, false, g.RGB); const corner = buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])); let last = -1e9, s = null, m = null, minute = -1;
+  run(T => {
+    document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (Math.abs(d - last) > 5e3) { last = +d; s = under(ASTRO.place(ASTRO.sun(+d), +d)); m = under(ASTRO.place(ASTRO.moon(+d), +d)); } if (d.getMinutes() !== minute) { minute = d.getMinutes(); edges(d, s); }
+    /* the eye goes to and fro over Korea */
+    const lon = (127 + 24 * Math.sin(T * .035)) * RAD, lat = (24 + 6 * Math.sin(T * .023 + 1)) * RAD, f = [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)], r = [Math.cos(lon), 0, -Math.sin(lon)], u_ = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]], see = v => [dot(v, r), dot(v, u_), dot(v, f)], ms = see(m), ss = see(s), z = Math.hypot(ms[0], ms[1]) || 1;
+    /* the moon goes round far outside the picture; its direction is true, the distance is not */
+    const side = ms[0] >= 0 ? 1 : -1, at = [BALL[0] + side * (.43 + .10 * Math.abs(ms[0])), clamp(BALL[1] + ms[1] * .30 + .05, -.20, .13), .0245];
+    g.disable(g.BLEND); let u = use(spaceP, QUAD, [2]); ["day", "more", "cloud", "sign"].forEach((n, i) => g.uniform1i(u[n], i)); g.uniformMatrix3fv(u.eye, false, [...r, ...u_, ...f]); g.uniform3fv(u.sun, s); g.uniform3fv(u.moon, ss); g.uniform3fv(u.moonAt, at); g.uniform4f(u.ball, BALL[0], BALL[1], BALL[2], 0); g.uniform1f(u.wide, wide); g.uniform1f(u.T, T % 7200); g.uniform1f(u.drift, (T * .00022) % 1); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    const k = see(on(37.57, 126.98)); u = use(ringP, corner, [2]); g.uniform4f(u.where_, BALL[0] + k[0] * BALL[2], BALL[1] + k[1] * BALL[2], .030, .95); g.uniform1f(u.wide, wide); g.uniform1f(u.t, T * .28); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  });
+}).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>

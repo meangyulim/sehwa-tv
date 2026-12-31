@@ -35,7 +35,9 @@ const ALWAYS = [["themes/sky/index.html", "일 년 내내", "오늘의 하늘", 
   ["themes/patch/index.html", "일 년 내내", "조각보 달력", "햇빛이 비쳐 드는 모시 조각보\n하루에 한 조각씩 물이 듭니다"],
   ["themes/reed/index.html", "일 년 내내", "유리창 너머 꽃", "골진 유리창 너머의 꽃 정물\n철마다 꽃과 화병이 바뀝니다"],
   ["themes/jelly/index.html", "일 년 내내", "해파리 수조", "일주일처럼 일곱 마리\n오늘의 해파리가 가장 크고 밝습니다"],
-  ["themes/ridge/index.html", "일 년 내내", "첩첩산중", "안개 낀 산 너머 산\n해 뜰 때부터 마을 불빛까지"]], isAlways = f => ALWAYS.some(d => d[0] === f);
+  ["themes/ridge/index.html", "일 년 내내", "첩첩산중", "안개 낀 산 너머 산\n해 뜰 때부터 마을 불빛까지"],
+  ["themes/earth/index.html", "일 년 내내", "지금의 지구", "지금 이 순간의 낮과 밤\n해가 뜨고 지는 도시까지"],
+  ["themes/week/index.html", "일 년 내내", "요일의 물질", "달, 불, 물, 나무, 금, 흙, 해\n요일마다 다른 것으로 빚은 글자"]], isAlways = f => ALWAYS.some(d => d[0] === f);
 for (const p of PLAN) if (p.drafts) p.drafts = p.drafts.concat(ALWAYS);
 const themeOf = (d = new Date()) => { const k = String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); return PLAN.find(p => p.from <= p.to ? k >= p.from && k <= p.to : k >= p.from || k <= p.to); };
 /* ── what was chosen, and what follows from it ── */

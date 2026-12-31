@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>요일의 물질</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root, body.dark { --ground: #e6decf; --ink: #241c14; --soft: rgba(36, 28, 20, .88); --red: #a32a1b; --hot: #241c14; --on: #f7f0e2; --glow: #8a4a00; --halo: 0 0 calc(var(--u) * 1.2) rgba(255, 250, 238, .6); }
+  body.deep { --ground: #1b1f26; --ink: #fffaf0; --soft: rgba(255, 250, 240, .9); --red: #ffb3a0; --hot: #ffd58a; --on: #1d1a16; --glow: #ffd58a; --halo: 0 0 calc(var(--u) * 1.2) rgba(0, 0, 0, .65); }
+  #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; } #when, #month, #agenda, #hours, #meal { transition: color 1.6s, opacity 2.5s; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #2a2a2a; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<script src="../plan.js?v=ffffa6a7"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* The days of the week are named after things: the moon, fire, water, wood, gold, earth, the sun. Every day its name stands there made of its own thing. Monday, Tuesday, Thursday, Friday and Saturday are made in Blender, every light by itself, and mixed here; Wednesday's water and Sunday's light are drawn here from the shape of the letters.
+   For trying things out: ?week=0…6 (Sunday to Saturday) */
+const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"], DEEP = [1, 1, 1, 0, 0, 1, 0], MOST = { sky: [1, 1, 1], left: [1.2, 1.2, 1.2], glow: [4, 4, 4] };
+/* light on the made ones. FULL_: what white stands for in the pictures */
+const madeP = program(FULL, `
+uniform sampler2D sky, left_, right_, glow, tree; uniform vec3 wS, wL, wR; uniform float wide, T, day, shade, hot, side; varying vec2 uv;
+vec3 sq3(vec3 c) { return c * c; }
+float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1., 0.), vec2(127.1, 311.7)), dot(i + vec2(0., 1.), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5), v = vec2(p.x / 1.77778 + .5, uv.y);
+  if (day > 1.5 && day < 2.5) { float up = smoothstep(-.35, .3, p.y); v.x += (n2(vec2(p.x * 22., p.y * 14. - T * .9)) - .5) * .0016 * up; }   /* the air above the embers trembles */
+  vec3 S = sq3(texture2D(sky, v).rgb), A = sq3(texture2D(left_, v).rgb), B = sq3(texture2D(right_, v).rgb); vec3 c; float l = side;
+  if (day > .5 && day < 1.5) { /* the light goes over the letters as it goes over the moon: it grows from one side, stands full, and goes on the other */
+    float x = p.x * 1.05, a = T * .13, k = sin(a), f = smoothstep(-.55, .55, k * 1.5 - x * (cos(a) > 0. ? 1. : -1.) * 1.0 + .35); c = S * wS + (cos(a) > 0. ? A * wL : B * wR) * 1.; float turn = smoothstep(.0, .25, abs(cos(a))); c = S * wS + mix(A * wL + B * wR, (cos(a) > 0. ? A * wL : B * wR) * 1.9, turn) * (.38 + .62 * f) * .85; }
+  else if (day > 4.5 && day < 5.5) { float w = .5 + .5 * sin(p.x * 3.2 + p.y * 1.4 - T * .38), w2 = .5 + .5 * sin(p.x * 5.1 - p.y * 2.3 + T * .27 + 1.7); c = S * wS + A * wL * (.25 + 1.3 * w) + B * wR * (.25 + 1.3 * w2); }
+  else c = S * wS + A * wL + B * wR;
+  if (day > 3.5 && shade > 0. && (day < 4.5 || day > 5.5)) { vec2 k = p * mat2(.94, .34, -.34, .94) * .56, m = vec2(sin(T * .43 + p.y * 3.), sin(T * .35 + p.x * 2.6)) * .008 + vec2(sin(T * .09), cos(T * .11)) * .018; float leaf = (1. - .72 * texture2D(tree, k + m).r) * (1. - .66 * texture2D(tree, k * .8 + .37 - m * 1.4).g); c = S * wS + (A * wL + B * wR) * mix(1., .30 + .82 * leaf, shade); }
+  if (hot > 0.) { vec3 g_ = texture2D(glow, v).rgb; g_ *= g_ * 4.; float b = .55 + .75 * n2(p * 7. + vec2(T * .10, -T * .22)) + .28 * n2(p * 19. - vec2(T * .31, T * .12)); c += g_ * hot * pow(b, 2.2); }
+  gl_FragColor = vec4(sqrt(clamp(1. - exp(-c * 1.55), 0., 1.)) , 1.); }`, ["at"]);
+/* water: a pool as deep as the letters, on pale ground */
+const FIELD = `uniform sampler2D shape; uniform float wide, T; varying vec2 uv; vec2 sh(vec2 p) { return texture2D(shape, vec2(p.x / 1.77778 + .5, p.y + .5)).rg; }
+/* the net of light on the floor: three sets of lines, bent by the waves */
+float caus(vec2 p, float t) { vec2 q = p * 8.; float m = 1.; for (int n = 0; n < 3; n++) { q = mat2(.62, .785, -.785, .62) * q * 1.12 + 3.1; vec2 w = q + .95 * vec2(sin(q.y * 1.2 + t), cos(q.x * 1.05 - t * .83)) + .35 * sin(q.yx * 2.9 - t * 1.3); m = min(m, abs(sin(w.x * 1.1 + .5 * sin(w.y)))); } return pow(1. - m, 4.) * 1.6; }`;
+const waterP = program(FULL, FIELD + `
+uniform vec3 light, sun; uniform float shade; uniform vec4 ring[4];
+float h(vec2 p) { float s = 0.; for (int i = 0; i < 4; i++) { float d = length(p - ring[i].xy), a = ring[i].z; s += sin((d - a * .085) * 150.) * exp(-(d - a * .085) * (d - a * .085) * 420.) * ring[i].w; } return s * .5 + .30 * sin(p.x * 19. + T * .9 + 2. * sin(p.y * 7. + T * .3)) * sin(p.y * 23. - T * .7); }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5); vec2 s = sh(p); float in_ = smoothstep(.47, .53, s.r); float e = .0022; vec2 gs = vec2(sh(p + vec2(e, 0.)).g - sh(p - vec2(e, 0.)).g, sh(p + vec2(0., e)).g - sh(p - vec2(0., e)).g) / (2. * e);
+  /* pale stone, with the light thrown back from the water on to it */
+  float gr = fract(sin(dot(floor(p * 900.), vec2(12.99, 78.23))) * 43758.5); vec3 stone = vec3(.880, .905, .880) * (1. - .16 * dot(p, p)) * (.985 + .03 * gr); vec3 c = stone * light; float near_ = smoothstep(.0, .55, s.g) * (1. - in_); c += sun * near_ * .10 * caus(p * 1.2, T * .5); c *= 1. - .10 * smoothstep(.25, .5, s.g) * (1. - in_);
+  if (in_ > 0.) { vec2 g_ = vec2(h(p + vec2(e, 0.)) - h(p - vec2(e, 0.)), h(p + vec2(0., e)) - h(p - vec2(0., e))) / (2. * e) * .00115; float deep = smoothstep(.5, .95, s.g); vec2 q = p + g_ * .55 - gs * .0012; /* the tiles on the floor of the pool */
+    vec2 t = q * 21., f = abs(fract(t) - .5); float joint = smoothstep(.455, .485, max(f.x, f.y)); float id = fract(sin(dot(floor(t), vec2(41.3, 17.7))) * 9631.7); vec3 tile = mix(vec3(.36, .74, .74), vec3(.52, .85, .82), id); tile = mix(tile, vec3(.80, .93, .90), joint * .8); vec3 w = tile * light * mix(vec3(1.), vec3(.42, .80, .86), deep * .75);
+    float k = caus(q * 1.05 + g_, T * .55); w += sun * vec3(.75, 1., .95) * pow(k, 1.9) * .30; vec2 L = normalize(vec2(-.6, .8)); float wall = dot(gs, L); w *= 1. - .55 * smoothstep(1.2, 7., -wall) * (1. - deep); w += .18 * smoothstep(1.5, 8., wall) * (1. - deep) * light;
+    vec3 n = normalize(vec3(-g_ * 26., 1.)); w += sun * pow(max(dot(n, normalize(vec3(-.35, .55, .92))), 0.), 160.) * .75; w += vec3(.10, .13, .14) * light * (1. - n.z) * 6.; c = mix(c, w, in_); float rim = smoothstep(.40, .50, s.r) * (1. - smoothstep(.50, .62, s.r)); c = mix(c, vec3(1.) * light, rim * .75); }
+  gl_FragColor = vec4(pow(clamp(c, 0., 1.), vec3(.92)), 1.); }`, ["at"]);
+/* the sun: light that falls through the letters on a wall of plaster, and moves with the sun */
+const sunP = program(FULL, FIELD + `
+uniform sampler2D tree; uniform vec3 light, sun; uniform vec2 lean; uniform float shade;
+float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1., 0.), vec2(127.1, 311.7)), dot(i + vec2(0., 1.), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+float pl(vec2 p) { p = mat2(.86, .51, -.51, .86) * p; return n2(p * 5.) * .55 + n2(p * 13. + 7.) * .30 + n2(p * 41.) * .10 + n2(p * 150.) * .045; }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5); float e = .003, h = pl(p), hx = pl(p + vec2(e, 0.)) - h, hy = pl(p + vec2(0., e)) - h; float rel = 1. + (-lean.x * hx + hy) * 1.9; vec3 wall = vec3(.780, .560, .450) * (.965 + .07 * h) * (1. - .14 * dot(p, p));
+  /* the letters lean a little, as light does that comes in at a slant; far edges are softer */
+  vec2 q = p; q.x -= lean.x * (q.y + .045) * .24 * (1. - step(.21, q.y)); q.y = (q.y + .045) * (1. + .05 * lean.y) - .045; float soft_ = .10 + .10 * smoothstep(-.25, .2, p.y); vec2 s = sh(q); float in_ = smoothstep(.5 - soft_, .5 + soft_, mix(s.r, s.g + .0, .35)); vec2 k = p * mat2(.94, .34, -.34, .94) * .56, m = vec2(sin(T * .43 + p.y * 3.), sin(T * .35 + p.x * 2.6)) * .009 + vec2(sin(T * .09), cos(T * .11)) * .020; float leaf = (1. - .80 * texture2D(tree, k + m).r) * (1. - .72 * texture2D(tree, k * .8 + .37 - m * 1.4).g); float halo = smoothstep(.02, .60, s.g);
+  vec3 c = wall * light * rel; c += wall * sun * (in_ * (.18 + .82 * leaf) * rel * 1.0 + halo * .05); gl_FragColor = vec4(c / (1. + .16 * max(max(c.r, c.g), c.b)), 1.); }`, ["at"]);
+const sparkP = program(`attribute vec4 at; uniform float wide, T, px, kind; varying vec3 c; void main() { float a = fract(at.z + T * (.018 + .03 * at.w)), k = fract(at.w * 7.3); vec2 p; float s;
+  if (kind < .5) { p = vec2(at.x + sin(T * .7 + at.z * 40.) * .012 * a * 4. + a * .05, at.y + a * .62); s = 1.6 + 2.4 * k; c = mix(vec3(1., .72, .30), vec3(.9, .22, .05), a) * smoothstep(0., .05, a) * (1. - smoothstep(.45, 1., a)) * (.6 + .4 * sin(T * 5. + at.z * 90.)); }
+  else if (kind < 1.5) { p = vec2(at.x * 1.6 , at.y * 1.0 + (at.z - .5) * .9); s = 1.2 + 2.2 * k * k; c = vec3(.80, .86, 1.) * (.25 + .5 * k) * (.65 + .35 * sin(T * (.5 + k) + at.z * 60.)); }
+  else { p = vec2(at.x * 1.4 + .10 * sin(T * .06 + at.z * 30.), at.y + (at.z - .5) * .8 + .05 * sin(T * .09 + at.w * 50.)); s = 1.6 + 3.2 * k; c = vec3(1., .93, .75) * .32 * (.5 + .5 * sin(T * (.25 + .3 * k) + at.z * 50.)); }
+  gl_Position = vec4(p.x * 2. / wide, p.y * 2., 0., 1.); gl_PointSize = s * px; }`, `varying vec3 c; void main() { vec2 p = gl_PointCoord * 2. - 1.; gl_FragColor = vec4(c * exp(-dot(p, p) * 3.) * (1. - smoothstep(.7, 1., length(p))), 0.); }`, ["at"]);
+/* the shape of the letters drawn there and then: red sharp, green soft */
+function outline(word) {
+  const c = document.createElement("canvas"), W = c.width = 1024, H = c.height = 576, q = c.getContext("2d"); q.fillStyle = "#000"; q.fillRect(0, 0, W, H); q.fillStyle = "#fff"; q.font = "200px Week"; q.textBaseline = "alphabetic"; const boxes = [...word].map(ch => q.measureText(ch)), k = .40 * H / 200 / .86, gap = .030 * H, ws = boxes.map(b => (b.actualBoundingBoxRight + b.actualBoundingBoxLeft) * k), top = Math.max(...boxes.map(b => b.actualBoundingBoxAscent)), low = Math.max(...boxes.map(b => b.actualBoundingBoxDescent)), z = .40 * H / (top + low); let x = W / 2 - (boxes.reduce((a, b) => a + (b.actualBoundingBoxRight + b.actualBoundingBoxLeft) * z, 0) + gap * 2) / 2;
+  q.font = `${200 * z}px Week`; [...word].forEach((ch, i) => { const b = boxes[i]; q.fillText(ch, x + b.actualBoundingBoxLeft * z, H * .5 + .045 * H + .20 * H - low * z); x += (b.actualBoundingBoxRight + b.actualBoundingBoxLeft) * z + gap; });
+  const r = .106 * H / 92; q.save(); q.translate(W / 2, H * (.5 - .356)); q.scale(r, r); q.translate(-EMBLEM.x, -EMBLEM.y); q.strokeStyle = "#fff"; q.lineWidth = 5; q.beginPath(); q.arc(EMBLEM.x, EMBLEM.y, 92, 0, TAU); q.stroke(); q.beginPath(); q.arc(109.7, 57.6, 17.4, 0, TAU); q.fill(); q.fill(new Path2D(EMBLEM.book)); q.fill(new Path2D(EMBLEM.name)); q.restore();
+  const d = q.getImageData(0, 0, W, H), a = new Float32Array(W * H), b = new Float32Array(W * H); for (let i = 0; i < a.length; i++) a[i] = d.data[i * 4]; const R = 6; for (let n = 0; n < 2; n++) { for (let y = 0; y < H; y++) { let s = 0; for (let x_ = -R; x_ < W; x_++) { if (x_ + R < W) s += a[y * W + x_ + R]; if (x_ - R - 1 >= 0) s -= a[y * W + x_ - R - 1]; if (x_ >= 0) b[y * W + x_] = s / (2 * R + 1); } } for (let x_ = 0; x_ < W; x_++) { let s = 0; for (let y = -R; y < H; y++) { if (y + R < H) s += b[(y + R) * W + x_]; if (y - R - 1 >= 0) s -= b[(y - R - 1) * W + x_]; if (y >= 0) a[y * W + x_] = s / (2 * R + 1); } } } for (let i = 0; i < a.length; i++) d.data[i * 4 + 1] = a[i]; q.putImageData(d, 0, 0); return c;
+}
+const which = () => Q.has("week") ? +Q.get("week") : now().getDay();
+function open_(day) {
+  document.body.classList.toggle("deep", !!DEEP[day]); const n = NAMES[day], tree = picture("../stitch/shade.webp"); if (day === 0 || day === 3) return Promise.all([soft(new FontFace("Week", "url(letters.woff2)").load().then(f => document.fonts.add(f))), tree]).then(([, t]) => { texture(outline("일월화수목금토"[day] + "요일"), 0, false, g.RGB); texture(t, 4, true, g.RGB); });
+  return Promise.all(["sky", "left", "right"].concat(day === 2 ? ["glow"] : []).map(l => picture(`${n}_${l}.webp`)).concat([tree])).then(all => { const t = all.pop(); all.forEach((img, i) => texture(img, i, false, g.RGB)); texture(t, 4, true, g.RGB); });
+}
+const DOTS = 90, dots = (() => { seed = 11; const a = new Float32Array(DOTS * 4); for (let i = 0; i < DOTS; i++) a.set([(rnd() - .5) * 1.25, -.24 + .40 * rnd(), rnd(), rnd()], i * 4); return buffer(a); })();
+let day = which(); open_(day).then(() => {
+  let sunAt = -1e9, place = null, next = 0; const rings = [[0, 0, -9], [0, 0, -9], [0, 0, -9], [0, 0, -9]]; seed = 5;
+  run(T => {
+    document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (which() !== day) { day = which(); setTimeout(() => location.reload(), 500); } if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); }
+    const eve = Math.max(tried && tried.night ? 1 : 0, smooth((2 - place.alt) / 8)), dull = clamp(wx.cloud * .9 + wx.rain * .4 + wx.dust * .3), low = 1 - smooth((place.alt - 2) / 24), sunny = 1 - dull * .85, noon = smooth((place.side + 16) / 32), breath = .5 + .5 * Math.sin(T * .045), right = mix(mix(.12, .88, noon), breath, eve * .8 + .15); g.disable(g.BLEND); let u;
+    const sunC = mix3(mix3([1.0, .96, .88], [1.0, .80, .56], low), [1.0, .80, .56], eve), skyC = mix3(mix3([.90, .96, 1.04], [.92, .95, 1.0], dull), [.95, .78, .60], eve);
+    if (day === 3) { while (T > next) { rings[rings.findIndex(r => r[2] === Math.min(...rings.map(q => q[2])))] = [(rnd() - .5) * 1.1, -.22 + .34 * rnd(), T]; next = T + 2.2 + 3 * rnd() * (1 - wx.rain * .8); } u = use(waterP, QUAD, [2]); g.uniform1i(u.shape, 0); g.uniform4fv(u.ring, [].concat(...rings.map(r => { const a = T - r[2]; return [r[0], r[1], a, a > 6 ? 0 : Math.min(1, a * 3) * Math.exp(-a * .75)]; }))); g.uniform3fv(u.light, mix3(mix3([1, 1, 1], [.95, .965, .985], dull), [.86, .80, .74], eve)); g.uniform3fv(u.sun, sunC.map(c => c * mix(sunny, .55, eve))); }
+    else if (day === 0) { u = use(sunP, QUAD, [2]); g.uniform1i(u.shape, 0); g.uniform1i(u.tree, 4); g.uniform2f(u.lean, clamp(-place.side / 80, -1, 1) * mix(1, .3, eve), 0); g.uniform3fv(u.light, mix3([.60, .60, .66], [.46, .42, .44], eve)); g.uniform3fv(u.sun, mix3([1.06, 1.14, 1.00], [1.05, .84, .50], Math.max(low, eve)).map(c => c * mix(1, .62, dull))); g.uniform1f(u.shade, 1); }
+    else { u = use(madeP, QUAD, [2]); ["sky", "left_", "right_", "glow", "tree"].forEach((n, i) => g.uniform1i(u[n], i)); const dim = day === 1 ? .17 : day === 2 ? .10 : day === 5 ? .55 : mix(.42, .30, eve) + dull * .22, key_ = day === 1 ? 1.95 : day === 2 ? .55 : day === 5 ? .60 : mix(sunny, .62, eve) * .80, k2 = 1.44; g.uniform3fv(u.wS, skyC.map(c => c * dim)); g.uniform3fv(u.wL, (day === 1 ? [.96, .98, 1.04] : sunC).map(c => c * key_ * k2 * (day === 5 || day === 1 ? .62 : 1 - right))); g.uniform3fv(u.wR, (day === 1 ? [.96, .98, 1.04] : sunC).map(c => c * key_ * k2 * (day === 5 || day === 1 ? .62 : right))); g.uniform1f(u.day, day); g.uniform1f(u.shade, (1 - dull * .8) * (1 - eve * .5)); g.uniform1f(u.hot, day === 2 ? .95 : 0); g.uniform1f(u.side, right); }
+    g.uniform1f(u.wide, wide); g.uniform1f(u.T, T % 7200); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    if (day < 3) { u = use(sparkP, dots, [4]); g.uniform1f(u.wide, wide); g.uniform1f(u.T, T % 3600); g.uniform1f(u.px, canvas.height / 400); g.uniform1f(u.kind, day === 2 ? 0 : day === 1 ? 1 : 2); g.drawArrays(g.POINTS, 0, DOTS); }
+    drawFall(T % 3600, DEEP[day] ? [.8, .8, .8] : [1, 1, 1], [.45, .52, .60]);
+  });
+}).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
