@@ -58,6 +58,7 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/chart/`: the map of the heavens cut into stone in 1395, turning with the real sky; the bright part is what stands over Seoul now, with sun, moon and planets
 - `themes/crane/`: three hundred and sixty-five paper cranes on threads: the days that are over in the colours of the year, the crane of today in gold
 - `themes/peaks/`: the sun, the moon and the five peaks, the picture that stood behind the throne of Joseon: the falls and the sea move, the moon has the shape of today
+- `themes/news/`: the front page of today: headline, first story and captions are put together from weather, calendar and solar term, with a photograph in moving dots
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms
