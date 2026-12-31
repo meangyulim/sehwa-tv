@@ -44,9 +44,10 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/tree/`: one old cherry tree that keeps the calendar, grown when the page opens (space colonisation): rime in winter, blossom in April, green shade, red leaves that fall one after another; by night it is lit from below
 - `themes/record/`: the year as one side of a record, a groove for every day, the needle on today; the sleeve is drawn anew every day. The player is made in Blender
 - `themes/marble/`: a clock that counts with beads of jade: every minute one falls and rolls to its place on the rail for minutes, five minutes or hours, past the loop and the bell. The rails are made in Blender
+- `themes/glass/`: the temperature of this moment cast in clear glass that bends the round lights behind it; all colours follow the temperature
+- `themes/pane/`: a window of leaded glass, cut anew for every season, with the real daylight, sun, moon, rain and snow behind it
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms
 - weather: Open-Meteo, school lunch: NEIS open data; both asked by the page itself, no keys
 - `themes/christmas/index.html`: built by `python3 tv/build.py` from `wallpaper/index.html` (never changed) and the parts in `tv/`
-- `themes/glass/`: the temperature of this moment cast in clear glass that bends the round lights behind it; all colours follow the temperature
