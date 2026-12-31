@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>만화경</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root { --ground: #10161f; --ink: #fdf8ec; --soft: rgba(253, 248, 236, .94); --red: #ffb9a8; --hot: #ffdf9f; --on: #141b26; --glow: #ffdf9f; --halo: 0 0 calc(var(--u) * 1.0) rgba(6, 10, 18, .85), 0 0 calc(var(--u) * 2.4) rgba(6, 10, 18, .60); }
+  #when, #month, #agenda, #hours, #meal, #sky, #date { text-shadow: var(--halo); }
+  #agenda li:nth-child(n+6) { display: none; }
+  #tell { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 5.6); text-align: center; transform: translateX(-1.57vh); color: var(--soft); font: 500 calc(var(--u) * 2.1)/1.6 Pretendard, sans-serif; text-shadow: var(--halo); transition: opacity 2.5s; } #tell b { display: block; color: var(--ink); font-size: calc(var(--u) * 3.3); line-height: 1.35; letter-spacing: -.01em; } .bare #tell { opacity: 0; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #0a0e15; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<div id="tell"></div>
+<script src="../plan.js?v=0f267753"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script>
+/* A kaleidoscope: three mirrors in a triangle and a cell of glass at the end that turns slowly. What is seen outside the triangle is the cell again, folded back over the mirrors as often as it takes, and a little darker with every fold, as mirrors do. New glass every hour, in colours of the season */
+const CX = -.0157, CY = -.040, SIDE = .440;
+const showP = program(FULL, `uniform sampler2D seal, near_, far_; uniform float wide, T, open; varying vec2 uv; float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } vec2 spin(vec2 q, float a) { float c = cos(a), s = sin(a); return vec2(c * q.x + s * q.y, c * q.y - s * q.x); }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5), o = p - vec2(${CX}, ${CY}), f = spin(o, .5235988); float folds = 0.; const float H = ${(SIDE * .8660254).toFixed(6)}; vec2 n = vec2(.8660254, .5), m = vec2(-.8660254, .5); float seam = 9.;
+  for (int i = 0; i < 5; i++) { if (f.y < 0.) { f.y = -f.y; folds += 1.; } float d = dot(f, m); if (d > 0.) { f -= 2. * d * m; folds += 1.; } if (f.y < 0.) { f.y = -f.y; folds += 1.; } d = dot(f, n) - H; if (d > 0.) { f -= 2. * d * n; folds += 1.; } }
+  seam = min(min(f.y, -dot(f, m)), H - dot(f, n)); vec2 q = f - vec2(${(SIDE * .5).toFixed(4)}, ${(SIDE * .288675).toFixed(5)}); vec2 a = spin(q, T * .0130) * 1.16 + .5, b = spin(q, -T * .0085 + 1.) * .84 + .5; vec4 A = texture2D(near_, a), B = texture2D(far_, b); vec3 c = B.rgb * B.rgb * .85; vec3 an = A.rgb * A.rgb; c = c * (1. - .80 * smoothstep(.02, .30, dot(an, vec3(.33)))) + an * 1.20;
+  float r = length(o * vec2(.74, 1.42)); c *= pow(.955, folds) * (1.18 - .22 * smoothstep(0., .5, r)); c *= 1. - .35 * smoothstep(.0011, .0002, seam); float veil = mix(1., .085, smoothstep(.215, .455, r)); c *= veil; float y = dot(c, vec3(.3, .55, .15)); c = mix(vec3(y), c, mix(.62, .90, veil)); c *= open; c += vec3(.0055, .0080, .0130);
+  { vec2 z = (p - vec2(-.0157, .3560)) / .1060 / 2.; float e = length(p - vec2(-.0157, .3560)); c *= 1. - .62 * smoothstep(.150, .100, e); if (max(abs(z.x), abs(z.y)) < .5) c = mix(c, vec3(.98, .94, .85), texture2D(seal, z + .5).r); } gl_FragColor = vec4(sqrt(clamp(c, 0., 1.)) + (h2(gl_FragCoord.xy) - .5) / 220., 1.); }`, ["at"]);
+/* winter, spring, summer, autumn: three hues of glass and two of light */
+const GLASS = [["#1e4f86", "#3f8fb8", "#7a4f8f", "#d9e8ee", "#e8c47a"], ["#c6577e", "#4f9a78", "#e6a3b4", "#f4ead2", "#e9c065"], ["#167a78", "#2f62a8", "#7fb069", "#eaf3e2", "#f0c45c"], ["#a8402f", "#c9822f", "#5d6b3a", "#f3e2c0", "#e8b04c"]];
+const cell = (unit, P, s0, many, big) => { const N = 1024, c = document.createElement("canvas"), x = c.getContext("2d"); c.width = c.height = N; x.fillStyle = "#05080e"; x.fillRect(0, 0, N, N); seed = s0; const rgba = (h, a, k = 1) => "rgba(" + [1, 3, 5].map(i => Math.round(Math.min(255, parseInt(h.slice(i, i + 2), 16) * k))).join() + "," + a + ")";
+  for (let i = 0; i < many; i++) { const X = N * (.06 + .88 * rnd()), Y = N * (.06 + .88 * rnd()), r = big * (.45 + .9 * rnd()), h = P[Math.floor(Math.pow(rnd(), 1.15) * 4)], k = rnd(), an = rnd() * TAU; x.save(); x.translate(X, Y); x.rotate(an); x.beginPath(); if (k < .46) { const n = 3 + Math.floor(rnd() * 4); for (let j = 0; j < n; j++) { const a = (j + .55 * rnd()) / n * TAU, l = r * (.65 + .45 * rnd()); x.lineTo(Math.cos(a) * l, Math.sin(a) * l * (.55 + .45 * rnd())); } x.closePath(); } else if (k < .74) { x.moveTo(-r * 1.15, 0); x.quadraticCurveTo(0, -r * .62, r * 1.15, 0); x.quadraticCurveTo(0, r * .62, -r * 1.15, 0); } else x.arc(0, 0, r * .52, 0, TAU);
+    const q = x.createLinearGradient(-r, -r * .6, r, r * .6); q.addColorStop(0, rgba(h, .92, 1.30)); q.addColorStop(.5, rgba(h, .84, .80)); q.addColorStop(1, rgba(h, .92, .42)); x.fillStyle = q; x.fill(); x.save(); x.clip(); if (k < .46) { x.fillStyle = "rgba(255,255,255,.13)"; x.fillRect(-r * 2, -r * 2, r * 2.1, r * 4); x.fillStyle = "rgba(0,0,0,.16)"; x.rotate(.9); x.fillRect(0, -r * 2, r * 2, r * 4); x.rotate(-.9); } else if (k < .74) { x.strokeStyle = rgba(P[4], .55); x.lineWidth = 1.6; for (let j = -4; j <= 4; j++) { x.beginPath(); x.moveTo(-r * 1.1, 0); x.quadraticCurveTo(0, j * r * .15, r * 1.1, 0); x.stroke(); } } else { const z = x.createRadialGradient(-r * .17, -r * .19, 0, 0, 0, r * .54); z.addColorStop(0, "rgba(255,255,255,.85)"); z.addColorStop(.22, "rgba(255,255,255,.16)"); z.addColorStop(.78, "rgba(0,0,0,.06)"); z.addColorStop(1, "rgba(0,0,0,.42)"); x.fillStyle = z; x.fill(); } x.restore(); x.lineWidth = 2.2; x.strokeStyle = k > .74 ? rgba(P[4], .75) : "rgba(255,250,236,.55)"; x.stroke(); x.restore(); }
+  x.lineWidth = 2.6; for (let i = 0; i < 5; i++) { x.strokeStyle = rgba(P[4], .62); x.beginPath(); x.moveTo(rnd() * N, rnd() * N); x.bezierCurveTo(rnd() * N, rnd() * N, rnd() * N, rnd() * N, rnd() * N, rnd() * N); x.stroke(); } for (let i = 0; i < 40; i++) { x.fillStyle = rnd() < .6 ? P[4] : "#fffaf0"; x.beginPath(); x.arc(rnd() * N, rnd() * N, 2 + rnd() * 5, 0, TAU); x.fill(); }
+  texture(c, unit, true, g.RGB); };
+const seen = {};
+Promise.resolve().then(() => { texture(drawEmblem(512, 5), 0, false, g.LUMINANCE); return run(T => {
+  const d = now(), cw = canvas.width, ch = canvas.height, sec = d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000, h = d.getHours(); document.body.classList.toggle("bare", T < 1.2); document.body.classList.add("dark");
+  const k = `${d.toDateString()}.${h}`; if (k !== seen.key) { seen.key = k; const P = GLASS[Math.floor((d.getMonth() + 1) % 12 / 3)], s = 7 + h * 31 + d.getDate() * 733 + d.getMonth() * 97; cell(2, P, s, 74, 74); cell(3, P, s + 5000, 60, 128); $("tell").innerHTML = `<b>${h < 12 ? "오전" : "오후"} ${h % 12 || 12}시의 무늬</b>거울 세 장이 되비추는 유리 조각`; }
+  const open = Math.min(sec > 3598.4 ? (3600 - sec) / 1.6 : 1, T > 9 ? .1 + .9 * smooth(sec / 3) : 1);
+  g.viewport(0, 0, cw, ch); g.disable(g.BLEND); const u = use(showP, QUAD, [2]); g.uniform1i(u.seal, 0); g.uniform1i(u.near_, 2); g.uniform1i(u.far_, 3); g.uniform1f(u.wide, cw / ch); g.uniform1f(u.T, T % 7200); g.uniform1f(u.open, open); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+}); }).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
