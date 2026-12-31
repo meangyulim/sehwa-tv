@@ -49,6 +49,7 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/river/`: the Han river north of the school in 480 by 270 dots: the bridge of Banpo with its traffic, the mountain with the tower, swan boats; the sky and the lights are those of the moment, and the bridge fountain runs at every full hour from April to October
 - `themes/loop/`: the year as a line that runs in a circle: the twenty-four solar terms are its stations, the holidays lie between them, a pin marks today, a board of lights tells the next station, the length of the day and the next full moon
 - `themes/balloon/`: every day to come is a balloon over a sea of clouds, the nearer the larger, with the days left on its cloth; by night the balloons glow
+- `themes/tube/`: a clock of six neon tubes of the nineteen-sixties, hours, minutes and seconds in glowing wire; at every full hour all figures are run through once
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms
