@@ -68,7 +68,8 @@ const ALWAYS = [["themes/sky/index.html", "하늘과 자연", "오늘의 하늘"
   ["themes/town/index.html", "하늘과 자연", "작은 동네", "기차가 도는 둥근 판 위의 작은 마을\n불빛, 꽃, 단풍, 눈이 때에 맞춰 바뀝니다"],
   ["themes/shore/index.html", "시계와 달력", "모래사장 시계", "모래에 손가락으로 쓴 시각입니다\n1분마다 파도가 지우고 새로 남깁니다"],
   ["themes/window/index.html", "시계와 달력", "불 켜진 창", "창문 불빛이 모여 시각이 되는 거리\n낮에는 하얀 블라인드가 대신합니다"],
-  ["themes/number/index.html", "시계와 달력", "오늘의 수", "올해 몇 번째 날인지 구슬로 놓습니다\n약수대로 묶였다가 1분마다 다시 묶입니다"]], isAlways = f => ALWAYS.some(d => d[0] === f);
+  ["themes/number/index.html", "시계와 달력", "오늘의 수", "올해 몇 번째 날인지 구슬로 놓습니다\n약수대로 묶였다가 1분마다 다시 묶입니다"],
+  ["themes/hangul/index.html", "시계와 달력", "한글 시계", "벽에 새긴 마흔두 글자 가운데 필요한 글자만 열려\n지금 시각을 한 문장으로 말합니다"]], isAlways = f => ALWAYS.some(d => d[0] === f);
 /* 일 년 내내 쓰는 화면의 갈래: 목록에서 이 차례로 묶인다 */
 const KINDS = ["하늘과 자연", "시계와 달력", "손으로 만든 것"]; ALWAYS.sort((a, b) => KINDS.indexOf(a[1]) - KINDS.indexOf(b[1]));
 for (const p of PLAN) if (p.drafts) p.drafts = p.drafts.concat(ALWAYS);

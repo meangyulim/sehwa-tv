@@ -72,6 +72,7 @@ https://meangyulim.github.io/sehwa-tv/preview/ : for the telephone and the compu
 - `themes/shore/`: the time written in the sand with a finger: at every full minute a long wave runs up, takes the figures away and leaves the next ones on wet sand
 - `themes/window/`: a street of seven houses: after dark the rooms with the light on are the time, by day the rooms with the blind let down; every room has depth and somebody's things
 - `themes/number/`: which day of the year it is, laid out in as many beads: one ring for every prime in the number, a sunflower for the primes that cannot be divided, grouped in another order every minute
+- `themes/hangul/`: three rows of fourteen Korean letters cut into a wall: every one of the 1440 minutes of a day can be read in them as a whole sentence, and at night there is light behind the open ones
 - `tv/works/` holds the scripts that made the pictures of these eight, most of them with Blender as a Python module (`bpy`). The letters on the rim of the sundial are Noto Serif KR (SIL Open Font License)
 - `themes/cast/`: the figures for the seasons to come, drawn by the page itself. `rabbit.js` is the rabbit of the school, which every season keeps; `stage.js` sets such figures on a sheet for the graphics chip; the other files are casts to choose from (space, folded paper, pots, letters, the things of a staff room, the weather)
 - `themes/agenda.js`: the school calendar shown on the screens, and the solar terms
