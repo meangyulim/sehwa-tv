@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>조각보 달력</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root, body.dark, body.eve { --ground: #efe6d3; --ink: #2a2019; --soft: rgba(42, 32, 25, .88); --red: #a32a1b; --hot: #2a2019; --on: #f7efdf; --glow: #8a4a00; --halo: 0 0 calc(var(--u) * 1) rgba(250, 242, 226, .55); }
+  #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; }
+  #month { left: calc(3.2vw + calc(var(--u) * 34.1)); grid-template-columns: repeat(7, calc(var(--u) * 3.55)); } #hours p { font-size: .96em; } #hours ol { grid-template-columns: repeat(8, calc(var(--u) * 7)); }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #e0d5bf; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<script src="../plan.js?v=f8a0ad45"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* A wrapping cloth of ramie, pieced from as many scraps as the month has days (조각보), hung before a window. Every day one more scrap is dyed; what is still to come is the plain colour of the cloth. The light comes through from behind: through one layer in the scraps, through four in the seams. Today's scrap is framed with red thread, and a day on which something begins at school carries a little knot.
+   How the scraps are cut is worked out anew for every month */
+const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), W = 2048, H = 1152, hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+const DYE = [["#274a7c", "#4f79ad", "#8fb0cf", "#b9c9d3", "#7f8f9e", "#c56a35"], ["#e08aa6", "#f0bccb", "#93ad63", "#ead07a", "#94c3d6", "#e27f63"], ["#2f8588", "#79c1ba", "#b4cc62", "#34609f", "#a5d3e3", "#efcd55"], ["#d0662f", "#a55a34", "#dda038", "#8c2f40", "#97964a", "#e6b98c"]], PLAIN = "#efe3c8", BAND = { l: -.889, r: .889, t: .2080, b: -.2860 };
+/* the band in the middle is cut into columns of unequal width, every column into scraps of unequal height */
+function cut(d) {
+  const y = d.getFullYear(), m = d.getMonth(), n = new Date(y, m + 1, 0).getDate(), cols = 9, per = []; seed = y * 12 + m; for (let i = 0; i < 9; i++) rnd(); for (let i = 0; i < cols; i++) per.push(Math.floor(n / cols)); for (let left = n - per.reduce((a, b) => a + b), i = 0; left > 0; i++) { const j = Math.floor(rnd() * cols); if (per[j] < 4) { per[j]++; left--; } } const ws = per.map(() => .8 + .55 * rnd()), sum = ws.reduce((a, b) => a + b), out = []; let x = BAND.l, day = 1, last = -1; const near = [];
+  per.forEach((k, i) => { const w = ws[i] / sum * (BAND.r - BAND.l), hs = []; for (let j = 0; j < k; j++) hs.push(.62 + .85 * rnd()); const hsum = hs.reduce((a, b) => a + b); let t = BAND.t; const mine = []; for (let j = 0; j < k; j++) { const h = hs[j] / hsum * (BAND.t - BAND.b); let c; do c = Math.floor(rnd() * 6); while (c === last || near[j] === c || (c === 5 && rnd() < .5)); last = c; mine.push(c); out.push({ day: day++, x, y: t - h, w, h, c }); t -= h; } for (let j = 0; j < 5; j++) near[j] = mine[j]; x += w; }); return out;
+}
+function sew(colour, seams, d) {
+  const a = colour.getContext("2d"), b = seams.getContext("2d"), set = q => { q.setTransform(1, 0, 0, 1, 0, 0); }; set(a); set(b); a.fillStyle = PLAIN; a.fillRect(0, 0, W, H); b.globalCompositeOperation = "source-over"; b.fillStyle = "#000"; b.fillRect(0, 0, W, H); const X = x => W / 2 + x * H, Y = y => H / 2 - y * H, m = d.getMonth(), dyes = DYE[m < 2 || m === 11 ? 0 : m < 5 ? 1 : m < 8 ? 2 : 3], today = d.getDate(), k0 = `${d.getFullYear()}-${pad(m + 1)}-`; seed = 99 + m;
+  const scraps = cut(d), rects = scraps.map(s => [s.x, s.y, s.w, s.h]).concat([[-.889, .208, .677, .30], [-.212, .208, .4085, .30], [.1965, .208, .6925, .30], [-.889, -.51, .647, .224], [-.242, -.51, .4385, .224], [.1965, -.51, .6925, .224]]);
+  for (const s of scraps) { const done = s.day <= today, base = hex(PLAIN), c = hex(dyes[s.c]), col = done ? mix3(base, c, s.day === today ? 1 : .90) : mix3(base, c, .10 + .05 * rnd()); a.fillStyle = `rgb(${col.map(Math.round).join()})`; a.fillRect(X(s.x), Y(s.y + s.h), s.w * H + 1, s.h * H + 1); } for (const r of rects.slice(scraps.length)) { const t = 1 - .05 * rnd(); a.fillStyle = `rgb(${hex(PLAIN).map((c, i) => Math.round(c * (i === 2 ? t * .98 : t))).join()})`; a.fillRect(X(r[0]), Y(r[1] + r[3]), r[2] * H + 1, r[3] * H + 1); }
+  /* seams. red: how many layers, green: thread, blue: words */
+  b.globalCompositeOperation = "lighter"; const J = () => (rnd() - .5) * .0022; for (const r of rects) { const [x, y, w, h] = r; b.strokeStyle = "#780000"; b.lineWidth = .0098 * H; b.strokeRect(X(x), Y(y + h), w * H, h * H); } b.strokeStyle = "#005a00"; b.lineWidth = .0011 * H; for (const r of rects) { const [x, y, w, h] = r, e = .0046; b.setLineDash([.0052 * H, .0040 * H]); b.lineDashOffset = rnd() * 20; b.strokeRect(X(x + e + J()), Y(y + h - e + J()), (w - 2 * e) * H, (h - 2 * e) * H); } b.setLineDash([]);
+  b.globalCompositeOperation = "lighten"; b.textBaseline = "alphabetic"; for (const s of scraps) { const now_ = s.day === today, size = now_ ? Math.min(.085, s.h * .62) : .030; b.fillStyle = now_ ? "#0000ff" : s.day < today ? "#0000c8" : "#0000a0"; b.font = `${now_ ? 700 : 500} ${size * H}px Pretendard, sans-serif`; if (now_) { b.textAlign = "center"; b.fillText(s.day, X(s.x + s.w / 2), Y(s.y + s.h / 2 - size * .355)); const e = .0135; b.strokeStyle = "#00ff00"; b.lineWidth = .0026 * H; b.setLineDash([.0085 * H, .0050 * H]); b.strokeRect(X(s.x + e), Y(s.y + s.h - e), (s.w - 2 * e) * H, (s.h - 2 * e) * H); b.setLineDash([]); } else { b.textAlign = "left"; b.fillText(s.day, X(s.x + .0140), Y(s.y + s.h - .0145 - size * .72)); }
+    if (AGENDA.some(q => q[0] === k0 + pad(s.day))) { const kx = X(s.x + s.w - .024), ky = Y(s.y + .022), r = .0072 * H; b.fillStyle = "#00ff00"; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { b.beginPath(); b.ellipse(kx + dx * r, ky + dy * r, r * (dx ? 1 : .62), r * (dy ? 1 : .62), 0, 0, TAU); b.fill(); } } }
+  const mark = .1130, k = mark * H / EMBLEM.r; b.save(); b.translate(X((-.212 + .1965) / 2), Y(.3560)); b.scale(k, k); b.translate(-EMBLEM.x, -EMBLEM.y); b.fillStyle = b.strokeStyle = "#0000ff"; b.lineWidth = 4.4; b.beginPath(); b.arc(EMBLEM.x, EMBLEM.y, 92, 0, TAU); b.stroke(); b.beginPath(); b.arc(109.7, 57.6, 17.4, 0, TAU); b.fill(); b.fill(new Path2D(EMBLEM.book)); b.fill(new Path2D(EMBLEM.name)); b.restore();
+}
+const clothP = program(FULL, `
+uniform sampler2D dye, seams, linen, tree; uniform vec3 back, sun, front; uniform vec2 sunAt; uniform float wide, T, eve, shade; varying vec2 uv;
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5);
+  /* the cloth hangs, and breathes */
+  float drop_ = .35 + .65 * (.5 - p.y), a = p.x * 6.3 + .7 * sin(p.y * 1.7 + T * .21) + T * .17, b_ = p.x * 13.1 - T * .23 + 1.1 * sin(p.y * 2.3 + .5 + T * .13), w = (sin(a) * .6 + sin(b_) * .26) * drop_, wx = (cos(a) * 3.78 + cos(b_) * 3.4) * drop_; vec2 q = p + vec2(wx * .00042, w * .0016); vec2 v = vec2(q.x / 1.77778 + .5, q.y + .5);
+  vec3 c = texture2D(dye, v).rgb, s = texture2D(seams, v).rgb; c *= c; vec4 l = texture2D(linen, q * 1.9), l2 = texture2D(linen, q.yx * vec2(.61, -.61) + .3);
+  /* light behind it: the window, the shade of a tree, the sun itself; by night a lantern */
+  vec2 k = p * mat2(.94, .34, -.34, .94) * .56, m = vec2(sin(T * .41 + p.y * 3.), sin(T * .33 + p.x * 2.6)) * .009 + vec2(sin(T * .09), cos(T * .11)) * .020; float leaf = (1. - .72 * texture2D(tree, k + m).r) * (1. - .66 * texture2D(tree, k * .8 + .37 - m * 1.4).g); float r = length((p - sunAt) * vec2(.85, 1.)); vec3 L = back * (1. - .20 * dot(p, p)) * mix(1., .72 + .28 * leaf, shade) + sun * leaf * (.55 * exp(-r * r * 2.2) + .75 * exp(-r * r * 22.)); L = mix(L, back * (.52 + .95 * exp(-dot((p - vec2(0., -.05)) * vec2(.62, 1.), (p - vec2(0., -.05)) * vec2(.62, 1.)) * 3.1)), eve); L *= 1. + .050 * wx * .3;
+  /* threads: thick and thin, and the small holes between them */
+  float thick = .80 + .42 * (l.g - .5) + .30 * (l2.g - .5) + .34 * (l.r - .5), layers = 1. + s.r * 2.6; vec3 through = pow(max(c, vec3(.012)), vec3(thick * layers * 1.06)); float hole = smoothstep(.36, .10, l.r) * .085 * (1. - s.r); vec3 o = L * (through * (1. - hole) + hole); o += front * c * (.10 + .05 * l.r);
+  /* thread and words are on this side: they stand dark against the light */
+  float red_ = smoothstep(.62, .95, s.g), plain_ = clamp(s.g * 2.2, 0., 1.) * (1. - red_); o = mix(o, o * vec3(.72, .69, .64) + front * .02, plain_ * .75); o = mix(o, vec3(.50, .045, .030) * (.30 + .85 * (L.r + L.g) * .5), red_ * .92); float lum = dot(c, vec3(.3, .6, .1)); vec3 inkC = lum > .30 ? o * vec3(.16, .13, .12) : mix(o, L * .92 + .03, .86); o = mix(o, inkC, smoothstep(.18, .60, s.b) * mix(.80, 1., smoothstep(.70, .95, s.b)));
+  gl_FragColor = vec4(sqrt(clamp(o, 0., 1.)), 1.); }`, ["at"]);
+Promise.all([picture("../stitch/linen.webp"), picture("../stitch/shade.webp"), soft(document.fonts.load("700 40px Pretendard", "0123456789")), soft(document.fonts.load("500 40px Pretendard", "0123456789"))]).then(([linen, tree]) => {
+  const A = document.createElement("canvas"), B = document.createElement("canvas"); A.width = B.width = W; A.height = B.height = H; const tA = texture(A, 0, false, g.RGB), tB = texture(B, 1, false, g.RGB); texture(linen, 2, true, g.RGB); texture(tree, 3, true, g.RGB); let day = "", sunAt = -1e9, place = null; const lay = (unit, t, c) => { g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, c); };
+  run(T => {
+    document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (key(d) !== day) { day = key(d); sew(A, B, d); lay(0, tA, A); lay(1, tB, B); } if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); }
+    const eve = Math.max(tried && tried.night ? 1 : 0, smooth((1 - place.alt) / 8)), dull = clamp(wx.cloud * .9 + wx.rain * .4 + wx.dust * .3), low = 1 - smooth((place.alt - 2) / 24), sunny = smooth((place.alt - .5) / 7) * (1 - dull), back = mix3(mix3(mix3([.98, .97, .95], [1.0, .90, .76], low), [.86, .89, .93], dull), [1.02, .74, .42], eve), sun = mix3([.52, .48, .38], [.70, .42, .20], low).map(c => c * sunny * (1 - eve)), front = mix3([.55, .55, .55], [.16, .13, .11], eve);
+    g.disable(g.BLEND); const u = use(clothP, QUAD, [2]); ["dye", "seams", "linen", "tree"].forEach((n, i) => g.uniform1i(u[n], i)); g.uniform3fv(u.back, back); g.uniform3fv(u.sun, sun); g.uniform3fv(u.front, front); g.uniform2f(u.sunAt, clamp(place.side / 100, -1, 1) * .72, mix(-.12, .30, smooth(place.alt / 50))); g.uniform1f(u.wide, wide); g.uniform1f(u.T, T % 7200); g.uniform1f(u.eve, eve); g.uniform1f(u.shade, 1 - dull * .8); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); drawFall(T % 3600, [1, 1, 1], [.45, .52, .60]);
+  });
+}).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>

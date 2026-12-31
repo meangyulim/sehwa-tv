@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>책가도</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root, body.dark { --ground: #22363a; --ink: #fffaf0; --soft: rgba(255, 250, 240, .88); --red: #ffb39c; --hot: #f0c878; --on: #1c2a2c; --glow: #ffd98c; --halo: 0 0 calc(var(--u) * 1.1) rgba(8, 20, 24, .85), 0 0 calc(var(--u) * .35) rgba(8, 20, 24, .7); }
+  #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; }
+  #month { left: calc(3.2vw + calc(var(--u) * 34.1)); grid-template-columns: repeat(7, calc(var(--u) * 3.55)); } #hours p { font-size: .96em; } #hours ol { grid-template-columns: repeat(8, calc(var(--u) * 7)); }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #1c2c30; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<script src="../plan.js?v=f8a0ad45"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* A scholar's shelf, after the painted shelves of Joseon (책가도): books, brushes, a moon jar, celadon, a bowl of goldfish. The words stand in the empty compartments. The scene is made in Blender with every light by itself, and here the lights are mixed: morning sun from the left, afternoon sun from the right, the light of the sky, a lantern in the evening, and a candle that flickers.
+   The branch in the vase is that of the season. For trying things out: ?branch=0…3 (plum, cherry, lotus, maple) */
+const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), LIGHTS = ["sky", "left", "right", "lantern", "candle"], FULL_ = [1.2, 2.4, 2.4, 2.4, 3.0];
+/* where things are in the picture: a point of the scene (x, depth, height) as the camera sees it */
+const see = (x, y, z) => { const k = 3.4 / (3.4 + y); return [x * k, z * k]; }, FLOOR = -.2765, BOWL = see(.329, .10, -.0235 + .010), WICK = see(.515, .085, FLOOR + .166), CUP = see(.830, .070, FLOOR + .038), SIGN = see(0, .0985, .3855), BRANCH = [.375, .235, .25, .39];
+const TONE = `vec3 tone(vec3 c) { return pow(1. - exp(-c * 1.65), vec3(.4545)); }`;
+const roomP = program(FULL, `
+uniform sampler2D sky, left_, right_, lantern, candle, branch, tree, sign; uniform vec3 wS, wL, wR, wT, wC; uniform float wide, T, season, shade, gleam; varying vec2 uv; ${TONE}
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5), v = vec2(p.x / 1.7778 + .5, uv.y); vec3 s, l, r, t, c; vec2 b = (v - vec2(.375, .375)) / vec2(.25, .39);
+  if (season > .5 && b.x > .002 && b.x < .998 && b.y > .002 && b.y < .998) { vec2 q = vec2(b.x * .2, b.y), o = vec2(.2, 0.); s = texture2D(branch, q).rgb; l = texture2D(branch, q + o).rgb; r = texture2D(branch, q + o * 2.).rgb; t = texture2D(branch, q + o * 3.).rgb; c = texture2D(branch, q + o * 4.).rgb; }
+  else { s = texture2D(sky, v).rgb; l = texture2D(left_, v).rgb; r = texture2D(right_, v).rgb; t = texture2D(lantern, v).rgb; c = texture2D(candle, v).rgb; }
+  /* the shade of a tree outside lies over the sunlight */
+  vec2 k = p * mat2(.94, .34, -.34, .94) * .62, m = vec2(sin(T * .47 + p.y * 3.), sin(T * .39 + p.x * 2.6)) * .008 + vec2(sin(T * .10), cos(T * .12)) * .016; float leaf = 1. - shade * (1. - (1. - .82 * texture2D(tree, k + m).r) * (1. - .80 * texture2D(tree, k * .8 + .37 - m * 1.4).g));
+  vec3 o = s * s * wS + (l * l * wL + r * r * wR) * leaf + t * t * wT + c * c * wC;
+  /* a gleam goes over the gold of the emblem */
+  vec2 e = (p - vec2(${SIGN[0].toFixed(4)}, ${SIGN[1].toFixed(4)})) / ${(.098 * .9718).toFixed(4)}; if (dot(e, e) < 1.) { float g_ = texture2D(sign, e * .5 / 1.0 + .5).r; o += vec3(1., .72, .32) * g_ * exp(-sq((e.x + e.y * .5 - gleam) * 3.2)) * .8 * (wS + wL * .3 + wR * .3 + wT * .5); }
+  gl_FragColor = vec4(tone(o), 1.); }`, ["at"]);
+const SPOT = "attribute vec2 corner; uniform vec4 at; uniform float wide; varying vec2 q; void main() { q = corner; vec2 p = at.xy + corner * at.zw; gl_Position = vec4(p.x * 2. / wide, p.y * 2., 0., 1.); }";
+/* the bowl: water, light on it, and two goldfish going round */
+const bowlP = program(SPOT, `uniform vec4 fish[2]; uniform vec2 how[2]; uniform vec3 day; uniform float T; varying vec2 q; ${TONE}
+float shapeOf(float h) { return h < .0 ? 0. : h; }
+vec4 goldfish(vec2 p, float swim, float turn_) { float x = p.x / max(.22, abs(turn_)), bend = sin(swim - x * 2.2) * .16 * (1. - smoothstep(-1.2, 1., x)); float y = p.y - bend * .25; float top_ = .40 * sqrt(max(0., 1. - sq(x * .98 - .02))) * (1. - .28 * smoothstep(.1, 1., x)); float body = smoothstep(.06, -.04, abs(y) - top_) * step(-1., x) * step(x, 1.); float tx = (-x - .82) / 1.15, tw = .12 + .62 * tx + .06 * sin(swim * .5); float cut = .30 * smoothstep(.55, 1., tx) * (1. - abs(y - bend * tx) / max(.05, tw)); float tail = step(0., tx) * smoothstep(1.0, .86, tx + cut) * smoothstep(.05, -.06, abs(y - bend * tx * 1.6) - tw * .72); float fin = smoothstep(.05, -.05, abs(x + .05) - .34 + (y - .36) * .7) * step(.30, y) * smoothstep(.72, .55, y + .1 * sin(swim)); float a = max(body, max(tail * .82, fin * .75)); vec3 c = mix(vec3(.95, .23, .02), vec3(1., .52, .12), smoothstep(-.2, -.45, y) + tail * .35); c = mix(c, vec3(1., .86, .72), smoothstep(.05, .5, sin(x * 5. + 2.) * .5 + y * -1.2) * body * how[0].x); c *= .72 + .45 * smoothstep(-.5, .4, y); c = mix(c, vec3(.02), smoothstep(.10, .06, length(vec2(x - .66, (y - .07) * 1.0))) * body); return vec4(c, a); }
+void main() { float d = length(vec2(q.x, (q.y - .03) * (q.y > .03 ? 1.02 : 1.08))), in_ = smoothstep(.97, .93, d), low_ = step(q.y, .56) * in_; vec3 c = vec3(0.); float a = 0.; vec2 w = q * (1. + .22 * d * d);
+  /* the water */
+  float ca = pow(.5 + .5 * sin(w.x * 9. + T * .7 + 2. * sin(w.y * 5. + T * .5)), 5.) * .5; vec3 wat = vec3(.16, .30, .28) * day * (.35 + .4 * ca * smoothstep(-1., .4, q.y)); a = .24 * low_; c = wat * a; float line = exp(-sq((q.y - .56 + .010 * sin(q.x * 9. + T * 1.3)) * 46.)) * in_ * step(abs(q.x), .84); 
+  for (int i = 0; i < 2; i++) { vec2 r = (w - fish[i].xy) / fish[i].z; r.x *= how[i].y > 0. ? 1. : -1.; vec4 f = goldfish(r, T * 5.5 + float(i) * 2., how[i].y); f.a *= low_ * fish[i].w; vec3 k = f.rgb * day * 1.15; c = c * (1. - f.a) + k * f.a; a = a + f.a * (1. - a); }
+  c += day * line * .35; a = max(a, line * .3); gl_FragColor = vec4(tone(c / max(a, .001)) * a, a); }`, ["corner"]);
+/* flame, steam, petals */
+const flameP = program(SPOT, `uniform float T, on; varying vec2 q; void main() { float sway = .10 * sin(T * 2.1) + .06 * sin(T * 5.3 + 1.) , y = q.y * .5 + .5, x = q.x * 4. - sway * y * y * 3.; float h = (y - .30) / (.34 + .02 * sin(T * 7.)), w = .62 * sqrt(max(0., h)) * pow(max(0., 1. - h), .75) * 1.5; float body = smoothstep(.16, -.10, abs(x) - w) * step(0., h) * step(h, 1.); vec3 c = mix(vec3(1., .50, .10), vec3(1., .90, .58), smoothstep(.85, .1, h + abs(x) * .7)); c = mix(vec3(.25, .35, .9), c, smoothstep(.02, .22, h)); float glow = exp(-dot(vec2(q.x, (q.y + .12)) * 2.1, vec2(q.x, (q.y + .12)) * 2.1) * 1.6) * .30 * smoothstep(1., .6, length(q)); gl_FragColor = vec4(c * body + vec3(1., .55, .20) * glow, body * .92) * on; }`, ["corner"]);
+const steamP = program(SPOT, `uniform sampler2D noise; uniform vec3 day; uniform float T; varying vec2 q; void main() { float y = q.y * .5 + .5; vec2 p = vec2(q.x + .55 * (texture2D(noise, vec2(.13, y * .22 - T * .020)).r - .5) * y * 2.4, y); float n = texture2D(noise, vec2(p.x * .16 + .3, y * .30 - T * .034)).r * .6 + texture2D(noise, vec2(p.x * .33 + .6, y * .55 - T * .055)).r * .4, w = mix(.16, .52, y); float a = smoothstep(.40, .72, n) * smoothstep(w, w * .15, abs(p.x)) * smoothstep(0., .10, y) * smoothstep(1., .35, y); gl_FragColor = vec4(min(vec3(1.), day * 1.1 + .06), 1.) * a * .30; }`, ["corner"]);
+const petalP = program(`attribute vec2 corner; uniform vec4 at; uniform vec2 lean; uniform float wide; varying vec2 q; void main() { q = corner; vec2 c = corner * vec2(1., lean.y); float s = sin(lean.x), k = cos(lean.x); vec2 p = at.xy + vec2(c.x * k - c.y * s, c.x * s + c.y * k) * at.z; gl_Position = vec4(p.x * 2. / wide, p.y * 2., 0., 1.); }`, `uniform vec3 day, tint; uniform vec4 at; varying vec2 q; ${TONE} void main() { float d = length(q * vec2(1., 1. + .35 * q.x)); gl_FragColor = vec4(tone(tint * day * (.8 + .3 * q.y)), 1.) * smoothstep(1., .85, d) * at.w; }`, ["corner"]);
+const quarter = d => { const m = d.getMonth() + d.getDate() / 31; return m >= 2.6 && m < 5 ? 1 : m >= 5 && m < 8.7 ? 2 : m >= 8.7 && m < 11 ? 3 : 0; }, PETAL = [[.80, .74, .70], [.90, .58, .66], [.86, .84, .74], [.70, .16, .03]];
+(() => { const season = Q.has("branch") ? +Q.get("branch") : quarter(now()); return Promise.all(LIGHTS.map(n => picture(n + ".webp")).concat(picture("../stitch/shade.webp"), picture("../sky/noise.webp"), season ? picture(`branch${season}.webp`) : null)).then(all => {
+  LIGHTS.forEach((n, i) => texture(all[i], i, false, g.RGB)); texture(all[5], 5, true, g.RGB); texture(all[6], 6, true, g.RGB); if (season) texture(all[7], 7, false, g.RGB); texture(drawEmblem(512, 4.2), 8, false, g.RGB); const corner = buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])); let sunAt = -1e9, place = null; const set = (u, o) => { for (const n in o) { if (u[n] === undefined) continue; const v = o[n]; if (typeof v === "number") g.uniform1f(u[n], v); else g["uniform" + v.length + "fv"](u[n], v); } };
+  run(T => {
+    document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; place = ASTRO.place(ASTRO.sun(+d), +d); }
+    /* how much of every light */
+    const high = tried && tried.night ? -14 : place.alt, dull = clamp(wx.cloud * .85 + wx.rain * .4 + wx.snow * .3 + wx.dust * .3), up = smooth((high + 5) / 14), sunny = smooth((high - 1) / 9) * (1 - dull), noon = smooth((place.side + 16) / 32), warm = smooth((high - 2) / 24), sunC = mix3([1.0, .56, .26], [1.0, .90, .74], warm), late = 1 - smooth((high + 3) / 10), dim = Math.max(late, dull * .28 * up);
+    const breath = 1 + .05 * Math.sin(T * .21) * Math.sin(T * .13), wS = mix3([.72, .84, 1.12], [.98, 1.0, 1.02], up * .8).map(c => c * mix(.085, mix(.62, .92, dull), up)), wL = sunC.map(c => c * sunny * (1 - noon) * .62 * breath), wR = sunC.map(c => c * sunny * noon * .62 * breath), wT = [1.0, .72, .43].map(c => c * dim * .80), fl = 1 + .05 * Math.sin(T * 9.1) * Math.sin(T * 3.7) + .04 * Math.sin(T * 5.3 + 1), wC = [1.0, .56, .22].map(c => c * late * .95 * fl), w = [wS, wL, wR, wT, wC].map((v, i) => v.map(c => c * FULL_[i])), day = [0, 1, 2].map(i => wS[i] * .80 + (wL[i] + wR[i]) * .9 + wT[i] * .55 + wC[i] * .06);
+    g.disable(g.BLEND); let u = use(roomP, QUAD, [2]); ["sky", "left_", "right_", "lantern", "candle", "tree"].forEach((n, i) => g.uniform1i(u[n], i)); g.uniform1i(u.branch, season ? 7 : 0); g.uniform1i(u.sign, 8); set(u, { wS: w[0], wL: w[1], wR: w[2], wT: w[3], wC: w[4], wide, T: T % 3600, season, shade: .85, gleam: -3 + (T % 11) / 11 * 9 }); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    /* the fish go round in the bowl, now before, now behind each other */
+    const F = [0, 1].map(i => { const a = T * (i ? .23 : .31) + i * 2.6 + .6 * Math.sin(T * .11 + i), e = .5 + .5 * Math.sin(a); return { at: [.44 * Math.cos(a), (i ? .16 : -.20) + .13 * Math.sin(T * (.19 + i * .06) + i * 2), (.185 - i * .02) * mix(.82, 1.06, 1 - e), mix(.80, 1, 1 - e)], turn: -Math.sin(a) }; }); u = use(bowlP, corner, [2]); set(u, { at: [BOWL[0], BOWL[1] + .0835, .0813, .0813], wide, T: T % 3600, day }); g.uniform4fv(u.fish, [].concat(...F.map(f => f.at))); g.uniform2fv(u.how, [.2, F[0].turn, 1, F[1].turn]); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    u = use(steamP, corner, [2]); g.uniform1i(u.noise, 6); set(u, { at: [CUP[0], CUP[1] + .066, .040, .070], wide, T: T % 3600, day }); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    if (late > .02) { u = use(flameP, corner, [2]); set(u, { at: [WICK[0], WICK[1] + .010, .050, .050], wide, T: T % 3600, on: late }); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
+    /* now and then a petal, or a leaf, comes down */
+    if (season !== 2) for (let i = 0; i < 2; i++) { const P = 23 + i * 14, n = Math.floor((T + i * 9) / P), t = (T + i * 9) % P, x0 = -.13 + .20 * Math.abs(Math.sin(n * 12.9898 + i * 4.1)), y0 = .16, fall = Math.min(1, t / 7.5), y = mix(y0, -.268, fall), x = x0 + .022 * Math.sin(t * 1.5 + n) * (fall < 1 ? 1 : 0) + (fall < 1 ? 0 : .022 * Math.sin(7.5 * 1.5 + n)), a = smooth(t / .8) * (1 - smooth((t - P + 3) / 2.5)); u = use(petalP, corner, [2]); set(u, { at: [x, y, season === 3 ? .0085 : .0058, a], lean: [fall < 1 ? t * 1.1 + n : 7.5 * 1.1 + n * 0 , fall < 1 ? .45 + .5 * Math.abs(Math.sin(t * 1.9)) : .34], wide, day, tint: PETAL[season] }); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
+    drawFall(T % 3600, [1, 1, 1], [.62, .74, .84]);
+  }); }); })().catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
