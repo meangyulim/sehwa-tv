@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>구구단 실 그림</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root { --ground: #ded8ca; --ink: #1f2a3a; --soft: rgba(31, 42, 58, .92); --red: #a83a2e; --hot: #8a4a1c; --on: #f8f4ea; --glow: #1f2a3a; --halo: none; }
+  body.dark { --ink: #f6efdf; --soft: rgba(246, 239, 223, .93); --red: #ffb5a2; --hot: #ffd791; --on: #182130; --glow: #ffd791; }
+  #agenda li:nth-child(n+5) { display: none; }
+  #tell { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 5.6); text-align: center; transform: translateX(-1.57vh); color: var(--soft); font: 500 calc(var(--u) * 2.1)/1.6 Pretendard, sans-serif; transition: opacity 2.5s; } #tell b { display: block; color: var(--ink); font-size: calc(var(--u) * 3.3); line-height: 1.35; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  #marks { position: absolute; left: 50%; top: 50%; width: 0; height: 0; color: var(--soft); font: 600 calc(var(--u) * 1.8)/1 Pretendard, sans-serif; transition: opacity 2.5s; } #marks i { position: absolute; font-style: normal; width: calc(var(--u) * 10); margin: calc(var(--u) * -.9) 0 0 calc(var(--u) * -5); text-align: center; } .bare #tell, .bare #marks { opacity: 0; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #a9a392; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<div id="marks"></div><div id="tell"></div>
+<script src="../plan.js?v=ba58b80e"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* Nails round a ring, numbered, and from every nail a thread to the nail of so many times its number. Twice gives a heart, three times a kidney, and so on, always one bay fewer than the number. At the sides the tables from two to nine; in the middle the number is the hour itself, minutes and all, so the figure is never the same for long */
+const CX = -.0157, CY = -.040, RAD = .222, SMALL = .068, SIDE = [];
+[[-.700, .058], [-.505, .058], [-.700, -.138], [-.505, -.138], [.4736, .058], [.6686, .058], [.4736, -.138], [.6686, -.138]].forEach((p, i) => SIDE.push([p[0], p[1], SMALL, i + 2]));
+const backP = program(FULL, `uniform sampler2D noi, seal; uniform float wide, T, day; varying vec2 uv; float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n1(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return texture2D(noi, (i + f + .5) / 256.).r; }
+vec3 hoop(vec3 c, vec2 q, float r, float w) { float d = length(q); vec2 s = q - vec2(.30, -.55) * w * 1.6; c *= 1. - .42 * smoothstep(w * 2.6, -w * .4, abs(length(s) - r - w)) ; if (d < r + w) c = mix(c, mix(vec3(.022, .033, .056), vec3(.835, .800, .715), day) * (.95 + .10 * n1(q * 520.)) * (1. - .20 * smoothstep(r * .72, r + w, length(q + vec2(-.3, .55) * w * 1.4))), smoothstep(r + w, r + w * .8, d)); float e = (d - r - w) / w; if (abs(e) < 1.) { float a = atan(q.y, q.x), g_ = n1(vec2(a * 9., e * 5.)) * .6 + n1(vec2(a * 31., e * 14.)) * .4; vec3 n = normalize(vec3(q / max(d, .001) * e, sqrt(max(0., 1. - e * e)) + .25)); float li = dot(n, normalize(vec3(-.45, .62, .64))); vec3 wood = mix(vec3(.30, .165, .075), vec3(.47, .285, .145), g_) * mix(.50, 1.05, day) * (.40 + .85 * max(0., li)) + vec3(.35, .30, .22) * pow(max(0., li), 24.) * mix(.35, .6, day); c = mix(c, wood, smoothstep(1., .86, abs(e))); } return c; }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5); float g0 = n1(p * vec2(420., 30.)) * .5 + n1(p * vec2(30., 420.)) * .5; vec3 c = mix(vec3(.026, .034, .050), vec3(.700, .665, .580), day) * (.93 + .14 * g0); float beam = smoothstep(.16, .0, abs(p.x * .80 + p.y * .58 + .16 + .01 * sin(T * .05))) + .7 * smoothstep(.10, .0, abs(p.x * .80 + p.y * .58 - .30 + .01 * sin(T * .05))); c *= mix(1. + .8 * exp(-dot(p, p) * 3.), .90 + .16 * beam, day); c *= 1. - .22 * smoothstep(.4, 1.1, length(p * vec2(.9, 1.2)));
+  if (length(p - vec2(${CX}, ${CY})) < .30) c = hoop(c, p - vec2(${CX}, ${CY}), ${RAD} + .009, .0072); vec2 a = vec2(abs(p.x + .0157) - .5868, p.y + .040); a = vec2(abs(a.x) - .0975, abs(a.y) - .098); vec2 sg = vec2(sign(p.x + .0157) * sign(abs(p.x + .0157) - .5868), sign(p.y + .040)); if (length(a) < .11) c = hoop(c, a * sg, ${SMALL} + .0045, .0040);
+  { vec2 z = (p - vec2(-.0157, .3560)) / .1060 / 2.; if (max(abs(z.x), abs(z.y)) < .5) c = mix(c, mix(vec3(.93, .87, .74), vec3(.014, .024, .043), step(.5, day)), texture2D(seal, z + .5).r); } gl_FragColor = vec4(sqrt(clamp(c, 0., 1.)) + (h2(gl_FragCoord.xy) - .5) / 220., 1.); }`, ["at"]);
+const lineP = program(`attribute vec3 at; uniform vec4 ring; uniform vec2 off; uniform float wide, many, w, T; varying vec3 v; vec2 nail(float i) { float a = 1.5707963 - 6.2831853 * fract(i / many); return vec2(cos(a), sin(a)); } void main() { float i = at.x; vec2 a = nail(i), b = nail(i * ring.w), d = b - a; float l = length(d); vec2 e = l > .0005 ? d / l : vec2(1., 0.), n = vec2(-e.y, e.x); vec2 p = ring.xy + off + mix(a, b, at.y) * ring.z + n * at.z * w; v = vec3(at.z, i / many, at.y); gl_Position = vec4(p.x / wide * 2., p.y * 2., 0., 1.); }`, `uniform vec3 one, two; uniform float show, T; varying vec3 v; void main() { float a = smoothstep(1., .35, abs(v.x)) * show; float run = fract(v.y * 3. - T * .03 + v.z * .15); vec3 c = mix(one, two, .5 - .5 * cos(6.2831853 * v.y)); c *= 1. + .55 * smoothstep(.86, 1., run) * smoothstep(1., .97, run); gl_FragColor = vec4(sqrt(clamp(c, 0., 1.)) * a, a); }`, ["at"]);
+const nailP = program(`attribute float at; uniform vec4 ring; uniform float wide, many, size; void main() { float a = 1.5707963 - 6.2831853 * at / many; vec2 p = ring.xy + vec2(cos(a), sin(a)) * ring.z; gl_PointSize = size; gl_Position = vec4(p.x / wide * 2., p.y * 2., 0., 1.); }`, `uniform float day; void main() { vec2 q = gl_PointCoord * 2. - 1.; float r = length(q), a = smoothstep(1., .55, r); vec3 c = mix(vec3(.42, .28, .10), vec3(1., .86, .52), smoothstep(.7, 0., length(q + vec2(.25, .28)))) * mix(.70, 1., day); gl_FragColor = vec4(sqrt(c) * a, a); }`, ["at"]);
+(() => { const c = new Uint8Array(256 * 256 * 4); seed = 5; for (let i = 0; i < c.length; i++) c[i] = rnd() * 256; const t = g.createTexture(); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 256, 256, 0, g.RGBA, g.UNSIGNED_BYTE, c); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.REPEAT], [g.TEXTURE_WRAP_T, g.REPEAT]].forEach(a => g.texParameteri(g.TEXTURE_2D, a[0], a[1])); })();
+const threads = n => { const L = []; for (let i = 0; i < n; i++) [[0, -1], [1, -1], [0, 1], [0, 1], [1, -1], [1, 1]].forEach(q => L.push(i, q[0], q[1])); return { b: buffer(new Float32Array(L)), n: n * 6, many: n }; }, big = threads(240), few = threads(96), nails = buffer(new Float32Array(Array.from({ length: 240 }, (_, i) => i))), seen = {};
+$("marks").innerHTML = SIDE.map(s => `<i style="left:calc(var(--u) * ${(s[0] * 100).toFixed(2)});top:calc(var(--u) * ${(-(s[1] - SMALL - .030) * 100).toFixed(2)})">${s[3]}단</i>`).join("");
+Promise.resolve().then(() => { texture(drawEmblem(512, 5), 0, false, g.LUMINANCE); return run(T => {
+  document.body.classList.toggle("bare", T < 1.2); const d = now(), t = +d, cw = canvas.width, ch = canvas.height, alt = ASTRO.place(ASTRO.sun(t), t).alt, day = smooth((alt + 5) / 9), k = d.getHours() + d.getMinutes() / 60 + (d.getSeconds() + d.getMilliseconds() / 1000) / 3600; document.body.classList.toggle("dark", day < .5);
+  const say = k.toFixed(2); if (say !== seen.say) { seen.say = say; $("tell").innerHTML = `<b>지금은 ${say}단</b>못의 번호에 시각을 곱한 곳까지 실을 겁니다`; }
+  g.viewport(0, 0, cw, ch); g.disable(g.BLEND); let u = use(backP, QUAD, [2]); g.uniform1i(u.noi, 1); g.uniform1i(u.seal, 0); g.uniform1f(u.wide, cw / ch); g.uniform1f(u.T, T % 7200); g.uniform1f(u.day, day); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); const dark = day < .5, px = 1 / ch, all = [[CX, CY, RAD, k]].concat(SIDE);
+  all.forEach((r, i) => { const s = i ? few : big; u = use(lineP, s.b, [3]); g.uniform1f(u.wide, cw / ch); g.uniform1f(u.many, s.many); g.uniform4f(u.ring, r[0], r[1], r[2], r[3]); g.uniform1f(u.T, T % 7200); if (!i) { g.uniform2f(u.off, .0030, -.0046); g.uniform1f(u.w, Math.max(px * 1.6, .0019)); g.uniform1f(u.show, dark ? .22 : .10); g.uniform3f(u.one, 0, 0, 0); g.uniform3f(u.two, 0, 0, 0); g.drawArrays(g.TRIANGLES, 0, s.n); } g.uniform2f(u.off, 0, 0); g.uniform1f(u.w, i ? Math.max(px * .85, .00078) : Math.max(px * .95, .00095)); g.uniform1f(u.show, i ? .72 : .80); g.uniform3fv(u.one, dark ? [1., .70, .30] : [.030, .085, .170]); g.uniform3fv(u.two, dark ? [.95, .46, .34] : [.52, .115, .085]); g.drawArrays(g.TRIANGLES, 0, s.n); u = use(nailP, nails, [1]); g.uniform1f(u.wide, cw / ch); g.uniform1f(u.many, s.many); g.uniform4f(u.ring, r[0], r[1], r[2], 0); g.uniform1f(u.size, ch * (i ? .0030 : .0046)); g.uniform1f(u.day, day); g.drawArrays(g.POINTS, 0, s.many); }); g.disable(g.BLEND);
+}); }).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
