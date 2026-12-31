@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시간의 음정</title>
+<link rel="stylesheet" href="../common.css?v=49dcbbcf">
+<style>
+  :root, body.dark { --ground: #f1ede4; --ink: #1b2433; --soft: rgba(27, 36, 51, .88); --red: #a8321f; --hot: #1b2433; --on: #f1ede4; --glow: #8a4a00; --halo: 0 0 calc(var(--u) * 1) rgba(241, 237, 228, .7); }
+  body.eve { --ground: #0f131d; --ink: #fff8ea; --soft: rgba(255, 248, 234, .9); --red: #ffb8a6; --hot: #ffdc98; --on: #0f131d; --glow: #ffdc98; --halo: 0 0 calc(var(--u) * 1) rgba(15, 19, 29, .8); }
+  #clock { letter-spacing: -.035em; } #agenda li:nth-child(n+6) { display: none; } #when, #month, #agenda, #hours, #meal, #tone { transition: color 1.6s, opacity 2.5s; }
+  #tone { position: absolute; left: calc(50% - var(--u) * 20); width: calc(var(--u) * 40); top: calc(var(--u) * 82.6); text-align: center; color: var(--ink); text-shadow: var(--halo); } #tone b { display: block; font-size: calc(var(--u) * 4.4); line-height: 1.25; font-weight: 700; } #tone span { display: block; font-size: calc(var(--u) * 2.4); line-height: 1.45; color: var(--soft); } .bare #tone, #tone.off { opacity: 0; }
+  @media (orientation: landscape) and (max-aspect-ratio: 173/100) { :root { --u: .5625vw; } html { background: #10181c; } body { position: absolute; left: 0; top: 50%; width: 100%; height: 56.25vw; margin-top: -28.125vw; background: none; } }
+  @media (orientation: portrait) { #tone { left: 0; width: 100%; } }
+</style>
+</head>
+<body data-more class="bare">
+<canvas id="scene"></canvas>
+<div id="tone"><b></b><span></span></div>
+<script src="../plan.js?v=60500cf0"></script>
+<script src="../agenda.js?v=030d889d"></script>
+<script src="../full.js?v=21eae076"></script>
+<script src="../common.js?v=6ef0aa15"></script>
+<script src="../sky/astro.js?v=c711c89c"></script>
+<script>
+/* Every hour has its interval of the scale: at one o'clock the minor second, at seven the fifth, at twelve the octave. Two pendulums that swing in the ratio of its tones, 2 to 3 for the fifth, draw one thread of ink. The thread is drawn anew at the full hour and then turns slowly, as if it hung in the air.
+   The whole curve is reckoned by the vertex program, so that it can move */
+const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255);
+const TONES = [["완전8도", 1, 2], ["단2도", 15, 16], ["장2도", 8, 9], ["단3도", 5, 6], ["장3도", 4, 5], ["완전4도", 3, 4], ["증4도", 32, 45], ["완전5도", 2, 3], ["단6도", 5, 8], ["장6도", 3, 5], ["단7도", 5, 9], ["장7도", 8, 15]], N = 15000;
+const pts = new Float32Array(N * 4); for (let i = 0; i < N; i++) { pts[i * 4] = pts[i * 4 + 2] = i / (N - 1); pts[i * 4 + 1] = -1; pts[i * 4 + 3] = 1; } const threadB = buffer(pts);
+const threadP = program(`attribute vec2 at; uniform vec4 f, ph; uniform float wide, px, far_, turns, damp, still; varying float e, s, z; varying vec2 w;
+vec3 curve(float s) { float t = s * turns * 6.283185, k = exp(-damp * s), k2 = exp(-damp * .72 * s); float x = sin(f.x * t + ph.x) * k, y = sin(f.y * t + ph.y) * k2, h = cos(f.x * t + ph.x) * k; float b = sin(f.z * t + ph.z) * .115 * k2; return vec3(x * .800, (y + b) * .186 - .048, h); }
+void main() { s = at.x; vec3 a = curve(s), b = curve(s + .00004); vec2 d = normalize(b.xy - a.xy + 1e-9), n = vec2(-d.y, d.x); z = a.z; float r = .00125 + .00055 * z; e = at.y; w = a.xy; vec2 p = a.xy + n * at.y * (r + px); gl_Position = vec4(p.x * 2. / wide, p.y * 2., 0., 1.); }`, `
+uniform vec3 c1, c2, c3; uniform float drawn, night, all_, px; varying float e, s, z; varying vec2 w; void main() { if (s > drawn) discard; float r = .00125 + .00055 * z, a = smoothstep(1., 1. - 1.7 * px / (r + px), abs(e)); vec3 c = mix(c1, c2, smoothstep(.0, .55, s)); c = mix(c, c3, smoothstep(.5, 1., s)); float head = exp(-(drawn - s) * 900.); a *= (.50 + .30 * z) * all_; a = mix(a, min(1., a * 1.8), head); c = mix(c, mix(c * .6, vec3(1.), night), head); gl_FragColor = vec4(c * a, a * mix(1., .30, night)); }`, ["at"]);
+const paperP = program(FULL, `uniform sampler2D sign, noi; uniform vec3 paper, edge, ink; uniform vec2 pen; uniform float wide, night, glow; varying vec2 uv; float n2(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return texture2D(noi, (i + f + .5) / 256.).r; }
+void main() { vec2 p = vec2((uv.x - .5) * wide, uv.y - .5); float d = length((p - vec2(0., -.04)) * vec2(.62, 1.)); vec3 c = mix(paper, edge, smoothstep(.05, .85, d)); c *= 1. + (n2(p * 260.) - .5) * .030 + (n2(p * vec2(34., 90.)) - .5) * .020; float q = length(p - pen); c = mix(c, ink, .16 * exp(-q * q * 900.) * glow); vec2 m = (p - vec2(-.0157, .3560)) / .1060; if (dot(m, m) < 1.3) c = mix(c, ink, texture2D(sign, m * .5 + .5).r * .94); gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 190., 1.); }`, ["at"]);
+texture(drawEmblem(640, 5), 0, false, g.RGB); (() => { const c = new Uint8Array(256 * 256 * 4); seed = 5; for (let i = 0; i < c.length; i++) c[i] = rnd() * 256; const t = g.createTexture(); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 256, 256, 0, g.RGBA, g.UNSIGNED_BYTE, c); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.REPEAT], [g.TEXTURE_WRAP_T, g.REPEAT]].forEach(a => g.texParameteri(g.TEXTURE_2D, a[0], a[1])); })();
+/* ink by the season: three colours that follow one another along the thread, by day on paper, by night of light */
+const INK = [["#1f3f7a", "#2f86a8", "#c2543f"], ["#1f5a4c", "#c4517a", "#e39a3c"], ["#134e6f", "#1f8f86", "#d96b3a"], ["#5a2a4a", "#b8442c", "#d9922e"]].map(r => r.map(hex)), LIGHT = [["#7fb4ff", "#8ee6e8", "#ffb08a"], ["#8ff0c4", "#ffa3c6", "#ffd48a"], ["#7fd0ff", "#8ff0d8", "#ffb27a"], ["#e0a0ff", "#ff9a78", "#ffd07a"]].map(r => r.map(hex));
+let hourNow = -1, since = 0, swap = 1, sunAt = -1e9, alt = 0; const tone = $("tone");
+Promise.resolve().then(() => run(T => {
+  document.body.classList.toggle("bare", T < 1.2); const d = now(), wide = canvas.width / canvas.height; if (Math.abs(d - sunAt) > 2e4) { sunAt = +d; alt = tried && tried.night ? -16 : ASTRO.place(ASTRO.sun(+d), +d).alt; } const h = d.getHours() % 12;
+  if (h !== hourNow) { swap -= hourNow < 0 ? 1 : .016; if (swap <= 0) { const late = hourNow < 0 && T > 15; hourNow = h; since = late ? T - 99 : T; swap = late ? 1 : 0; const o = TONES[h], n = d.getHours(); tone.querySelector("b").textContent = `${o[1]} : ${o[2]}`; tone.querySelector("span").textContent = `${n < 12 ? "오전" : "오후"} ${n % 12 || 12}시의 음정, ${o[0]}`; } } else swap = Math.min(1, swap + .02); tone.className = h !== hourNow ? "off" : "";
+  const [, a, b] = TONES[hourNow], big = Math.max(a, b), turns = big > 20 ? 1.02 : big > 10 ? 3.02 : big > 7 ? 5 : big > 4 ? 8 : big > 2 ? 13 : 21, drawn = smooth(Math.min(1, (T - since) / 46)) * 1.0005, eve = alt < -2, M = d.getMonth(), q = M < 2 || M === 11 ? 0 : M < 5 ? 1 : M < 8 ? 2 : 3, ink = (eve ? LIGHT : INK)[q], ph = [T * .021, T * .013 + 1.1 + .5 * Math.sin(T * .031), T * .043 + 2, 0], damp = .80; document.body.classList.toggle("eve", eve);
+  const fz = a + .5 / turns, s = drawn, t = s * turns * TAU, k = Math.exp(-damp * s), k2 = Math.exp(-damp * .72 * s), pen = [Math.sin(a * t + ph[0]) * k * .8, (Math.sin((b + .013) * t + ph[1]) * k2 + Math.sin(fz * t + ph[2]) * .115 * k2) * .186 - .048];
+  g.disable(g.BLEND); let u = use(paperP, QUAD, [2]); g.uniform1i(u.sign, 0); g.uniform1i(u.noi, 1); g.uniform3fv(u.paper, eve ? [.078, .098, .152] : [.957, .941, .906]); g.uniform3fv(u.edge, eve ? [.040, .050, .082] : [.900, .877, .832]); g.uniform3fv(u.ink, eve ? [1, .965, .90] : [.106, .141, .20]); g.uniform2fv(u.pen, pen); g.uniform1f(u.glow, drawn < 1 ? 1 : 0); g.uniform1f(u.wide, wide); g.uniform1f(u.night, eve ? 1 : 0); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+  u = use(threadP, threadB, [2]); g.uniform4f(u.f, a, b + .013, fz, 0); g.uniform4fv(u.ph, ph); g.uniform1f(u.wide, wide); g.uniform1f(u.px, .8 / canvas.height); g.uniform1f(u.turns, turns); g.uniform1f(u.damp, damp); g.uniform3fv(u.c1, ink[0]); g.uniform3fv(u.c2, ink[1]); g.uniform3fv(u.c3, ink[2]); g.uniform1f(u.drawn, drawn); g.uniform1f(u.night, eve ? 1 : 0); g.uniform1f(u.all_, smooth(swap) * (eve ? .62 : 1)); g.drawArrays(g.TRIANGLE_STRIP, 0, N * 2);
+  drawFall(T % 3600, eve ? [1, 1, 1] : [.60, .70, .82], eve ? [.55, .66, .80] : [.42, .55, .68]);
+})).catch(e => { document.body.classList.remove("bare"); throw e; });
+</script>
+</body>
+</html>
